@@ -4,11 +4,11 @@
 const DILLER = {
   en: {
     yerel: "en-US", diger: "Türkçe", yuzde: s => s + "%",
-    nadir: ["Broken", "Old", "Common", "Sturdy", "Sharp", "Steel", "Silver",
-      "Golden", "Masterwork", "Noble", "Royal", "Enchanted", "Ancient", "Dragon",
-      "Storm", "Shadow", "Legendary", "Mythic", "Celestial", "Immortal", "Cosmic", "Infinite"],
+    nadir: ["Broken", "Old", "Common", "Silver", "Golden", "Ancient", "Shadow",
+      "Legendary", "Mythic", "Infinite"],
     tur: ["Sword", "Shield", "Bow", "Axe", "Spear", "Helmet", "Boots", "Gloves",
-      "Ring", "Necklace", "Crown", "Cloak"],
+      "Ring", "Necklace", "Crown", "Cloak", "Dagger", "Hammer", "Banner", "Horn",
+      "Drum", "Compass", "Scroll", "Potion", "Key", "Lantern"],
     birlik: ["Infantry", "Archer", "Cavalry", "Cannon", "Knight", "War Elephant", "Navy", "Dragon"],
     unvan: ["Small Principality", "Principality", "Kingdom", "Great Kingdom", "Empire", "World Conqueror"],
     altin: "Gold", guc: "Power", fetih: "Conquest", ordu: "Army", envanter: "Inventory",
@@ -26,6 +26,7 @@ const DILLER = {
     acildi: n => `Cases opened: ${n}`, yeniEsya: n => `New items: ${n}`,
     fethedildi: "👑 The world is yours! Gold production has stopped, and a case now arrives every 10 seconds.",
     yokken: n => `Cases your army collected while you were away: ${n}`,
+    iade: n => `Items were reworked. Cases you got for removed items: ${n}`,
     silinsin: "Delete all progress?", sesKapat: "Mute sound", sesAc: "Turn sound on"
   },
   tr: {
@@ -48,6 +49,7 @@ const DILLER = {
     acildi: n => `${n} kasa açıldı`, yeniEsya: n => `${n} yeni eşya`,
     fethedildi: "👑 Dünya senin! Altın üretimi durdu, artık 10 saniyede bir kasa geliyor.",
     yokken: n => `Sen yokken ordun ${n} kasa topladı.`,
+    iade: n => `Eşyalar yenilendi. Kaldırılan eşyaların yerine ${n} kasa aldın.`,
     silinsin: "Her şey silinsin mi?", sesKapat: "Sesi kapat", sesAc: "Sesi aç"
   }
 };

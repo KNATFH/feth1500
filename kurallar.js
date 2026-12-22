@@ -18,26 +18,23 @@ const birlikler = [
 const unvanlar = [[0, "Küçük Beylik"], [0.01, "Beylik"], [0.1, "Krallık"],
   [1, "Büyük Krallık"], [10, "İmparatorluk"], [100, "Dünya Fatihi"]];
 
-// ad, yüzde, renk (toplam tam %100)
+// ad, yüzde, renk, eşya sayısı (yüzdeler toplam %100, eşyalar toplam 100)
 const nadir = [
-  ["Kırık", 18, "#8b8b8b"], ["Eski", 14, "#a8a29e"],
-  ["Sıradan", 13, "#d6d3d1"], ["Sağlam", 12.5, "#86efac"],
-  ["Keskin", 10.5, "#4ade80"], ["Çelik", 8, "#22c55e"],
-  ["Gümüş", 7, "#7dd3fc"], ["Altın", 5, "#38bdf8"],
-  ["Usta İşi", 4, "#3b82f6"], ["Soylu", 3, "#818cf8"],
-  ["Kraliyet", 2, "#a78bfa"], ["Büyülü", 1, "#a855f7"],
-  ["Kadim", 0.75, "#d946ef"], ["Ejder", 0.55, "#f472b6"],
-  ["Fırtına", 0.35, "#fb7185"], ["Gölge", 0.2, "#ef4444"],
-  ["Efsanevi", 0.1, "#f97316"], ["Mitik", 0.03, "#f59e0b"],
-  ["Göksel", 0.01, "#fde047"], ["Ölümsüz", 0.005, "#5eead4"],
-  ["Kozmik", 0.004, "#22d3ee"], ["Sonsuz", 0.001, "#ffffff"]];
+  ["Kırık", 30, "#8b8b8b", 22], ["Eski", 25, "#b08d6a", 18],
+  ["Sıradan", 20, "#86efac", 15], ["Gümüş", 10, "#7dd3fc", 11],
+  ["Altın", 7, "#fbbf24", 9], ["Kadim", 4, "#d946ef", 7],
+  ["Gölge", 2.5, "#8b5cf6", 6], ["Efsanevi", 1, "#f97316", 5],
+  ["Mitik", 0.4, "#ef4444", 4], ["Sonsuz", 0.1, "#ffffff", 3]];
+// Her nadirlik bu listenin başından kendi eşya sayısı kadarını kullanır
 const turler = [["🗡️", "Kılıç"], ["🛡️", "Kalkan"], ["🏹", "Yay"],
   ["🪓", "Balta"], ["🔱", "Mızrak"], ["⛑️", "Miğfer"],
   ["🥾", "Çizme"], ["🧤", "Eldiven"], ["💍", "Yüzük"],
-  ["📿", "Kolye"], ["👑", "Taç"], ["🧣", "Pelerin"]];
+  ["📿", "Kolye"], ["👑", "Taç"], ["🧣", "Pelerin"],
+  ["🔪", "Hançer"], ["🔨", "Çekiç"], ["🚩", "Sancak"],
+  ["📯", "Boru"], ["🥁", "Davul"], ["🧭", "Pusula"],
+  ["📜", "Ferman"], ["🧪", "İksir"], ["🗝️", "Anahtar"], ["🏮", "Fener"]];
 
-// İlk 8 nadirlikte 12, kalan 14 nadirlikte 11 tür var: toplam 250
-const turSayisi = i => i < 8 ? 12 : 11;
+const turSayisi = i => nadir[i][3];
 const TOPLAM_ESYA = nadir.reduce((t, _, i) => t + turSayisi(i), 0);
 const ULTRA_BONUS = nadir.length + 1;
 
@@ -79,6 +76,21 @@ function zarAt() {
     i++;
   }
   return [i, Math.floor(Math.random() * turSayisi(i))];
+}
+
+// 250 eşyalı eski sürümün nadirlik sırasından yenisine
+const ESKI_NADIR = {0: 0, 1: 1, 2: 2, 6: 3, 7: 4, 12: 5, 15: 6, 16: 7, 17: 8, 21: 9};
+// Eski çantayı çevirir; artık olmayan her eşya yerine bir kasa verir
+function cantaCevir(o, eskiKol) {
+  let iade = 0;
+  o.kol = {};
+  for (const k in eskiKol) {
+    const [e, t] = k.split("-").map(Number), i = ESKI_NADIR[e];
+    if (i !== undefined && t < turSayisi(i)) o.kol[i + "-" + t] = eskiKol[k];
+    else iade += eskiKol[k];
+  }
+  o.kasa += iade;
+  return iade;
 }
 
 // Bir kasa açar. Tekrar gelen eşya altın verir (dünya fethedilene kadar).

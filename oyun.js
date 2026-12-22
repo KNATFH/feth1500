@@ -1,7 +1,7 @@
 // Ekran, kayıt ve kasa açma animasyonu.
 "use strict";
 
-const KAYIT = "fetih4", ESKI_KAYIT = "fetih3";
+const KAYIT = "fetih5";
 const al = id => document.getElementById(id);
 const yaz = n => n < 1e6 ? Math.floor(n).toLocaleString(m.yerel)
   : n.toLocaleString(m.yerel, {notation: "compact", maximumFractionDigits: 2});
@@ -12,18 +12,26 @@ const oran = (y, hane) => m.yuzde(y.toLocaleString(m.yerel,
 const yuzdeYaz = y => oran(Math.floor(y * 1000 + 1e-6) / 1000, 3);
 
 // ---------- Kayıt ----------
+let iade = 0; // kaldırılan eşyalar yerine verilen kasa
 function yukle() {
   const yeni = yeniOyun();
   try {
     const k = JSON.parse(localStorage.getItem(KAYIT));
     if (k) return Object.assign(yeni, k);
-    const e = JSON.parse(localStorage.getItem(ESKI_KAYIT));
+    // 250 eşyalı sürüm
+    const e4 = JSON.parse(localStorage.getItem("fetih4"));
+    if (e4) {
+      Object.assign(yeni, e4);
+      iade = cantaCevir(yeni, e4.kol);
+      return yeni;
+    }
+    // İlk sürüm: km² yüzdeye çevrilir
+    const e = JSON.parse(localStorage.getItem("fetih3"));
     if (e) {
-      // Eski sürüm: altın, ordu ve eşyalar korunur, km² yüzdeye çevrilir
       e.ordu.forEach((n, i) => yeni.ordu[i] = n);
       yeni.para = e.para;
-      yeni.kol = e.kol;
       yeni.yuzde = Math.min(100, Math.max(BASLANGIC_YUZDE, e.toprak / 149000000 * 100));
+      iade = cantaCevir(yeni, e.kol);
     }
   } catch (e) {}
   return yeni;
@@ -241,7 +249,7 @@ function kasaBitir() {
       : yaz(s.n) + "x" + (s.altin ? " · " + m.ekAltin(s.altin) : "")}</div>${ultraKutla(s.ultra)}`;
   // Nadir eşyada daha uzun ezgi
   const nota = [523, 659, 784, 1047, 1319, 1568];
-  nota.slice(0, 2 + Math.floor(s.i / 5)).forEach((f, i) => bip(f, 0.35, 0.09, i * 0.1));
+  nota.slice(0, 2 + Math.floor(s.i / 2)).forEach((f, i) => bip(f, 0.35, 0.09, i * 0.1));
   dugmeleriYaz(false);
   cantaCiz();
   ciz();
@@ -318,4 +326,6 @@ al("dil").onclick = () => {
 };
 dilYaz();
 kontrol();
+if (iade) bildir(m.iade(yaz(iade)));
+kaydet();
 setInterval(kontrol, 500);
