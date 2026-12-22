@@ -5,7 +5,7 @@ const KASA_SN = 20;            // kaç saniyede bir kasa düşer
 const KASA_SN_FETIH = 10;      // dünya %100 olduktan sonra
 const EN_FAZLA_SN = 8 * 3600;  // oyun kapalıyken en fazla 8 saat işler
 const BASLANGIC_YUZDE = 0.001;
-const FETIH_HIZI = 0.0000013;  // aktif oyuncu için %100 yaklaşık 2-4 hafta
+const FETIH_HIZI = 0.000002;  // harita kızarma hızı
 const FETIH_USSU = 0.2;
 
 // ad, ilk fiyat, güç
