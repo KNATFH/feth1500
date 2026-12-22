@@ -4,13 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fetih 1500</title>
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <header>
   <h1>⚔️ Fetih 1500</h1>
   <p id="unvan"></p>
   <div class="ayar"><button id="dil" class="sade" type="button"></button><button id="ses" class="sade" type="button"></button></div>
+  <div id="hesap" hidden><span id="hesapYazi"></span><button id="hesapDugme" class="ikincil" type="button"></button></div>
 </header>
 
 <main>
@@ -63,11 +64,13 @@
     <button id="kapat" class="ikincil" type="button"></button>
   </div>
 </dialog>
+<dialog id="devir"><p data-m="devirYazi"></p><button id="devirDugme" type="button" data-m="devirDugme"></button></dialog>
 <div id="bildirim" role="status"></div>
 
-<script src="kurallar.js?v=5"></script>
-<script src="dil.js?v=5"></script>
-<script src="harita.js?v=5"></script>
-<script src="oyun.js?v=5"></script>
+<script src="kurallar.js?v=6"></script>
+<script src="dil.js?v=6"></script>
+<script src="harita.js?v=6"></script>
+<script src="oyun.js?v=6"></script>
+<script type="module" src="bulut.js?v=6"></script>
 </body>
 </html>

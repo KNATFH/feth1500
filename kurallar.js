@@ -105,3 +105,28 @@ function kasaAc(o) {
   if (ultra) o.ultra = true;
   return {i, t, n: o.kol[k], altin, ultra};
 }
+
+// Kaydı şu ana getirir (kapalı geçen süre, en fazla 8 saat)
+function guncelle(o) {
+  const simdi = Date.now();
+  ilerle(o, Math.min(EN_FAZLA_SN, Math.max(0, (simdi - o.son) / 1000)));
+  o.son = simdi;
+}
+
+// Misafirin kazandıklarını hesaba ekler. Herkese verilen başlangıç
+// altını ve askerleri sayılmaz, yoksa her girişte bedava gelirdi.
+function birlestir(hesap, misafir) {
+  const a = Object.assign(yeniOyun(), JSON.parse(JSON.stringify(hesap)));
+  const b = JSON.parse(JSON.stringify(misafir)), bas = yeniOyun();
+  guncelle(a);
+  guncelle(b);
+  a.para += Math.max(0, b.para - bas.para);
+  a.yuzde = Math.min(100, a.yuzde + Math.max(0, b.yuzde - bas.yuzde));
+  a.ordu = a.ordu.map((n, i) => n + Math.max(0, b.ordu[i] - bas.ordu[i]));
+  for (const k in b.kol) a.kol[k] = (a.kol[k] || 0) + b.kol[k];
+  a.kasa += b.kasa;
+  a.ultra = a.ultra || b.ultra;
+  return a;
+}
+const misafirIlerledi = o => o.kasa > 0 || Object.keys(o.kol).length > 0
+  || o.ordu.some((n, i) => n > (i ? 0 : 10));

@@ -12,12 +12,23 @@ const oran = (y, hane) => m.yuzde(y.toLocaleString(m.yerel,
 const yuzdeYaz = y => oran(Math.floor(y * 1000 + 1e-6) / 1000, 3);
 
 // ---------- Kayıt ----------
+// Misafir ve her hesap ayrı kaydedilir
+const hesapAnahtari = uid => KAYIT + "-" + uid;
+let anahtar = KAYIT;
+try {
+  const uid = localStorage.getItem("fetihHesap");
+  if (uid) anahtar = hesapAnahtari(uid);
+} catch (e) {}
+const hesaptaMi = uid => uid ? anahtar === hesapAnahtari(uid) : anahtar !== KAYIT;
+let duruyor = false;
+
 let iade = 0; // kaldırılan eşyalar yerine verilen kasa
 function yukle() {
   const yeni = yeniOyun();
   try {
-    const k = JSON.parse(localStorage.getItem(KAYIT));
+    const k = JSON.parse(localStorage.getItem(anahtar));
     if (k) return Object.assign(yeni, k);
+    if (hesaptaMi()) return yeni;
     // 250 eşyalı sürüm
     const e4 = JSON.parse(localStorage.getItem("fetih4"));
     if (e4) {
@@ -38,7 +49,39 @@ function yukle() {
 }
 let o = yukle();
 function kaydet() {
-  try { localStorage.setItem(KAYIT, JSON.stringify(o)); } catch (e) {}
+  try { localStorage.setItem(anahtar, JSON.stringify(o)); } catch (e) {}
+}
+function hesapOku(uid) {
+  try {
+    return JSON.parse(localStorage.getItem(hesapAnahtari(uid)));
+  } catch (e) { return null; }
+}
+function oyunuAc(yeni) {
+  o = Object.assign(yeniOyun(), yeni);
+  kaydet();
+  cantaCiz();
+  kontrol();
+}
+function hesabaGec(uid, kayit) {
+  if (!hesaptaMi()) {
+    localStorage.setItem(KAYIT, JSON.stringify(yeniOyun()));
+    localStorage.setItem("fetihHesap", uid);
+    anahtar = hesapAnahtari(uid);
+  }
+  if (kayit !== o) oyunuAc(kayit);
+  else kaydet();
+}
+function misafireGec() {
+  if (!hesaptaMi()) return;
+  kaydet();
+  localStorage.removeItem("fetihHesap");
+  anahtar = KAYIT;
+  duraklat(false);
+  oyunuAc(yukle());
+}
+function duraklat(d) {
+  duruyor = d;
+  document.querySelector("main").inert = d;
 }
 
 // ---------- Eşya kartları ----------
@@ -144,6 +187,7 @@ function bildir(yazi) {
 
 let sonKayit = 0;
 function kontrol() {
+  if (duruyor) return;
   const simdi = Date.now();
   const sn = Math.min(EN_FAZLA_SN, Math.max(0, (simdi - o.son) / 1000));
   const once = o.kasa, onceFetih = fethedildi(o);
@@ -293,14 +337,12 @@ pencere.addEventListener("close", () => { if (donen) kasaBitir(); });
 
 al("sifir").onclick = () => {
   if (!confirm(m.silinsin)) return;
-  o = yeniOyun();
-  kaydet();
-  cantaCiz();
-  ciz();
+  oyunuAc(yeniOyun());
+  if (window.bulutaYaz) bulutaYaz();
 };
 // Oyun iki sekmede açıksa ikisi de aynı kaydı kullansın
 addEventListener("storage", e => {
-  if (e.key !== KAYIT || !e.newValue) return;
+  if (e.key !== anahtar || !e.newValue) return;
   o = yukle();
   cantaCiz();
   ciz();
@@ -316,6 +358,7 @@ function dilYaz() {
   al("harita").setAttribute("aria-label", m.haritaYazi);
   al("dil").textContent = "🌐 " + m.diger;
   cizilenKasa = -1;
+  if (window.hesapCiz) hesapCiz();
   sesYaz();
   cantaCiz();
 }

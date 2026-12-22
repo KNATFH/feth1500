@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Herkes yalnızca kendi kaydını okuyup yazabilir
+    match /oyuncular/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['kayit', 'oturum', 'sira', 'zaman'])
+        && request.resource.data.kayit is map
+        && request.resource.data.sira is int;
+    }
+  }
+}

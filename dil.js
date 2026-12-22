@@ -27,6 +27,13 @@ const DILLER = {
     fethedildi: "👑 The world is yours! Gold production has stopped, and a case now arrives every 10 seconds.",
     yokken: n => `Cases your army collected while you were away: ${n}`,
     iade: n => `Items were reworked. Cases you got for removed items: ${n}`,
+    misafir: "Playing as guest", giris: "Sign in with Google", cikis: "Sign out",
+    baglaniyor: "Connecting...", kayitli: "☁️ Saved", cevrimdisi: "Offline, saved on this device",
+    aktarildi: "Your guest progress was added to your account.",
+    baglanamadi: "Couldn't reach your account. Your progress is safe on this device; we'll keep trying.",
+    girisHata: "Sign-in failed. Please try again.",
+    kaydedilemedi: "Your latest progress couldn't be saved to the cloud. Sign out anyway?",
+    devirYazi: "Your game is open on another device or tab.", devirDugme: "Play here",
     silinsin: "Delete all progress?", sesKapat: "Mute sound", sesAc: "Turn sound on"
   },
   tr: {
@@ -50,6 +57,13 @@ const DILLER = {
     fethedildi: "👑 Dünya senin! Altın üretimi durdu, artık 10 saniyede bir kasa geliyor.",
     yokken: n => `Sen yokken ordun ${n} kasa topladı.`,
     iade: n => `Eşyalar yenilendi. Kaldırılan eşyaların yerine ${n} kasa aldın.`,
+    misafir: "Misafir olarak oynuyorsun", giris: "Google ile giriş yap", cikis: "Çıkış yap",
+    baglaniyor: "Bağlanıyor...", kayitli: "☁️ Kaydedildi", cevrimdisi: "Çevrimdışı, bu cihazda kayıtlı",
+    aktarildi: "Misafir ilerlemen hesabına eklendi.",
+    baglanamadi: "Hesabına ulaşılamadı. İlerlemen bu cihazda güvende, denemeye devam edeceğiz.",
+    girisHata: "Giriş yapılamadı. Tekrar dene.",
+    kaydedilemedi: "Son ilerlemen buluta kaydedilemedi. Yine de çıkılsın mı?",
+    devirYazi: "Oyunun başka bir cihazda veya sekmede açık.", devirDugme: "Burada oyna",
     silinsin: "Her şey silinsin mi?", sesKapat: "Sesi kapat", sesAc: "Sesi aç"
   }
 };
