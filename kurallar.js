@@ -49,7 +49,7 @@ const guc = o => birlikler
 const fiyat = (o, i) => Math.ceil(birlikler[i][1] * Math.pow(1.08, o.ordu[i]));
 const fethedildi = o => o.yuzde >= 100;
 const kasaSuresi = o => fethedildi(o) ? KASA_SN_FETIH : KASA_SN;
-const gelir = (o, g) => fethedildi(o) ? 0 : 10 + 0.6 * Math.pow(g, 0.6);
+const gelir = (o, g) => fethedildi(o) ? 0 : 15 + 0.9 * Math.pow(g, 0.6);
 const fetihHizi = (o, g) => fethedildi(o) ? 0
   : FETIH_HIZI * Math.pow(g, FETIH_USSU) * (1 - 0.5 * o.yuzde / 100);
 
