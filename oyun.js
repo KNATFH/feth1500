@@ -1,0 +1,321 @@
+// Ekran, kayıt ve kasa açma animasyonu.
+"use strict";
+
+const KAYIT = "fetih4", ESKI_KAYIT = "fetih3";
+const al = id => document.getElementById(id);
+const yaz = n => n < 1e6 ? Math.floor(n).toLocaleString(m.yerel)
+  : n.toLocaleString(m.yerel, {notation: "compact", maximumFractionDigits: 2});
+// Yüzdeyi dile göre yazar: 0.001% ya da %0,001
+const oran = (y, hane) => m.yuzde(y.toLocaleString(m.yerel,
+  {minimumFractionDigits: hane || 0, maximumFractionDigits: 3}));
+// Yukarı yuvarlamaz: %100 ancak gerçekten bitince yazar
+const yuzdeYaz = y => oran(Math.floor(y * 1000 + 1e-6) / 1000, 3);
+
+// ---------- Kayıt ----------
+function yukle() {
+  const yeni = yeniOyun();
+  try {
+    const k = JSON.parse(localStorage.getItem(KAYIT));
+    if (k) return Object.assign(yeni, k);
+    const e = JSON.parse(localStorage.getItem(ESKI_KAYIT));
+    if (e) {
+      // Eski sürüm: altın, ordu ve eşyalar korunur, km² yüzdeye çevrilir
+      e.ordu.forEach((n, i) => yeni.ordu[i] = n);
+      yeni.para = e.para;
+      yeni.kol = e.kol;
+      yeni.yuzde = Math.min(100, Math.max(BASLANGIC_YUZDE, e.toprak / 149000000 * 100));
+    }
+  } catch (e) {}
+  return yeni;
+}
+let o = yukle();
+function kaydet() {
+  try { localStorage.setItem(KAYIT, JSON.stringify(o)); } catch (e) {}
+}
+
+// ---------- Eşya kartları ----------
+const kart = (i, t, ek = "", alt = "") =>
+  `<div class="esya" style="--renk:${nadir[i][2]}">${ek}
+  <span class="ikon">${turler[t][0]}</span>
+  <b>${m.nadir[i]}</b>${m.tur[t]}${alt}</div>`;
+const sans = i => `<small>${m.sans(oran(nadir[i][1]))}</small>`;
+const ultraKart = sinif => `<div class="esya ultra ${sinif}">
+  <span class="ikon">🌟</span><b>Ultra Item</b>
+  ${o.ultra ? m.senin : m.topla(TOPLAM_ESYA)}
+  <small>${m.dusmez}</small></div>`;
+
+function cantaCiz() {
+  const liste = Object.keys(o.kol)
+    .map(k => k.split("-").map(Number).concat(o.kol[k]))
+    .sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  al("canta").innerHTML = (o.ultra ? ultraKart("var") : "")
+    + (liste.map(([i, t, n]) =>
+      kart(i, t, n > 1 ? `<em>${yaz(n)}x</em>` : "", sans(i))).join("")
+      || `<p>${m.bos}</p>`);
+  al("sayi").textContent = `${liste.length}/${TOPLAM_ESYA}`;
+  al("toplam").textContent =
+    `${liste.length + (o.ultra ? 1 : 0)}/${TOPLAM_ESYA + 1}`;
+
+  al("koleksiyon").innerHTML = ultraKart(o.ultra ? "var" : "")
+    + nadir.map(([, y, renk], i) => {
+      let sahip = 0, satir = "";
+      for (let t = 0; t < turSayisi(i); t++) {
+        const v = o.kol[i + "-" + t];
+        if (v) sahip++;
+        satir += `<li${v ? ' class="var"' : ""}><span>${turler[t][0]}</span> ${m.tur[t]}</li>`;
+      }
+      return `<section class="grup" style="--renk:${renk}"><h3><span>${m.nadir[i]}</span>
+        <span>${oran(y)}</span><span>${sahip}/${turSayisi(i)}</span></h3>
+        <ul>${satir}</ul></section>`;
+    }).reverse().join("");
+}
+
+// ---------- Ana ekran ----------
+const dugmeler = birlikler.map((b, i) => {
+  const d = document.createElement("button");
+  d.type = "button";
+  d.innerHTML = `<b></b><span></span><small></small><small>💪 ${yaz(b[2])}</small>`;
+  d.onclick = () => {
+    const f = fiyat(o, i);
+    if (o.para < f) return;
+    o.para -= f;
+    o.ordu[i]++;
+    kaydet();
+    ciz();
+  };
+  al("market").appendChild(d);
+  return d;
+});
+
+let cizilenKasa = -1;
+function kasalariCiz() {
+  if (cizilenKasa === o.kasa) return;
+  const goster = Math.min(o.kasa, 14);
+  const yeni = cizilenKasa >= 0 && o.kasa > cizilenKasa;
+  al("kasalar").innerHTML = Array.from({length: goster}, (_, i) =>
+    `<button type="button" class="kasa${yeni && i === goster - 1 ? " yeni" : ""}" aria-label="${m.kasaAc}">🎁</button>`).join("")
+    + (o.kasa > goster ? `<span>+${yaz(o.kasa - goster)}</span>` : "")
+    || `<p>${m.bekle}</p>`;
+  al("kasaSayi").textContent = m.kasaSayi(yaz(o.kasa));
+  al("ac").disabled = al("hepsiniAc").disabled = !o.kasa;
+  cizilenKasa = o.kasa;
+}
+
+function ciz() {
+  const g = guc(o), bitti = fethedildi(o), sure = kasaSuresi(o);
+  al("unvan").textContent = m.unvan[unvanlar.filter(u => o.yuzde >= u[0]).length - 1];
+  al("dunya").innerHTML = m.dunya(bitti ? oran(100) : yuzdeYaz(o.yuzde));
+  al("dolu").style.width = o.yuzde + "%";
+  Harita.ciz(o.yuzde);
+  al("para").textContent = yaz(o.para);
+  al("gelir").textContent = bitti ? m.durdu : m.gelir(yaz(gelir(o, g)));
+  al("guc").textContent = yaz(g);
+  al("bonus").textContent = m.bonus(oran(bonus(o)));
+  al("hiz").textContent = bitti ? m.tamam
+    : "+" + oran(fetihHizi(o, g) * 3600, 3);
+  al("durum").textContent = bitti ? m.araniyor : m.saatte;
+  al("sure").textContent = m.sonraki(Math.max(0, Math.ceil(sure - o.sayac)));
+  al("kasaDolu").style.width = Math.min(100, o.sayac / sure * 100) + "%";
+  dugmeler.forEach((d, i) => {
+    const f = fiyat(o, i);
+    d.children[0].textContent = birlikler[i][0].split(" ")[0] + " " + m.birlik[i];
+    d.children[1].textContent = yaz(o.ordu[i]);
+    d.children[2].textContent = "🪙 " + yaz(f);
+    d.disabled = o.para < f;
+  });
+  kasalariCiz();
+}
+
+let bildirimSaati;
+function bildir(yazi) {
+  al("bildirim").textContent = yazi;
+  al("bildirim").classList.add("acik");
+  clearTimeout(bildirimSaati);
+  bildirimSaati = setTimeout(() => al("bildirim").classList.remove("acik"), 6000);
+}
+
+let sonKayit = 0;
+function kontrol() {
+  const simdi = Date.now();
+  const sn = Math.min(EN_FAZLA_SN, Math.max(0, (simdi - o.son) / 1000));
+  const once = o.kasa, onceFetih = fethedildi(o);
+  o.son = simdi;
+  ilerle(o, sn);
+  if (!onceFetih && fethedildi(o))
+    bildir(m.fethedildi);
+  else if (sn > 120 && o.kasa > once)
+    bildir(m.yokken(yaz(o.kasa - once)));
+  if (o.kasa !== once || simdi - sonKayit > 5000) {
+    sonKayit = simdi;
+    kaydet();
+  }
+  ciz();
+}
+
+// ---------- Ses ----------
+let sesAcik = true, sesBaglam;
+try { sesAcik = localStorage.getItem("fetihSes") !== "0"; } catch (e) {}
+function sesYaz() {
+  al("ses").textContent = sesAcik ? "🔊" : "🔇";
+  al("ses").setAttribute("aria-label", sesAcik ? m.sesKapat : m.sesAc);
+}
+al("ses").onclick = () => {
+  sesAcik = !sesAcik;
+  try { localStorage.setItem("fetihSes", sesAcik ? "1" : "0"); } catch (e) {}
+  sesYaz();
+};
+function bip(frekans, sure, siddet, gecikme = 0) {
+  if (!sesAcik) return;
+  try {
+    sesBaglam = sesBaglam || new AudioContext();
+    const t = sesBaglam.currentTime + gecikme;
+    const ses = sesBaglam.createOscillator(), kazanc = sesBaglam.createGain();
+    ses.type = "triangle";
+    ses.frequency.value = frekans;
+    kazanc.gain.setValueAtTime(siddet, t);
+    kazanc.gain.exponentialRampToValueAtTime(0.0001, t + sure);
+    ses.connect(kazanc).connect(sesBaglam.destination);
+    ses.start(t);
+    ses.stop(t + sure);
+  } catch (e) {}
+}
+
+// ---------- Kasa açma ----------
+const CARK_MS = 6000, KAZANAN = 46, KART_EN = 128; // 120 kart + 8 boşluk
+const azHareket = matchMedia("(prefers-reduced-motion:reduce)");
+const pencere = al("pencere");
+let donen = null; // {sonuc, kare}
+
+const ultraKutla = u => u ? `<div class="ultra"><b>🌟 ULTRA ITEM 🌟</b><br>
+  ${m.ultra(TOPLAM_ESYA)}</div>` : "";
+
+function dugmeleriYaz(donuyor) {
+  al("tekrar").hidden = donuyor || !o.kasa;
+  al("tekrar").textContent = m.tekrar(yaz(o.kasa));
+  al("kapat").textContent = donuyor ? m.gec : m.kapat;
+}
+
+function kasaBaslat() {
+  if (donen) return;
+  const sonuc = kasaAc(o);
+  if (!sonuc) return;
+  kaydet(); // eşya hemen kaydedilir; animasyonda sayfa kapansa da kaybolmaz
+  // Şeritteki diğer kartlar da gerçek ihtimallerle seçilir
+  const kartlar = Array.from({length: KAZANAN + 6}, zarAt);
+  kartlar[KAZANAN] = [sonuc.i, sonuc.t];
+  al("serit").innerHTML = kartlar.map(([i, t]) => kart(i, t)).join("");
+  al("cark").hidden = false;
+  al("sonuc").innerHTML = "";
+  dugmeleriYaz(true);
+  if (!pencere.open) pencere.showModal();
+  kasalariCiz();
+  donen = {sonuc, kare: 0};
+  if (azHareket.matches) return kasaBitir();
+
+  const hedef = KAZANAN * KART_EN + 60 + (Math.random() - 0.5) * 96;
+  const orta = al("cark").clientWidth / 2;
+  let bas = 0, sonKart = -1;
+  const kare = simdi => {
+    if (!donen) return;
+    bas = bas || simdi;
+    const t = Math.min(1, (simdi - bas) / CARK_MS);
+    const yer = hedef * (1 - Math.pow(1 - t, 4));
+    al("serit").style.transform = `translateX(${orta - yer}px)`;
+    const k = Math.floor(yer / KART_EN);
+    if (k !== sonKart) { sonKart = k; bip(900, 0.04, 0.05); }
+    if (t < 1) donen.kare = requestAnimationFrame(kare);
+    else kasaBitir();
+  };
+  donen.kare = requestAnimationFrame(kare);
+}
+
+function kasaBitir() {
+  const {sonuc: s, kare} = donen;
+  cancelAnimationFrame(kare);
+  donen = null;
+  al("serit").style.transform = `translateX(${al("cark").clientWidth / 2 - KAZANAN * KART_EN - 60}px)`;
+  al("sonuc").innerHTML = `<div class="buyuk" style="--renk:${nadir[s.i][2]}">
+    <span class="ikon">${turler[s.t][0]}</span>
+    <b>${m.nadir[s.i]} ${m.tur[s.t]}</b>
+    ${m.sans(oran(nadir[s.i][1]))} · ${s.n === 1 ? m.yeni
+      : yaz(s.n) + "x" + (s.altin ? " · " + m.ekAltin(s.altin) : "")}</div>${ultraKutla(s.ultra)}`;
+  // Nadir eşyada daha uzun ezgi
+  const nota = [523, 659, 784, 1047, 1319, 1568];
+  nota.slice(0, 2 + Math.floor(s.i / 5)).forEach((f, i) => bip(f, 0.35, 0.09, i * 0.1));
+  dugmeleriYaz(false);
+  cantaCiz();
+  ciz();
+}
+
+function hepsiniAc() {
+  if (donen || !o.kasa) return;
+  const adet = o.kasa, cikan = {};
+  let altin = 0, yeni = 0, ultra = false;
+  while (o.kasa) {
+    const s = kasaAc(o), k = s.i + "-" + s.t;
+    cikan[k] = cikan[k] || {i: s.i, t: s.t, adet: 0, yeni: false};
+    cikan[k].adet++;
+    if (s.n === 1) { cikan[k].yeni = true; yeni++; }
+    altin += s.altin;
+    ultra = ultra || s.ultra;
+  }
+  kaydet();
+  al("cark").hidden = true;
+  al("sonuc").innerHTML = `<h3>${m.acildi(yaz(adet))}</h3>
+    ${m.yeniEsya(yeni)}${altin ? " · " + m.ekAltin(yaz(altin)) : ""}${ultraKutla(ultra)}
+    <div class="esyalar">${Object.values(cikan)
+      .sort((a, b) => b.i - a.i || a.t - b.t)
+      .map(c => kart(c.i, c.t, c.adet > 1 ? `<em>${c.adet}x</em>` : "",
+        sans(c.i) + (c.yeni ? `<small>${m.yeni}</small>` : ""))).join("")}</div>`;
+  dugmeleriYaz(false);
+  if (!pencere.open) pencere.showModal();
+  cantaCiz();
+  ciz();
+}
+
+al("ac").onclick = al("tekrar").onclick = kasaBaslat;
+al("kasalar").onclick = e => { if (e.target.closest(".kasa")) kasaBaslat(); };
+al("hepsiniAc").onclick = hepsiniAc;
+al("kapat").onclick = () => donen ? kasaBitir() : pencere.close();
+// Esc: önce animasyonu geçer, sonra pencereyi kapatır
+pencere.addEventListener("cancel", e => {
+  if (donen) { e.preventDefault(); kasaBitir(); }
+});
+pencere.addEventListener("close", () => { if (donen) kasaBitir(); });
+
+al("sifir").onclick = () => {
+  if (!confirm(m.silinsin)) return;
+  o = yeniOyun();
+  kaydet();
+  cantaCiz();
+  ciz();
+};
+// Oyun iki sekmede açıksa ikisi de aynı kaydı kullansın
+addEventListener("storage", e => {
+  if (e.key !== KAYIT || !e.newValue) return;
+  o = yukle();
+  cantaCiz();
+  ciz();
+});
+
+Harita.kur(al("harita"));
+al("baskent").style.left = Harita.baskent[0] + "%";
+al("baskent").style.top = Harita.baskent[1] + "%";
+
+function dilYaz() {
+  document.documentElement.lang = dil;
+  document.querySelectorAll("[data-m]").forEach(e => e.textContent = m[e.dataset.m]);
+  al("harita").setAttribute("aria-label", m.haritaYazi);
+  al("dil").textContent = "🌐 " + m.diger;
+  cizilenKasa = -1;
+  sesYaz();
+  cantaCiz();
+}
+al("dil").onclick = () => {
+  dilSec(dil === "en" ? "tr" : "en");
+  dilYaz();
+  ciz();
+};
+dilYaz();
+kontrol();
+setInterval(kontrol, 500);

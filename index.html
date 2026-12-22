@@ -1,211 +1,73 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fetih 1500</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0 auto;max-width:480px;padding:16px;color:#f8ecd4;
-font-family:system-ui,sans-serif;min-height:100vh;
-background:linear-gradient(#2a1a12,#120c0a) fixed}
-h1{margin:4px 0;text-align:center;color:#fbbf24;font-family:Georgia,serif}
-h3{margin:22px 0 10px;color:#fbbf24}
-#unvan{text-align:center;margin:0 0 12px;opacity:.8}
-.bar{height:10px;background:#00000066;border-radius:9px;overflow:hidden}
-.bar div{height:100%;width:0;background:#f59e0b}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
-.kutu{background:#ffffff12;border:1px solid #ffffff1f;
-border-radius:14px;padding:12px}
-.kutu small{display:block;opacity:.7}
-.kutu b{font-size:20px}
-#drop{text-align:center;border:2px solid #777;border-radius:18px;
-padding:16px;background:#00000055}
-#drop .ikon{font-size:46px}
-#drop b{display:block;font-size:20px}
-.pop{animation:pop .4s}
-@keyframes pop{0%{transform:scale(.85)}60%{transform:scale(1.04)}}
-@media (prefers-reduced-motion:reduce){.pop{animation:none}}
-button{font:inherit;color:#fff;background:#b45309;border:0;
-border-radius:14px;padding:12px;cursor:pointer}
-button:disabled{background:#4b3a2e;color:#b8a898}
-#canta{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.esya{position:relative;text-align:center;font-size:12px;
-padding:12px 4px 8px;border:2px solid;border-radius:14px;
-background:#00000055}
-.esya .ikon{font-size:30px;display:block}
-.esya em{position:absolute;top:4px;right:5px;font-style:normal;
-font-weight:bold;background:#fbbf24;color:#2a1a12;
-border-radius:8px;padding:1px 6px}
-#sifir{width:100%;margin-top:24px;background:#7f1d1d}
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<h1>⚔️ Fetih 1500</h1>
-<p id="unvan"></p>
-<div class="bar"><div id="dolu"></div></div>
-<div class="grid">
-<div class="kutu"><small>🪙 Altın</small><b id="para"></b></div>
-<div class="kutu"><small>💪 Güç</small><b id="guc"></b></div>
-<div class="kutu"><small>🌍 Toprak (km²)</small><b id="toprak"></b></div>
-<div class="kutu"><small>⏳ Sonraki savaş</small><b id="sure"></b></div>
-</div>
-<div id="drop"><div class="ikon">🎁</div><b>İlk drop geliyor...</b><span></span></div>
-<h3>Ordu</h3>
-<div class="grid" id="market"></div>
-<h3>Çanta <span id="sayi"></span></h3>
-<div id="canta"></div>
-<button id="sifir">Baştan başla</button>
+<header>
+  <h1>⚔️ Fetih 1500</h1>
+  <p id="unvan"></p>
+  <div class="ayar"><button id="dil" class="sade" type="button"></button><button id="ses" class="sade" type="button"></button></div>
+</header>
 
-<script>
-const SURE = 5000; // 5 saniye. 2 dakika için: 120000
-const EN_FAZLA = Math.floor(8 * 3600000 / SURE); // kapalıyken 8 saat
-const DUNYA = 149000000;
-const birlikler = [
-  ["🗡️ Piyade", 20, 1], ["🏹 Okçu", 120, 7],
-  ["🐎 Süvari", 900, 60], ["💣 Top", 8000, 600]];
-const unvanlar = [[0, "Küçük Beylik"], [10000, "Beylik"],
-  [100000, "Krallık"], [1000000, "Büyük Krallık"],
-  [10000000, "İmparatorluk"], [DUNYA, "Dünya Fatihi"]];
-// ad, yüzde, renk
-const nadir = [
-  ["Kırık", 18, "#8b8b8b"], ["Eski", 14, "#a8a29e"],
-  ["Sıradan", 13, "#d6d3d1"], ["Sağlam", 12.5, "#86efac"],
-  ["Keskin", 10.5, "#4ade80"], ["Çelik", 8, "#22c55e"],
-  ["Gümüş", 7, "#7dd3fc"], ["Altın", 5, "#38bdf8"],
-  ["Usta İşi", 4, "#3b82f6"], ["Soylu", 3, "#818cf8"],
-  ["Kraliyet", 2, "#a78bfa"], ["Büyülü", 1, "#a855f7"],
-  ["Kadim", 0.75, "#d946ef"], ["Ejder", 0.55, "#f472b6"],
-  ["Fırtına", 0.35, "#fb7185"], ["Gölge", 0.2, "#ef4444"],
-  ["Efsanevi", 0.1, "#f97316"], ["Mitik", 0.03, "#f59e0b"],
-  ["Göksel", 0.01, "#fde047"], ["Ölümsüz", 0.005, "#5eead4"],
-  ["Kozmik", 0.004, "#22d3ee"], ["Sonsuz", 0.001, "#ffffff"]];
-const turler = [["🗡️", "Kılıç"], ["🛡️", "Kalkan"], ["🏹", "Yay"],
-  ["🪓", "Balta"], ["🔱", "Mızrak"], ["⛑️", "Miğfer"],
-  ["🥾", "Çizme"], ["🧤", "Eldiven"], ["💍", "Yüzük"],
-  ["📿", "Kolye"], ["👑", "Taç"], ["🧣", "Pelerin"]];
+<main>
+  <section class="orta">
+    <div class="harita">
+      <div class="tuval"><canvas id="harita" role="img"></canvas>
+      <i id="baskent"></i></div>
+      <p id="dunya"></p>
+    </div>
+    <div class="bar"><div id="dolu"></div></div>
+    <div class="ozet">
+      <div class="kutu"><small>🪙 <span data-m="altin"></span></small><b id="para"></b><small id="gelir"></small></div>
+      <div class="kutu"><small>💪 <span data-m="guc"></span></small><b id="guc"></b><small id="bonus"></small></div>
+      <div class="kutu"><small>🌍 <span data-m="fetih"></span></small><b id="hiz"></b><small id="durum"></small></div>
+    </div>
 
-const al = id => document.getElementById(id);
-const yaz = n => Math.floor(n).toLocaleString("tr-TR");
-const yeniOyun = () => ({para: 100, toprak: 1000,
-  ordu: [10, 0, 0, 0], kol: {}, son: Date.now(), d: null});
-let o = yeniOyun();
-try {
-  o = JSON.parse(localStorage.getItem("fetih3")) || o;
-} catch (e) {}
-function kaydet() {
-  try {
-    localStorage.setItem("fetih3", JSON.stringify(o));
-  } catch (e) {}
-}
+    <h2><b data-m="envanter"></b> <span id="kasaSayi"></span></h2>
+    <div class="envanter">
+      <div class="sayac"><span id="sure"></span><div class="bar"><div id="kasaDolu"></div></div></div>
+      <div id="kasalar"></div>
+      <div class="dugmeler">
+        <button id="ac" type="button" data-m="kasaAc"></button>
+        <button id="hepsiniAc" class="ikincil" type="button" data-m="hepsiniAc"></button>
+      </div>
+    </div>
+  </section>
 
-const bonus = () => Object.keys(o.kol)
-  .reduce((t, k) => t + parseInt(k) + 1, 0);
-const guc = () => birlikler
-  .reduce((t, b, i) => t + b[2] * o.ordu[i], 0) * (1 + bonus() / 100);
-const fiyat = i =>
-  Math.ceil(birlikler[i][1] * Math.pow(1.08, o.ordu[i]));
+  <section class="ordu">
+    <h2 data-m="ordu"></h2>
+    <div id="market"></div>
+  </section>
 
-function drop() {
-  let zar = Math.random() * 100, i = 0;
-  while (i < nadir.length - 1 && zar >= nadir[i][1]) {
-    zar -= nadir[i][1];
-    i++;
-  }
-  const t = Math.floor(Math.random() * (i < 8 ? 12 : 11));
-  const k = i + "-" + t;
-  o.kol[k] = (o.kol[k] || 0) + 1;
-  if (o.kol[k] > 1) o.para += (i + 1) * 10;
-  o.d = [i, t, o.kol[k]];
-}
+  <section class="canta">
+    <h2><b data-m="canta"></b> <span id="sayi"></span></h2>
+    <div id="canta" class="esyalar"></div>
+    <button id="sifir" type="button" data-m="bastan"></button>
+  </section>
 
-function savas() {
-  const s = 0.8 + Math.random() * 0.4, g = guc();
-  const kalan = DUNYA - o.toprak;
-  o.toprak += Math.min(kalan,
-    20 * Math.pow(g, 0.8) * s * (0.1 + kalan / DUNYA));
-  o.para += (50 + g * 3) * s;
-  drop();
-}
+  <aside>
+    <h2><b data-m="tumEsyalar"></b> <span id="toplam"></span></h2>
+    <div id="koleksiyon"></div>
+  </aside>
+</main>
 
-function cantaCiz() {
-  const liste = Object.keys(o.kol)
-    .map(k => k.split("-").map(Number).concat(o.kol[k]))
-    .sort((a, b) => b[0] - a[0] || a[1] - b[1]);
-  al("canta").innerHTML = liste.map(([i, t, n]) =>
-    `<div class="esya" style="border-color:${nadir[i][2]}">
-    ${n > 1 ? `<em>${n}x</em>` : ""}
-    <span class="ikon">${turler[t][0]}</span>
-    <span style="color:${nadir[i][2]}">${nadir[i][0]}</span><br>
-    ${turler[t][1]}</div>`).join("");
-  al("sayi").textContent =
-    liste.length + "/250 (güç +%" + bonus() + ")";
-  if (!o.d) return;
-  const [i, t, n] = o.d, kutu = al("drop");
-  kutu.style.borderColor = nadir[i][2];
-  kutu.innerHTML = `<div class="ikon">${turler[t][0]}</div>
-    <b style="color:${nadir[i][2]}">${nadir[i][0]} ${turler[t][1]}
-    ${n > 1 ? n + "x" : ""}</b>
-    <span>%${String(nadir[i][1]).replace(".", ",")} şans ·
-    ${n > 1 ? "+" + (i + 1) * 10 + " altın" : "YENİ!"}</span>`;
-  kutu.classList.remove("pop");
-  void kutu.offsetWidth;
-  kutu.classList.add("pop");
-}
+<dialog id="pencere">
+  <div id="cark"><div id="serit"></div><i></i></div>
+  <div id="sonuc" aria-live="polite"></div>
+  <div class="dugmeler">
+    <button id="tekrar" type="button"></button>
+    <button id="kapat" class="ikincil" type="button"></button>
+  </div>
+</dialog>
+<div id="bildirim" role="status"></div>
 
-const dugmeler = birlikler.map((b, i) => {
-  const d = document.createElement("button");
-  d.onclick = () => {
-    const f = fiyat(i);
-    if (o.para < f) return;
-    o.para -= f;
-    o.ordu[i]++;
-    kaydet();
-    ciz();
-  };
-  al("market").appendChild(d);
-  return d;
-});
-
-function ciz() {
-  const yuzde = o.toprak / DUNYA * 100;
-  const sn = Math.max(0, Math.ceil((o.son + SURE - Date.now()) / 1000));
-  al("unvan").textContent =
-    unvanlar.filter(u => o.toprak >= u[0]).pop()[1]
-    + " · Dünyanın %" + yuzde.toFixed(3).replace(".", ",");
-  al("dolu").style.width = yuzde + "%";
-  al("para").textContent = yaz(o.para);
-  al("guc").textContent = yaz(guc());
-  al("toprak").textContent = yaz(o.toprak);
-  al("sure").textContent = sn + " sn";
-  dugmeler.forEach((d, i) => {
-    d.innerHTML = `${birlikler[i][0]} (${o.ordu[i]})<br>
-      🪙 ${yaz(fiyat(i))}`;
-    d.disabled = o.para < fiyat(i);
-  });
-}
-
-function kontrol() {
-  const simdi = Date.now();
-  if (simdi < o.son) o.son = simdi;
-  const n = Math.floor((simdi - o.son) / SURE);
-  if (n > 0) {
-    for (let i = 0; i < Math.min(n, EN_FAZLA); i++) savas();
-    o.son += n * SURE;
-    kaydet();
-    cantaCiz();
-  }
-  ciz();
-}
-
-al("sifir").onclick = () => {
-  if (!confirm("Her şey silinsin mi?")) return;
-  localStorage.removeItem("fetih3");
-  location.reload();
-};
-cantaCiz();
-kontrol();
-setInterval(kontrol, 500);
-</script>
+<script src="kurallar.js"></script>
+<script src="dil.js"></script>
+<script src="harita.js"></script>
+<script src="oyun.js"></script>
 </body>
 </html>
