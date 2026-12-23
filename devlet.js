@@ -87,6 +87,19 @@ const Devlet = (() => {
 
   // ---------- Pencere ----------
   let cizilen = "", sonNo = -1;
+  // Bütün boyutlar, ana menüdeki kutudan açılan pencerede durur
+  const listeCiz = n => {
+    al("devletListe").innerHTML = devletler.map((_, i) => `<li class="${i === n ? "simdi" : i < n ? "gecti" : "kilitli"}"${i === n ? ' aria-current="step"' : ""}>
+      ${cizim(i)}<span><b>${m.devlet[i]}</b><small>${aralik(i)}</small></span><em>${i === n ? m.simdi : i < n ? "✓" : ""}</em></li>`).join("");
+  };
+  function ac() {
+    if (!o) return;
+    listeCiz(no(o.yuzde));
+    pencereAc(al("devletPencere"), true);
+    al("devletListe").querySelector(".simdi").scrollIntoView({block: "center"});
+  }
+  al("unvan").onclick = al("devletHepsi").onclick = al("devlet").onclick = ac;
+  al("devletKapat").onclick = () => al("devletPencere").close();
   function ciz() {
     const n = no(o.yuzde);
     if (sonNo >= 0 && n > sonNo && n < devletler.length - 1) bildir(m.devletOldu(m.devlet[n]));
@@ -98,13 +111,11 @@ const Devlet = (() => {
     if (al("p-devlet").offsetParent === null) return;
     if (cizilen !== dil + n) {
       cizilen = dil + n;
-      al("devlet").innerHTML = `<div class="devletUst">${cizim(n)}<h3>${m.devlet[n]}</h3><small>${aralik(n)}</small>
-        <p id="devletPay"></p><div class="bar"><div id="devletDolu"></div></div><p id="devletKalan" class="not"></p></div>
-        <ol class="devletler">${devletler.map((_, i) => `<li class="${i === n ? "simdi" : i < n ? "gecti" : "kilitli"}"${i === n ? ' aria-current="step"' : ""}>
-          ${cizim(i)}<span><b>${m.devlet[i]}</b><small>${aralik(i)}</small></span><em>${i === n ? m.simdi : i < n ? "✓" : ""}</em></li>`).join("")}</ol>`;
+      al("devlet").innerHTML = `${cizim(n)}<div><p class="devletAd"><b>${m.devlet[n]}</b><small>${aralik(n)}</small></p>
+        <div class="bar"><div id="devletDolu"></div></div><small id="devletKalan"></small></div>`;
+      listeCiz(n);
     }
     const son = devletler[n + 1];
-    al("devletPay").innerHTML = m.dunyaPay(yuzdeYaz(o.yuzde));
     al("devletDolu").style.width = (son ? (o.yuzde - devletler[n]) / (son - devletler[n]) * 100 : 100) + "%";
     al("devletKalan").textContent = kalan();
   }

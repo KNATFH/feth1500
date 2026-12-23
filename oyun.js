@@ -109,7 +109,7 @@ al("grupHepsi").onclick = () => {
   gorunumKaydet();
 };
 
-const YAN = ["esya", "devlet", "lider", "profil"]; // bilgisayarda sağ sütunu paylaşırlar
+const YAN = ["esya", "lider", "profil"]; // bilgisayarda sağ sütunu paylaşırlar
 function pencereCiz() {
   document.querySelectorAll(".panel").forEach(p => {
     const ad = p.id.slice(2), yan = YAN.includes(ad);
@@ -118,7 +118,7 @@ function pencereCiz() {
     p.classList.toggle("kapali", kapali);
     const d = p.querySelector(".katla");
     d.setAttribute("aria-expanded", !kapali);
-    d.setAttribute("aria-label", (kapali ? m.ac : m.kapatPencere) + ": " + m[{harita: "fetih", kasa: "kasalar", ordu: "ordu", esya: "envanter", devlet: "devletYazi", lider: "liderlik", profil: "profil", ayar: "ayarlar"}[ad]]);
+    d.setAttribute("aria-label", (kapali ? m.ac : m.kapatPencere) + ": " + m[{harita: "fetih", kasa: "kasalar", ordu: "ordu", esya: "envanter", devlet: "devletBoyutu", lider: "liderlik", profil: "profil", ayar: "ayarlar"}[ad]]);
   });
   for (const id of ["canta", "koleksiyon"]) {
     al(id).hidden = gorunum.liste !== id;
@@ -600,7 +600,6 @@ al("haritaKapat").onclick = () => al("haritaTam").close();
 al("yakin").onclick = () => tamHarita.yakinlas(1.5);
 al("uzak").onclick = () => tamHarita.yakinlas(1 / 1.5);
 al("tumHarita").onclick = () => tamHarita.tumu();
-al("unvan").onclick = () => sekmeAc("devlet");
 al("raporKapat").onclick = () => al("rapor").close();
 al("baskent").style.left = Harita.baskent[0] + "%";
 al("baskent").style.top = Harita.baskent[1] + "%";
