@@ -9,7 +9,8 @@ const DILLER = {
     tur: ["Sword", "Shield", "Bow", "Axe", "Spear", "Helmet", "Boots", "Gloves",
       "Ring", "Necklace", "Crown", "Cloak", "Dagger", "Hammer", "Banner", "Horn",
       "Drum", "Compass", "Scroll", "Potion", "Key", "Lantern"],
-    birlik: ["Infantry", "Archer", "Cavalry", "Cannon", "Knight", "War Elephant", "Navy", "Dragon"],
+    birlik: ["Infantry", "Archer", "Cavalry", "Cannon", "Knight", "War Elephant", "Navy", "Dragon",
+      "Janissary", "Great Bombard", "Phoenix", "World Titan"],
     unvan: ["Small Principality", "Principality", "Kingdom", "Great Kingdom", "Empire", "World Conqueror"],
     altin: "Gold", guc: "Power", fetih: "Conquest", ordu: "Army", envanter: "Inventory",
     canta: "Bag", tumEsyalar: "All items", kasaAc: "Open case", hepsiniAc: "Open all",
@@ -42,7 +43,7 @@ const DILLER = {
   tr: {
     yerel: "tr-TR", diger: "English", yuzde: s => "%" + s,
     nadir: nadir.map(n => n[0]), tur: turler.map(t => t[1]),
-    birlik: birlikler.map(b => b[0].split(" ").slice(1).join(" ")),
+    birlik: birlikler.map(b => b[0]),
     unvan: unvanlar.map(u => u[1]),
     altin: "Altın", guc: "Güç", fetih: "Fetih", ordu: "Ordu", envanter: "Envanter",
     canta: "Çanta", tumEsyalar: "Tüm eşyalar", kasaAc: "Kasa aç", hepsiniAc: "Hepsini aç",

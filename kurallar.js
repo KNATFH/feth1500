@@ -7,15 +7,22 @@ const EN_FAZLA_SN = 8 * 3600;  // oyun kapalıyken en fazla 8 saat işler
 const ARKA_KASA = 15;          // oyun arka plandayken/kapalıyken kasalar 15 kat yavaş
 const ARKA_ALTIN = 10;         // ve altın 10 kat yavaş gelir
 const BASLANGIC_YUZDE = 0.001;
-const FETIH_HIZI = 0.0000018; // harita kızarma hızı
+const FETIH_HIZI = 0.000002;  // harita kızarma hızı
 const FETIH_USSU = 0.2;
+// Bu güçten sonra ordu büyüdükçe fetih daha az hızlanır; asker almak
+// kolaylaşsa da dünya çabucak bitmesin
+const FETIH_ESIK = 1e8, FETIH_USSU_SON = 0.1;
 
-// ad, ilk fiyat, güç
+// ad, ilk fiyat, güç. Kayıtlar bu sırayı kullanır: yeni birlik hep sona
+// eklenir, ekrandaki yeri fiyatına göre BIRLIK_SIRASI ile belirlenir.
 const birlikler = [
-  ["🗡️ Piyade", 20, 1], ["🏹 Okçu", 120, 7],
-  ["🐎 Süvari", 900, 60], ["💣 Top", 8000, 600],
-  ["🛡️ Şövalye", 75000, 6000], ["🐘 Savaş Fili", 700000, 60000],
-  ["🚢 Donanma", 7000000, 620000], ["🐉 Ejderha", 75000000, 6500000]];
+  ["Piyade", 20, 1], ["Okçu", 120, 7], ["Süvari", 900, 60], ["Top", 8000, 600],
+  ["Şövalye", 75000, 6000], ["Savaş Fili", 700000, 60000],
+  ["Donanma", 7000000, 620000], ["Ejderha", 75000000, 6500000],
+  ["Yeniçeri", 25000, 1950], ["Şahi Topu", 2300000, 200000],
+  ["Zümrüdüanka", 900000000, 77000000], ["Cihan Titanı", 12000000000, 1000000000]];
+const BIRLIK_SIRASI = birlikler.map((_, i) => i)
+  .sort((a, b) => birlikler[a][1] - birlikler[b][1]);
 
 const unvanlar = [[0, "Küçük Beylik"], [0.01, "Beylik"], [0.1, "Krallık"],
   [1, "Büyük Krallık"], [10, "İmparatorluk"], [100, "Dünya Fatihi"]];
@@ -45,19 +52,28 @@ const yeniOyun = () => ({para: 100, yuzde: BASLANGIC_YUZDE,
   ordu: birlikler.map((_, i) => i ? 0 : 10),
   kol: {}, ultra: false, kasa: 0, sayac: 0, son: Date.now()});
 
+// Kayıttan oyun kurar; eski kayıtlarda olmayan birlikler 0 olur
+function kayittan(k) {
+  const o = Object.assign(yeniOyun(), k);
+  o.ordu = birlikler.map((_, i) => Number(o.ordu[i]) || 0);
+  return o;
+}
+
 const bonus = (o, s, ultra) => Object.keys(o.kol)
   .reduce((t, k) => t + nadir[parseInt(k)][s], 0) + (o.ultra ? ultra : 0);
 const gucBonusu = o => bonus(o, 4, ULTRA_GUC);
 const altinBonusu = o => bonus(o, 5, ULTRA_ALTIN);
 const guc = o => birlikler
   .reduce((t, b, i) => t + b[2] * o.ordu[i], 0) * (1 + gucBonusu(o) / 100);
-const fiyat = (o, i) => Math.ceil(birlikler[i][1] * Math.pow(1.08, o.ordu[i]));
+const fiyat = (o, i) => Math.ceil(birlikler[i][1] * Math.pow(1.07, o.ordu[i]));
 const fethedildi = o => o.yuzde >= 100;
 const kasaSuresi = o => fethedildi(o) ? KASA_SN_FETIH : KASA_SN;
 const gelir = (o, g) => fethedildi(o) ? 0
-  : (15 + 0.9 * Math.pow(g, 0.6)) * (1 + altinBonusu(o) / 100);
+  : (30 + 1.8 * Math.pow(g, 0.6)) * (1 + altinBonusu(o) / 100);
+const fetihGucu = g => Math.pow(Math.min(g, FETIH_ESIK), FETIH_USSU)
+  * Math.pow(Math.max(1, g / FETIH_ESIK), FETIH_USSU_SON);
 const fetihHizi = (o, g) => fethedildi(o) ? 0
-  : FETIH_HIZI * Math.pow(g, FETIH_USSU) * (1 - 0.5 * o.yuzde / 100);
+  : FETIH_HIZI * fetihGucu(g) * (1 - 0.5 * o.yuzde / 100);
 
 // Oyunu sn saniye ilerletir: altın, fetih ve kasalar
 function ilerle(o, sn, arka = false) {
@@ -123,8 +139,8 @@ function guncelle(o) {
 // Misafirin kazandıklarını hesaba ekler. Herkese verilen başlangıç
 // altını ve askerleri sayılmaz, yoksa her girişte bedava gelirdi.
 function birlestir(hesap, misafir) {
-  const a = Object.assign(yeniOyun(), JSON.parse(JSON.stringify(hesap)));
-  const b = JSON.parse(JSON.stringify(misafir)), bas = yeniOyun();
+  const a = kayittan(JSON.parse(JSON.stringify(hesap)));
+  const b = kayittan(JSON.parse(JSON.stringify(misafir))), bas = yeniOyun();
   guncelle(a);
   guncelle(b);
   a.para += Math.max(0, b.para - bas.para);

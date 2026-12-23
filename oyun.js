@@ -32,14 +32,14 @@ function yukle() {
   const yeni = yeniOyun();
   try {
     const k = JSON.parse(localStorage.getItem(anahtar));
-    if (k) return Object.assign(yeni, k);
+    if (k) return kayittan(k);
     if (hesaptaMi()) return yeni;
     // 250 eşyalı sürüm
     const e4 = JSON.parse(localStorage.getItem("fetih4"));
     if (e4) {
-      Object.assign(yeni, e4);
-      iade = cantaCevir(yeni, e4.kol);
-      return yeni;
+      const y4 = kayittan(e4);
+      iade = cantaCevir(y4, e4.kol);
+      return y4;
     }
     // İlk sürüm: km² yüzdeye çevrilir
     const e = JSON.parse(localStorage.getItem("fetih3"));
@@ -68,7 +68,7 @@ function hesapOku(uid) {
   } catch (e) { return null; }
 }
 function oyunuAc(yeni) {
-  o = Object.assign(yeniOyun(), yeni);
+  o = kayittan(yeni);
   kazanc = null;
   if (al("rapor").open) al("rapor").close();
   kaydet();
@@ -141,10 +141,11 @@ function cantaCiz() {
 }
 
 // ---------- Ana ekran ----------
-const dugmeler = birlikler.map((b, i) => {
+Cizim.kur();
+const dugmeler = BIRLIK_SIRASI.map(i => {
   const d = document.createElement("button");
   d.type = "button";
-  d.innerHTML = `<b></b><span></span><small></small><small>💪 ${yaz(b[2])}</small>`;
+  d.innerHTML = `${Cizim.birlik(i)}<b></b><em></em><small></small><small>💪 ${yaz(birlikler[i][2])}</small>`;
   d.onclick = () => {
     const f = fiyat(o, i);
     if (o.para < f) return;
@@ -187,11 +188,12 @@ function ciz() {
   al("durum").textContent = bitti ? m.araniyor : m.saatte;
   al("sure").textContent = m.sonraki(Math.max(0, Math.ceil(sure - o.sayac)));
   al("kasaDolu").style.width = Math.min(100, o.sayac / sure * 100) + "%";
-  dugmeler.forEach((d, i) => {
-    const f = fiyat(o, i);
-    d.children[0].textContent = birlikler[i][0].split(" ")[0] + " " + m.birlik[i];
-    d.children[1].textContent = yaz(o.ordu[i]);
-    d.children[2].textContent = "🪙 " + yaz(f);
+  dugmeler.forEach((d, s) => {
+    const i = BIRLIK_SIRASI[s], f = fiyat(o, i);
+    d.children[1].textContent = m.birlik[i];
+    d.children[2].textContent = yaz(o.ordu[i]);
+    d.children[3].textContent = "🪙 " + yaz(f);
+    d.children[4].textContent = "💪 " + yaz(birlikler[i][2]);
     d.disabled = o.para < f;
   });
   kasalariCiz();
@@ -456,7 +458,6 @@ addEventListener("storage", e => {
   ciz();
 });
 
-Cizim.kur();
 Harita.kur(al("harita"));
 al("raporKapat").onclick = () => al("rapor").close();
 al("baskent").style.left = Harita.baskent[0] + "%";
