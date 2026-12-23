@@ -76,7 +76,7 @@ service cloud.firestore {
     function kasaAdimi(n, o) {
       let k = n.acik.size();
       let ms = o.tohum.toMillis() % 2147483647;
-      let hepsi = n.acik.join(',') + ',';
+      let hepsi = n.acik.join(',') + ',.'; // nokta: split sondaki boş parçayı atıyor
       let sabit = [[22, 18, 15, 11, 9, 7, 6, 5, 4, 3],
         [100010000, 200010000, 300020000, 500030000, 700040000, 1000060000, 1400080000,
           2000120000, 3000180000, 5000300000],
