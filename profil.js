@@ -95,7 +95,11 @@ async function profilDuzenle() {
   const y = await kimlikAc({k});
   const alan = {bio: y.bio, resim: y.resim};
   if (!Bulut.misafirMi()) alan.isim = y.isim;
-  try { await Bulut.profilYaz(alan); } catch (e) { bildir(m.kayitHata); }
+  const degisti = Object.keys(alan).some(a => alan[a] !== k[a]);
+  try {
+    await Bulut.profilYaz(alan);
+    if (degisti) Gorev.olay("profil");
+  } catch (e) { bildir(m.kayitHata); }
   liderBellek = {};
   profilDegisti();
 }
@@ -162,6 +166,7 @@ function profilSay() {
   istatistik(o).forEach(([, n], i) => { if (dd[i] && dd[i].textContent !== n) dd[i].textContent = n; });
 }
 function oyuncuAc(d) {
+  if (d.uid !== Bulut.kisi().uid) Gorev.olay("bak");
   al("oyuncuIc").innerHTML = profilIc(d, false);
   pencereAc(al("oyuncu"), true);
 }

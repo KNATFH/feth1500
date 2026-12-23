@@ -34,17 +34,18 @@ service cloud.firestore {
     }
     function gelir(o) {
       return o.yuzde >= 100 ? 0.0
-        : (45 + 2.7 * math.pow(o.guc, 0.6)) * (1 + o.ab / 100.0);
+        : (60 + 3.6 * math.pow(o.guc, 0.6)) * (1 + o.ab / 100.0);
     }
     function fetih(o) {
       return (o.guc <= 100000000.0 ? math.pow(o.guc, 0.2)
         : 39.810717055349734 * math.pow(o.guc / 100000000.0, 0.1))
-        * 0.000000003 * (1 - o.yuzde / 200.0);
+        * 0.000000004 * (1 - o.yuzde / 200.0);
     }
-    // ek: tekrar gelen eşyaların saniye karşılığı, k: açılan kasa
-    function ilerleme(n, o, ek, k) {
+    // ek: tekrar gelen eşyaların saniye karşılığı, k: açılan kasa (eksi: ödül
+    // kasası), kat: paraya dönüştürmede altının kaç katına çıktığı
+    function ilerleme(n, o, ek, k, kat) {
       let kazanc = gelir(o) * ((n.a + n.b / 10.0) / 1000.0 + ek);
-      let ust = (o.para + kazanc) * 1.000000001 + 0.001;
+      let ust = (o.para + kazanc) * kat + 0.001;
       let boy = o.yuzde >= 100 ? 150000 : 300000;
       return zamanUygun(n, o)
         && n.para >= 0 && n.para <= ust - (n.harc - o.harc)
@@ -68,8 +69,8 @@ service cloud.firestore {
       let y = (x * x + s) % 2147483647;
       let z = (y * y + x) % 2147483647;
       let p = z % 100000;
-      let i = p < 30000 ? 0 : p < 55000 ? 1 : p < 75000 ? 2 : p < 85000 ? 3 : p < 92000 ? 4
-        : p < 96000 ? 5 : p < 98500 ? 6 : p < 99500 ? 7 : p < 99900 ? 8 : 9;
+      let i = p < 85000 ? (p < 30000 ? 0 : p < 55000 ? 1 : p < 75000 ? 2 : 3)
+        : p < 96000 ? (p < 92000 ? 4 : 5) : p < 98500 ? 6 : p < 99500 ? 7 : p < 99900 ? 8 : 9;
       let e = string(i) + '-' + string(int((z - p) / 100000.0) % sabit[0][i]);
       return n.acik[j] != e
           || n.kol[e] != o.kol.get(e, 0) + hepsi.split(e + ',').size() - 1 ? -1000000000000
@@ -96,13 +97,13 @@ service cloud.firestore {
         && n.esya == n.kol.size() + (n.ultra ? 1 : 0)
         && (n.gb - o.gb - (ultra ? 100 : 0)) * 100000000 == v - v % 100000000
         && (n.ab - o.ab - (ultra ? 30 : 0)) * 20000 == v % 100000000 - v % 10000
-        && ilerleme(n, o, v % 10000, k);
+        && ilerleme(n, o, v % 10000, k, 1.000000001);
     }
 
     // ---------- Asker alma ----------
     // n adet birliğin toplam bedeli: fiyat * (1.07^n - 1) / 0.07
     function bedel(n, o, i, fiyat) {
-      return n[i] >= o[i] ? fiyat * (math.pow(1.07, n[i]) - 1) : 1000000000000000000000000.0;
+      return n[i] >= o[i] ? fiyat * (math.pow(1.07, n[i]) - 1) : math.pow(10.0, 200.0);
     }
     function toplamBedel(n, o) {
       return (bedel(n, o, 0, 20) + bedel(n, o, 1, 120) + bedel(n, o, 2, 900) + bedel(n, o, 3, 8000)
@@ -122,15 +123,50 @@ service cloud.firestore {
       return n.ordu.size() == 12
         && n.ham == hamGuc(n.ordu)
         && bedelTutar(n.harc, toplamBedel(n.ordu, o.ordu))
-        && ilerleme(n, o, 0, 0);
+        && ilerleme(n, o, 0, 0, 1.000000001);
+    }
+
+    // ---------- Paraya dönüştürme ----------
+    // Bir nadirliğin her eşyasından en az 2 tane varsa fazlaları altına döner,
+    // her birinden 1 tane kalır. n.acik[0]: hangi nadirlik. Adetler hiç 0 olmaz:
+    // değişip 1'e inen eşyadan önceden en az 2 tane vardı.
+    function cevirAdimi(n, o) {
+      let i = n.acik[0];
+      let e = string(i) + '-';
+      let s = [22, 18, 15, 11, 9, 7, 6, 5, 4, 3][i];
+      let y = [5, 8, 12, 19, 23, 30, 40, 80, 199, 999][i];
+      let k = n.kol;
+      return n.acik.size() == 1 && k.size() == o.kol.size()
+        && k.diff(o.kol).affectedKeys().size() == s
+        && (s <= 0 || k[e + '0'] == 1) && (s <= 1 || k[e + '1'] == 1) && (s <= 2 || k[e + '2'] == 1) && (s <= 3 || k[e + '3'] == 1)
+        && (s <= 4 || k[e + '4'] == 1) && (s <= 5 || k[e + '5'] == 1) && (s <= 6 || k[e + '6'] == 1) && (s <= 7 || k[e + '7'] == 1)
+        && (s <= 8 || k[e + '8'] == 1) && (s <= 9 || k[e + '9'] == 1) && (s <= 10 || k[e + '10'] == 1) && (s <= 11 || k[e + '11'] == 1)
+        && (s <= 12 || k[e + '12'] == 1) && (s <= 13 || k[e + '13'] == 1) && (s <= 14 || k[e + '14'] == 1) && (s <= 15 || k[e + '15'] == 1)
+        && (s <= 16 || k[e + '16'] == 1) && (s <= 17 || k[e + '17'] == 1) && (s <= 18 || k[e + '18'] == 1) && (s <= 19 || k[e + '19'] == 1)
+        && (s <= 20 || k[e + '20'] == 1) && (s <= 21 || k[e + '21'] == 1)
+        && ilerleme(n, o, 0, 0, 1.000000001 * (1 + y / 100.0));
+    }
+
+    // ---------- Günlük görev ödülü ----------
+    // Günde en çok 3 ödül: 15 kasa ve 10 dakikalık altın. Gün Türkiye saatiyle
+    // gece yarısı değişir. odul: bugün ödülü alınan görevlerin yeri (0, 1, 2)
+    function gunu(ms) { return int(math.floor((ms + 10800000) / 86400000.0)); }
+    function odulAdimi(n, o) {
+      let eski = n.gun == o.get('gun', 0) ? o.odul : [];
+      let k = eski.size();
+      return n.acik == [] && n.gun is int && n.gun >= o.get('gun', 0)
+        && n.gun <= gunu(request.time.toMillis()) && n.gun >= gunu(request.time.toMillis() - 120000)
+        && n.odul.size() == k + 1 && n.odul[0:k] == eski
+        && n.odul[k] in [0, 1, 2] && !(n.odul[k] in eski)
+        && ilerleme(n, o, 600, -15, 1.000000001);
     }
 
     // ---------- Başlangıç ----------
     function alanlar(n) {
       return n.keys().hasOnly(['isim', 'bio', 'resim', 'para', 'maxPara', 'ordu', 'ham', 'harc',
           'guc', 'kol', 'gb', 'ab', 'esya', 'ultra', 'yuzde', 'kasa', 'sayac', 'acilan', 'tohum',
-          'son', 'zaman', 'a', 'b', 'acik', 'sira', 'oturum', 'tur'])
-        && n.keys().size() == 27;
+          'son', 'zaman', 'a', 'b', 'acik', 'sira', 'oturum', 'tur', 'gun', 'odul'])
+        && n.keys().size() == ('gun' in n ? 29 : 27);
     }
     function sifirdan(n) {
       return alanlar(n)
@@ -206,7 +242,15 @@ service cloud.firestore {
         : n.tur == 'p' ? n.oturum == o.oturum && profilUygun(n)
           && degisen(n, o).hasOnly(['isim', 'bio', 'resim', 'zaman', 'sira', 'tur'])
         : n.tur == 's' ? n.oturum == o.oturum && sifirdan(n)
-          && !degisen(n, o).hasAny(['isim', 'bio', 'resim'])
+          && !degisen(n, o).hasAny(['isim', 'bio', 'resim', 'gun', 'odul'])
+        : n.tur == 'c' ? n.oturum == o.oturum
+          && degisen(n, o).hasOnly(['para', 'maxPara', 'kol', 'yuzde', 'kasa', 'sayac', 'son',
+            'zaman', 'a', 'b', 'acik', 'sira', 'tur'])
+          && cevirAdimi(n, o)
+        : n.tur == 'h' ? n.oturum == o.oturum
+          && degisen(n, o).hasOnly(['para', 'maxPara', 'yuzde', 'kasa', 'sayac', 'son',
+            'zaman', 'a', 'b', 'acik', 'sira', 'tur', 'gun', 'odul'])
+          && odulAdimi(n, o)
         : n.tur == 't' && !misafir() && misafirden(n)
           && !degisen(n, o).hasAny(['isim', 'bio', 'resim', 'oturum']);
     }
@@ -251,6 +295,14 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['kaynak'])
         && request.resource.data.kaynak == request.auth.uid;
       allow delete: if girisli() && request.auth.uid == hedef;
+    }
+    // Atılan cihaz "hâlâ oyunda mısın?" diye sorar, oyundaki cihaz yanıtlar
+    match /varlik/{uid} {
+      allow get, delete: if girisli() && request.auth.uid == uid;
+      allow create, update: if girisli() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['soru', 'cevap'])
+        && request.resource.data.soru is string && request.resource.data.soru.size() <= 40
+        && request.resource.data.cevap is string && request.resource.data.cevap.size() <= 40;
     }
     match /oyuncular/{uid} {
       allow get: if girisli() && request.auth.uid == uid;

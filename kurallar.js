@@ -10,7 +10,7 @@ const AKTIF_MS = 300000;       // tek kayıtta en fazla bu kadar açık süre sa
 const ARKA_KASA = 15;          // oyun arka plandayken/kapalıyken kasalar 15 kat yavaş
 const ARKA_ALTIN = 10;         // ve altın 10 kat yavaş gelir
 const TOHUM_KASA = 3;          // sunucu her 3 kasada bir yeni şans tohumu verir
-const FETIH_HIZI = 0.000003;  // harita kızarma hızı
+const FETIH_HIZI = 0.000004;  // harita kızarma hızı
 const FETIH_USSU = 0.2;
 // Bu güçten sonra ordu büyüdükçe fetih daha az hızlanır; asker almak
 // kolaylaşsa da dünya çabucak bitmesin
@@ -49,6 +49,11 @@ const turler = [["🗡️", "Kılıç"], ["🛡️", "Kalkan"], ["🏹", "Yay"],
 
 const turSayisi = i => nadir[i][3];
 const TOPLAM_ESYA = nadir.reduce((t, _, i) => t + turSayisi(i), 0);
+// Bir nadirliğin her eşyasından 2 ya da daha çok olunca fazlaları paranın yüzde
+// kaçı kadar altın verir
+const CEVIR = [5, 8, 12, 19, 23, 30, 40, 80, 199, 999];
+// Günlük görev ödülü: kasa sayısı ve kaç saniyelik altın
+const ODUL_KASA = 15, ODUL_SN = 600;
 const ULTRA_GUC = 100, ULTRA_ALTIN = 30;
 
 // ---------- Oyunun durumu ----------
@@ -87,11 +92,16 @@ function enCok(o, i) {
   while (n > 0 && !alinir(o, i, n)) n--;
   return n;
 }
+const esyaAdlari = i => Array.from({length: turSayisi(i)}, (_, t) => i + "-" + t);
+// Kaç eşyadan en az 2 tane var; hepsi tamamsa nadirlik paraya dönüşebilir
+const cevirSayisi = (o, i) => esyaAdlari(i).filter(k => o.kol[k] >= 2).length;
+const cevrilir = (o, i) => cevirSayisi(o, i) === turSayisi(i);
+const gunNo = ms => Math.floor((ms + 10800000) / 86400000); // Türkiye saatiyle gün
 const fethedildi = o => o.yuzde >= 100;
 const kasaSuresi = o => fethedildi(o) ? KASA_SN_FETIH : KASA_SN;
 const kasaBoyu = o => kasaSuresi(o) * 1000 * ARKA_KASA;
 const gelir = o => fethedildi(o) ? 0
-  : (45 + 2.7 * Math.pow(o.guc, 0.6)) * (1 + o.ab / 100);
+  : (60 + 3.6 * Math.pow(o.guc, 0.6)) * (1 + o.ab / 100);
 const fetihGucu = g => g <= FETIH_ESIK ? Math.pow(g, FETIH_USSU)
   : Math.pow(FETIH_ESIK, FETIH_USSU) * Math.pow(g / FETIH_ESIK, FETIH_USSU_SON);
 const fetihHizi = o => fethedildi(o) ? 0

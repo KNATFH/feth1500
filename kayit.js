@@ -74,6 +74,17 @@ const Kayit = (() => {
       aktif = Math.max(0, aktif - a);
       return adimlar;
     },
+    // Dönüştürme (c) ve görev ödülü (h) kendi başına bir kayıttır: önce bekleyen
+    // hamleler gönderilir, sonra f yeni durumu değiştirir ve kayda eklenecekleri verir
+    ozel(tur, f) {
+      const adimlar = this.bekleyen() ? this.paketle() : [], {a, b, son} = sure();
+      const y = ilerlet(uc, a, b, [], son), once = y.para, ek = f(y);
+      y.maxPara = Math.max(y.maxPara, y.para);
+      uc = y;
+      aktif = Math.max(0, aktif - a);
+      adimlar.push({tur, alan: Object.assign({}, y, ek)});
+      return {adimlar, kazanc: y.para - once};
+    },
     // Sayfa aniden kapanırsa gönderilmemiş hamleler kaybolmasın
     yedek: () => ({acik: bekle.acik, alim: bekle.alim, aktif: Math.min(aktif, AKTIF_MS)}),
     yedektenAl(y) {

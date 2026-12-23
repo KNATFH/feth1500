@@ -9,10 +9,11 @@ const oturum = Math.random().toString(36).slice(2) + Date.now().toString(36);
 const bekle = ms => new Promise(r => setTimeout(r, ms));
 
 let yetki, db, uyg, auth, depo;
-let kullanici = null, belge = null, dinleme = null, kuyruk = [], calisiyor = null, istek = null;
+let kullanici = null, belge = null, dinleme = null, varlikDinleme = null, kuyruk = [], calisiyor = null, istek = null;
 let sonNabiz = Date.now(), deneme = 0, baglaniyor = null, tasinacak = null;
 
 const oyunBelgesi = (uid = kullanici.uid, d = depo) => db.doc(d, "oyun", uid);
+const varlikBelgesi = () => db.doc(depo, "varlik", kullanici.uid);
 const misafirMi = () => !kullanici || kullanici.isAnonymous;
 const misafirAdi = () => "Guest" + String(100000 + Math.floor(Math.random() * 900000));
 const durumAl = d => { // sunucu kaydından oyunun durumu
@@ -69,11 +70,11 @@ function isle() {
           if (d.oturum !== oturum) { devret(); break; }
           if (d.sira < hedef) { // sunucu kabul etmedi: sunucudaki kayıt geçerlidir
             console.warn("Kayıt reddedildi:", kuyruk[0].tur);
-            const adim = kuyruk[0];
+            const atilan = kuyruk;
             kuyruk = [];
             oku(d);
             Kayit.kur(durumAl(d), d.tohum.toMillis());
-            if (adim.hata) adim.hata(e);
+            atilan.forEach(a => a.hata && a.hata(e));
             bildir(m.esitlendi);
             guncelle();
             break;
@@ -109,6 +110,19 @@ const adimEkle = (tur, alan, ek) => new Promise((tamam, hata) => {
   kuyruk.push(Object.assign({tur, alan, tamam, hata}, ek));
   isle();
 });
+
+// Kayit.ozel adımlarını gönderir; sunucu onaylayınca kazanılan altını verir
+function ozelGonder(tur, f) {
+  clearTimeout(istek);
+  istek = null;
+  const {adimlar, kazanc} = Kayit.ozel(tur, f), son = adimlar[adimlar.length - 1];
+  return new Promise((tamam, hata) => {
+    son.tamam = () => tamam(kazanc);
+    son.hata = hata;
+    kuyruk.push(...adimlar);
+    isle();
+  });
+}
 
 // ---------- Yedek ----------
 const yedekAnahtari = () => "fetih6-" + kullanici.uid;
@@ -214,12 +228,37 @@ function dinle() {
     if (d.oturum !== oturum) return devret();
     oku(d);
   }, e => console.warn("Dinleme hatası:", e));
+  // Atılan cihaz "hâlâ oyunda mısın?" diye sorarsa yanıtla
+  varlikDinleme = db.onSnapshot(varlikBelgesi(), b => {
+    const d = b.exists() && b.data();
+    if (d && !atildi && belge && d.soru !== d.cevap)
+      db.setDoc(varlikBelgesi(), {soru: d.soru, cevap: d.soru}).catch(() => {});
+  }, e => console.warn("Varlık hatası:", e));
+}
+// Aynı hesapla oynayan öteki cihaz hâlâ oyunda mı? true, false ya da "bilinmiyor"
+async function otekiOyunda() {
+  if (!kullanici) return "bilinmiyor";
+  const soru = Math.random().toString(36).slice(2), sinir = bekle(12000).then(() => "bilinmiyor");
+  let kes = () => {};
+  const sor = async () => {
+    await db.setDoc(varlikBelgesi(), {soru, cevap: ""});
+    const yanit = new Promise(r => {
+      kes = db.onSnapshot(varlikBelgesi(), b => { if (b.exists() && b.data().cevap === soru) r(true); }, () => {});
+    });
+    return Promise.race([yanit, bekle(6000).then(() => false)]);
+  };
+  try { return await Promise.race([sor(), sinir]); }
+  catch (e) { return "bilinmiyor"; }
+  finally { kes(); }
 }
 function birak() {
   if (dinleme) dinleme();
-  dinleme = null;
+  if (varlikDinleme) varlikDinleme();
+  dinleme = varlikDinleme = null;
   belge = null;
+  const atilan = kuyruk;
   kuyruk = [];
+  atilan.forEach(a => a.hata && a.hata(Error("oturum kapandı")));
   clearTimeout(istek);
   istek = null;
 }
@@ -329,7 +368,24 @@ window.Bulut = {
     await adimEkle("s", yeniOyun(Math.max(belge.son, Kayit.simdi())), {yenile: true});
     Kayit.kur(durumAl(belge), belge.tohum.toMillis());
   },
-  tekrarGir: basla,
+  tekrarGir: basla, otekiOyunda,
+  // Nadirliğin fazlalarını altına çevirir
+  cevir: i => ozelGonder("c", y => {
+    y.kol = Object.assign({}, y.kol);
+    esyaAdlari(i).forEach(k => { y.kol[k] = 1; });
+    y.para = Math.min(1e100, y.para * (1 + CEVIR[i] / 100));
+    y.acik = [i];
+  }),
+  // Bugün ödülü alınan görevlerin yerleri
+  alinan: gun => belge && belge.gun === gun ? belge.odul : [],
+  odulAl(gun, yer) {
+    const odul = this.alinan(gun).concat(yer);
+    return ozelGonder("h", y => {
+      y.para += gelir(y) * ODUL_SN;
+      y.kasa += ODUL_KASA;
+      return {gun, odul};
+    });
+  },
   async siralama(alan, adet) {
     const s = await db.getDocsFromServer(db.query(db.collection(depo, "oyun"),
       db.orderBy(alan, "desc"), db.limit(adet)));

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fetih 1500</title>
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 </head>
 <body data-yan="esya">
 <header>
@@ -23,6 +23,10 @@
 
 <main>
   <div class="orta">
+    <section class="panel" id="p-gorev">
+      <div class="bas"><h2><b data-m="gorevler"></b> <span id="gorevSayi"></span></h2><small id="gorevSure"></small><button class="katla" type="button"></button></div>
+      <div class="govde"><ul id="gorevler"><li class="kagit"></li><li class="kagit"></li><li class="kagit"></li></ul><p id="gorevOdul"></p></div>
+    </section>
     <section class="panel" id="p-harita">
       <div class="bas"><h2 id="dunya"></h2><button id="haritaAc" class="simgeDugme" type="button" data-etiket="haritaAc"><svg viewBox="0 0 24 24"><path d="M4 10V4h6M20 14v6h-6M4 4l7 7M20 20l-7-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="katla" type="button"></button></div>
       <div class="govde"><div class="tuval"><canvas id="harita" role="img"></canvas><i id="baskent"></i></div></div>
@@ -108,7 +112,7 @@
     <button id="kapat" class="ikincil" type="button"></button>
   </div>
 </dialog>
-<dialog id="devir"><p data-m="devirYazi"></p><button id="devirDugme" type="button" ></button></dialog>
+<dialog id="devir"><h2 data-m="devirBaslik"></h2><p data-m="devirYazi"></p><p id="devirDurum" class="not" role="status"></p><button id="devirDugme" type="button" ></button></dialog>
 <dialog id="rapor"><h2 data-m="raporBaslik"></h2><p id="raporSure"></p><ul id="raporListe"></ul><small data-m="raporNot"></small><button id="raporKapat" type="button" data-m="raporTamam"></button></dialog>
 <dialog id="kimlik"><form id="kimlikForm" method="dialog">
   <h2 id="kimlikBaslik"></h2><p id="kimlikNot" class="not"></p>
@@ -131,18 +135,20 @@
     <button id="uzak" class="ikincil" type="button" data-etiket="uzak">−</button><button id="yakin" class="ikincil" type="button" data-etiket="yakin">+</button><button id="tumHarita" class="ikincil" type="button" data-m="tumHarita"></button></div>
 </dialog>
 <div id="bekleme"><h2>Fetih 1500</h2><i></i><p id="beklemeYazi" role="status"></p><button id="yenile" type="button" data-m="yenile" hidden></button></div>
+<div id="kutlama" role="status"></div>
 <div id="bildirim" role="status"></div>
 
-<script src="kurallar.js?v=17"></script>
-<script src="dil.js?v=17"></script>
-<script src="cizim.js?v=17"></script>
-<script src="harita.js?v=17"></script>
-<script src="kayit.js?v=17"></script>
-<script src="oyun.js?v=17"></script>
-<script src="devlet.js?v=17"></script>
-<script src="profil.js?v=17"></script>
-<script src="gezinme.js?v=17"></script>
-<script src="basla.js?v=17"></script>
-<script type="module" src="bulut.js?v=17"></script>
+<script src="kurallar.js?v=18"></script>
+<script src="dil.js?v=18"></script>
+<script src="cizim.js?v=18"></script>
+<script src="harita.js?v=18"></script>
+<script src="kayit.js?v=18"></script>
+<script src="oyun.js?v=18"></script>
+<script src="devlet.js?v=18"></script>
+<script src="profil.js?v=18"></script>
+<script src="gorev.js?v=18"></script>
+<script src="gezinme.js?v=18"></script>
+<script src="basla.js?v=18"></script>
+<script type="module" src="bulut.js?v=18"></script>
 </body>
 </html>
