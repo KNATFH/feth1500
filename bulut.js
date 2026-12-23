@@ -185,7 +185,8 @@ async function baglan() {
 // Google adı ve e-postası yalnızca oyunun sahibinin panelinde görünür (yonetim.html)
 let kimligiYazilan = "";
 async function kimlikYaz() {
-  const k = kullanici;
+  const k = kullanici, yol = document.getElementById("panelYolu");
+  if (misafirMi()) { yol.hidden = true; kimligiYazilan = ""; }
   if (misafirMi() || kimligiYazilan === k.uid) return;
   kimligiYazilan = k.uid;
   try {
@@ -194,6 +195,9 @@ async function kimlikYaz() {
     await db.setDoc(db.doc(depo, "kimlik", k.uid), {eposta,
       ad: (google && google.displayName || k.displayName || "").slice(0, 80), giris: db.serverTimestamp()});
   } catch (e) { console.warn("Kimlik yazılamadı:", e); }
+  // Kimlikleri sunucu yalnız oyunun sahibine okutur; okuyabilene panel düğmesi görünür
+  const sahip = await db.getDocFromServer(db.doc(depo, "kimlik", k.uid)).then(() => true, () => false);
+  if (kullanici === k) yol.hidden = !sahip;
 }
 // Hesabın adı yoksa oyuna isim yazmadan devam edilmez
 async function adVer() {

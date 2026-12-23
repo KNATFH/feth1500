@@ -24,6 +24,7 @@ const misafir = d => /^Guest\d{6}$/.test(d.isim);
 const resim = n => n ? Cizim.birlik(n - 1) : `<svg class="cizim" viewBox="0 0 100 100"><rect width="100" height="100" fill="#4a423c"/><path d="M50 17c12 0 19 9 19 21 0 7-3 14-7 18v5c0 4 3 6 8 8 12 4 21 10 24 31H6c3-21 12-27 24-31 5-2 8-4 8-8v-5c-4-4-7-11-7-18 0-12 7-21 19-21Z" fill="#a99e92"/></svg>`;
 
 let yetki, db, auth, depo;
+let ortak = false; // oyunun girişi mi kullanılıyor
 let oyuncular = [], son = null, bitti = false, istek = 0;
 const kimlikler = new Map(); // uid -> {eposta, ad, giris} ya da null
 
@@ -160,7 +161,11 @@ async function hesapGeldi(k) {
   kapi("Yetkin kontrol ediliyor...");
   try { await db.getDocsFromServer(db.query(db.collection(depo, "kimlik"), db.limit(1))); }
   catch (e) {
-    if (e.code !== "permission-denied") return kapi(hataYazi(e), "Yeniden dene");
+    if (e.code !== "permission-denied") {
+      kapi(hataYazi(e), "Yeniden dene");
+      return ortak;
+    }
+    if (ortak) return false; // oyundan çıkarma, ayrı giriş iste
     await yetki.signOut(auth);
     return kapi("Bu hesabın kontrol paneline erişimi yok.", "Başka hesapla gir");
   }
@@ -169,6 +174,7 @@ async function hesapGeldi(k) {
   al("kapi").hidden = true;
   al("panel").hidden = false;
   await yukle();
+  return true;
 }
 
 al("gir").onclick = async () => {
@@ -194,10 +200,22 @@ al("liste").onclick = e => {
   if (d) ayrintiAc(d);
 };
 
-try {
+async function basla() {
   let uyg;
   [uyg, yetki, db] = await Promise.all(["app", "auth", "firestore"].map(p => import(`${SURUM}${p}.js`)));
-  // Ayrı adla açılır: aynı tarayıcıdaki oyunun misafir girişine dokunmaz
+  // Oyuna sahibin hesabıyla girilmişse aynı giriş kullanılır
+  const oyun = uyg.initializeApp(ayar), oyunGiris = yetki.getAuth(oyun);
+  await oyunGiris.authStateReady();
+  if (oyunGiris.currentUser && !oyunGiris.currentUser.isAnonymous) {
+    auth = oyunGiris;
+    depo = db.getFirestore(oyun);
+    al("cik").hidden = true;
+    ortak = true;
+    if (await hesapGeldi(auth.currentUser)) return;
+    ortak = false;
+    al("cik").hidden = false;
+  }
+  // Ayrı adla açılır: aynı tarayıcıdaki oyunun girişine dokunmaz
   const app = uyg.initializeApp(ayar, "yonetim");
   auth = yetki.getAuth(app);
   depo = db.getFirestore(app);
@@ -209,7 +227,8 @@ try {
     onceki = k;
     hesapGeldi(k);
   });
-} catch (e) {
+}
+basla().catch(e => {
   console.warn("Firebase yüklenemedi:", e);
   kapi("Sunucuya ulaşılamadı. Sayfayı yenile.");
-}
+});

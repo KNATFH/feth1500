@@ -193,6 +193,7 @@ li:nth-child(3n+1) .parilti::after{animation-delay:-2.2s}li:nth-child(3n+2) .par
 .satir{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 4px;border-bottom:1px solid #ffffff14}
 .satir button{padding:9px 14px}
 .satir b,.satir small{display:block}.satir small,.not{color:var(--soluk);font-size:13px}
+.dugme{display:block;margin:10px 0;padding:12px;border-radius:6px;text-align:center;text-decoration:none;color:#fbf1e0;background:var(--kirmizi)}
 .not{margin:8px 4px;line-height:1.45}
 .ayarBaslik{margin:14px 4px 0;font-size:16px}.ayarBaslik:first-child{margin-top:2px}
 #sifir{width:100%;margin-top:14px;background:none;color:#ef8a78;box-shadow:inset 0 0 0 1px #ef8a7866}
