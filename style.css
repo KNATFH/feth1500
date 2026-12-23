@@ -60,7 +60,8 @@ button:disabled{background:#4b3a2e;color:#b8a898;cursor:default}
 .sayac{display:grid;gap:6px;font-size:14px}
 #kasalar{display:flex;flex-wrap:wrap;gap:8px;min-height:74px;margin:12px 0;align-items:center}
 #kasalar p{margin:auto;opacity:.7}
-.kasa{width:66px;height:66px;padding:0;font-size:34px;border:2px solid #f59e0b;
+.kasa .cizim{width:52px;height:52px}
+.kasa{width:66px;height:66px;padding:0;border:2px solid #f59e0b;
   background:linear-gradient(#6b4420,#38220f)}
 .kasa.yeni{animation:dus .5s cubic-bezier(.3,1.5,.6,1)}
 @keyframes dus{0%{transform:translateY(-60px);opacity:0}}
@@ -69,7 +70,10 @@ button:disabled{background:#4b3a2e;color:#b8a898;cursor:default}
 .esyalar{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
 .esya{position:relative;text-align:center;font-size:12px;padding:12px 4px 8px;
   border:2px solid var(--renk);border-radius:14px;background:#00000055}
-.esya .ikon{font-size:30px;display:block}
+.cizim{display:block;margin:0 auto}
+.esya .cizim{width:74px;height:74px}
+.etki{color:#fcd34d}
+#sonuc .etki,#koleksiyon .etki{word-spacing:3px}
 .esya b{color:var(--renk);display:block}
 .esya small{display:block;margin-top:3px;opacity:.8}
 .esya em{position:absolute;top:4px;right:5px;font-style:normal;font-weight:bold;
@@ -83,12 +87,12 @@ button:disabled{background:#4b3a2e;color:#b8a898;cursor:default}
 .grup h3{display:flex;gap:8px;margin:0 0 6px;font-size:14px;color:var(--renk);
   border-bottom:1px solid var(--renk);padding-bottom:3px}
 .grup h3 span:nth-child(2){flex:1;color:#d9c7a6;font-weight:normal}
-.grup ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:3px 8px;font-size:13px}
-.grup li{color:#a59780}
-.grup li span{filter:grayscale(1);opacity:.5}
-.grup li.var{color:#f8ecd4}
-.grup li.var span{filter:none;opacity:1}
-.grup li.var::after{content:" ✓";color:#4ade80}
+.grup p{margin:0 0 6px;font-size:12px;color:#fcd34d}
+.grup ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:6px;font-size:11px}
+.grup li{text-align:center;color:#a59780;background:#00000040;border:1px solid transparent;border-radius:10px;padding:4px 2px}
+.grup li .cizim{width:54px;height:54px;filter:grayscale(1) brightness(.6);opacity:.55}
+.grup li.var{color:#f8ecd4;border-color:var(--renk)}
+.grup li.var .cizim{filter:none;opacity:1}
 #koleksiyon>.esya{margin-bottom:14px;font-size:13px}
 #koleksiyon>.esya:not(.var){animation:none;filter:grayscale(.85)}
 
@@ -99,14 +103,19 @@ dialog::backdrop{background:#000c}
   -webkit-mask-image:linear-gradient(90deg,transparent,#000 15% 85%,transparent);
   mask-image:linear-gradient(90deg,transparent,#000 15% 85%,transparent)}
 #serit{display:flex;gap:8px;width:max-content;will-change:transform}
-#serit .esya{width:120px;height:126px;flex:none;border-width:0 0 5px;border-radius:8px;
+#serit .esya{width:120px;height:132px;flex:none;border-width:0 0 5px;border-radius:8px;
   background:linear-gradient(#2b2320,color-mix(in srgb,var(--renk) 35%,#1a1310))}
-#serit .ikon{font-size:44px;margin-bottom:6px}
+#serit .cizim{width:82px;height:82px}
 #cark i{position:absolute;left:50%;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#fbbf24;
   box-shadow:0 0 12px #fbbf24}
 #sonuc{text-align:center;min-height:150px;display:grid;place-content:center;padding:14px 0}
 #sonuc .buyuk{animation:pop .45s}
-#sonuc .buyuk .ikon{font-size:72px;filter:drop-shadow(0 0 22px var(--renk))}
+#sonuc .buyuk .cizim{width:min(210px,50vw);height:min(210px,50vw);filter:drop-shadow(0 0 18px var(--renk))}
+.buyuk .don,.ultra .don{transform-origin:50px 50px;animation:don 24s linear infinite}
+.buyuk .nefes,.ultra .nefes{transform-origin:50px 50px;animation:nefes 2.4s ease-in-out infinite alternate}
+@keyframes don{to{transform:rotate(360deg)}}
+@keyframes nefes{to{transform:scale(1.06)}}
+.ultra .cizim{width:120px;max-width:100%;height:auto}
 #sonuc .buyuk b{display:block;font-size:26px;color:var(--renk)}
 #sonuc .esyalar{width:min(780px,84vw);max-height:52vh;overflow:auto;margin-top:12px}
 #sonuc .ultra{padding:22px;border-radius:16px;margin-top:14px;font-size:16px}
@@ -131,3 +140,12 @@ dialog::backdrop{background:#000c}
   #market small:last-child{text-align:left}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#rapor{width:min(420px,92vw);text-align:center}
+#rapor h2{font-size:24px;margin:0}
+#raporListe{list-style:none;margin:14px 0;padding:0;display:grid;gap:8px}
+#raporListe li{display:flex;align-items:center;gap:10px;background:#ffffff12;border-radius:12px;padding:10px 14px}
+#raporListe span{width:32px;font-size:24px}
+#raporListe .cizim{width:32px;height:32px}
+#raporListe b{margin-left:auto;font-size:20px;color:#fbbf24}
+#rapor small{display:block;opacity:.7}
+#rapor button{width:100%;margin-top:14px}

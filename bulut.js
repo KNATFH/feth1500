@@ -11,8 +11,9 @@ async function baslat() {
     ["app", "auth", "firestore"].map(p => import(`${SURUM}${p}.js`)));
   const app = uyg.initializeApp(ayar);
   const auth = yetki.getAuth(app), depo = db.getFirestore(app);
-  const oturum = crypto.randomUUID();
+  const oturum = oturumNo;
   let kullanici = null, bagli = false, mesgul = null, durum = "";
+  let sonSira = 0, dinleme = null, istek = null;
 
   const belge = () => db.doc(depo, "oyuncular", kullanici.uid);
   const siraAnahtari = () => hesapAnahtari(kullanici.uid) + "-sira";
@@ -53,7 +54,9 @@ async function baslat() {
     // Misafir kaydı ancak buluta yazıldıktan sonra sıfırlanır
     hesabaGec(kullanici.uid, secilen);
     localStorage.setItem(siraAnahtari(), sira);
+    sonSira = sira;
     bagli = true;
+    dinle();
     durumYaz("kayitli");
     if (aktarildi) bildir(m.aktarildi);
   }
@@ -70,20 +73,32 @@ async function baslat() {
       t.set(belge(), veri(kopya, sira));
     });
     if (baskasi) return devret();
+    sonSira = sira;
     localStorage.setItem(siraAnahtari(), sira);
     durumYaz("kayitli");
   }
 
-  // Oyun başka cihazda açıldı: iki cihaz birbirinin kaydını ezmesin
-  function devret() {
+  // Hesaba başka cihazdan girilince haber anında gelir
+  function dinle() {
+    if (dinleme) dinleme();
+    dinleme = db.onSnapshot(belge(), b => {
+      const d = b.data();
+      if (bagli && d && d.oturum !== oturum && d.sira > sonSira) devret();
+    }, e => console.warn("Dinleme hatası:", e));
+  }
+  function birak() {
     bagli = false;
-    duraklat(true);
-    if (!al("devir").open) al("devir").showModal();
+    if (dinleme) dinleme();
+    dinleme = null;
+  }
+  function devret() {
+    birak();
+    at();
   }
 
   // Aynı anda tek işlem çalışır
   function esitle() {
-    if (!kullanici || al("devir").open) return Promise.resolve(false);
+    if (!kullanici || atildi) return Promise.resolve(false);
     if (mesgul) return mesgul;
     mesgul = (bagli ? yaz() : baglan()).then(() => true, e => {
       console.warn("Bulut hatası:", e);
@@ -93,18 +108,30 @@ async function baslat() {
     return mesgul;
   }
   window.bulutaYaz = esitle;
+  // Önemli değişiklikten sonra en geç 15 saniyede yaz
+  window.bulutIste = () => {
+    if (kullanici && !istek) istek = setTimeout(() => { istek = null; esitle(); }, 15000);
+  };
+  // Atılan sayfa yeniden giriyor: kaydın son halini al
+  window.bulutGir = async () => {
+    if (!kullanici) return true;
+    birak();
+    if (mesgul) await mesgul;
+    return await esitle() || atildi;
+  };
 
   yetki.onAuthStateChanged(auth, async k => {
+    birak();
     kullanici = k;
-    bagli = false;
     durum = "";
     hesapCiz();
     if (!k) return misafireGec();
+    if (atildi) return;
     if (hesaptaMi() && !hesaptaMi(k.uid)) misafireGec();
     const dondur = !hesaptaMi();
     if (dondur) duraklat(true);
     await esitle();
-    if (dondur && !al("devir").open) duraklat(false);
+    if (dondur && !atildi) duraklat(false);
     if (!bagli && dondur) bildir(m.baglanamadi);
   });
 
@@ -113,7 +140,7 @@ async function baslat() {
     try {
       if (!kullanici) {
         await yetki.signInWithPopup(auth, new yetki.GoogleAuthProvider());
-      } else if (await esitle() && !al("devir").open || confirm(m.kaydedilemedi)) {
+      } else if (await esitle() && !atildi || confirm(m.kaydedilemedi)) {
         await yetki.signOut(auth);
       }
     } catch (e) {
@@ -124,15 +151,6 @@ async function baslat() {
     }
     al("hesapDugme").disabled = false;
   };
-
-  al("devirDugme").onclick = async () => {
-    al("devir").close();
-    // Kaydın son hali diğer cihazda: bu cihazdaki eskiyi kullanma
-    localStorage.removeItem(siraAnahtari());
-    if (await esitle()) duraklat(false);
-    else devret();
-  };
-  al("devir").addEventListener("cancel", e => e.preventDefault());
 
   setInterval(esitle, KAYIT_ARASI);
   document.addEventListener("visibilitychange", esitle);

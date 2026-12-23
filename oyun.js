@@ -14,13 +14,18 @@ const yuzdeYaz = y => oran(Math.floor(y * 1000 + 1e-6) / 1000, 3);
 // ---------- Kayıt ----------
 // Misafir ve her hesap ayrı kaydedilir
 const hesapAnahtari = uid => KAYIT + "-" + uid;
-let anahtar = KAYIT;
-try {
-  const uid = localStorage.getItem("fetihHesap");
-  if (uid) anahtar = hesapAnahtari(uid);
-} catch (e) {}
+let anahtar;
+function anahtarOku() {
+  anahtar = KAYIT;
+  try {
+    const uid = localStorage.getItem("fetihHesap");
+    if (uid) anahtar = hesapAnahtari(uid);
+  } catch (e) {}
+}
+anahtarOku();
 const hesaptaMi = uid => uid ? anahtar === hesapAnahtari(uid) : anahtar !== KAYIT;
-let duruyor = false;
+let duruyor = false; // oyun ilerlemiyor
+let atildi = false;  // başka yerden girildi: bu sayfa artık kayıt yazamaz
 
 let iade = 0; // kaldırılan eşyalar yerine verilen kasa
 function yukle() {
@@ -49,7 +54,13 @@ function yukle() {
 }
 let o = yukle();
 function kaydet() {
+  if (atildi) return;
   try { localStorage.setItem(anahtar, JSON.stringify(o)); } catch (e) {}
+}
+// Alışveriş ve kasa açma gibi önemli anlar buluta da çabuk yazılsın
+function onemliKayit() {
+  kaydet();
+  if (window.bulutIste) bulutIste();
 }
 function hesapOku(uid) {
   try {
@@ -58,6 +69,8 @@ function hesapOku(uid) {
 }
 function oyunuAc(yeni) {
   o = Object.assign(yeniOyun(), yeni);
+  kazanc = null;
+  if (al("rapor").open) al("rapor").close();
   kaydet();
   cantaCiz();
   kontrol();
@@ -67,6 +80,7 @@ function hesabaGec(uid, kayit) {
     localStorage.setItem(KAYIT, JSON.stringify(yeniOyun()));
     localStorage.setItem("fetihHesap", uid);
     anahtar = hesapAnahtari(uid);
+    ilanEt();
   }
   if (kayit !== o) oyunuAc(kayit);
   else kaydet();
@@ -76,7 +90,10 @@ function misafireGec() {
   kaydet();
   localStorage.removeItem("fetihHesap");
   anahtar = KAYIT;
-  duraklat(false);
+  if (!atildi) {
+    duraklat(false);
+    ilanEt();
+  }
   oyunuAc(yukle());
 }
 function duraklat(d) {
@@ -87,13 +104,14 @@ function duraklat(d) {
 // ---------- Eşya kartları ----------
 const kart = (i, t, ek = "", alt = "") =>
   `<div class="esya" style="--renk:${nadir[i][2]}">${ek}
-  <span class="ikon">${turler[t][0]}</span>
+  ${Cizim.kucuk(i, t)}
   <b>${m.nadir[i]}</b>${m.tur[t]}${alt}</div>`;
-const sans = i => `<small>${m.sans(oran(nadir[i][1]))}</small>`;
+const etki = i => m.etki(oran(nadir[i][4]), oran(nadir[i][5]));
+const sans = i => `<small>${m.sans(oran(nadir[i][1]))}</small><small class="etki">${etki(i)}</small>`;
 const ultraKart = sinif => `<div class="esya ultra ${sinif}">
-  <span class="ikon">🌟</span><b>Ultra Item</b>
+  ${Cizim.ultra()}<b>Ultra Item</b>
   ${o.ultra ? m.senin : m.topla(TOPLAM_ESYA)}
-  <small>${m.dusmez}</small></div>`;
+  <small>${m.dusmez}</small><small class="etki">${m.etki(oran(ULTRA_GUC), oran(ULTRA_ALTIN))}</small></div>`;
 
 function cantaCiz() {
   const liste = Object.keys(o.kol)
@@ -113,10 +131,11 @@ function cantaCiz() {
       for (let t = 0; t < turSayisi(i); t++) {
         const v = o.kol[i + "-" + t];
         if (v) sahip++;
-        satir += `<li${v ? ' class="var"' : ""}><span>${turler[t][0]}</span> ${m.tur[t]}</li>`;
+        satir += `<li${v ? ' class="var"' : ""}>${Cizim.kucuk(i, t)}${m.tur[t]}</li>`;
       }
       return `<section class="grup" style="--renk:${renk}"><h3><span>${m.nadir[i]}</span>
         <span>${oran(y)}</span><span>${sahip}/${turSayisi(i)}</span></h3>
+        <p>${etki(i)}</p>
         <ul>${satir}</ul></section>`;
     }).reverse().join("");
 }
@@ -131,7 +150,7 @@ const dugmeler = birlikler.map((b, i) => {
     if (o.para < f) return;
     o.para -= f;
     o.ordu[i]++;
-    kaydet();
+    onemliKayit();
     ciz();
   };
   al("market").appendChild(d);
@@ -144,7 +163,7 @@ function kasalariCiz() {
   const goster = Math.min(o.kasa, 14);
   const yeni = cizilenKasa >= 0 && o.kasa > cizilenKasa;
   al("kasalar").innerHTML = Array.from({length: goster}, (_, i) =>
-    `<button type="button" class="kasa${yeni && i === goster - 1 ? " yeni" : ""}" aria-label="${m.kasaAc}">🎁</button>`).join("")
+    `<button type="button" class="kasa${yeni && i === goster - 1 ? " yeni" : ""}" aria-label="${m.kasaAc}">${Cizim.kasa()}</button>`).join("")
     + (o.kasa > goster ? `<span>+${yaz(o.kasa - goster)}</span>` : "")
     || `<p>${m.bekle}</p>`;
   al("kasaSayi").textContent = m.kasaSayi(yaz(o.kasa));
@@ -161,7 +180,8 @@ function ciz() {
   al("para").textContent = yaz(o.para);
   al("gelir").textContent = bitti ? m.durdu : m.gelir(yaz(gelir(o, g)));
   al("guc").textContent = yaz(g);
-  al("bonus").textContent = m.bonus(oran(bonus(o)));
+  al("bonus").textContent = m.bonus(oran(gucBonusu(o)));
+  al("altinBonus").textContent = m.bonus(oran(altinBonusu(o)));
   al("hiz").textContent = bitti ? m.tamam
     : "+" + oran(fetihHizi(o, g) * 3600, 3);
   al("durum").textContent = bitti ? m.araniyor : m.saatte;
@@ -185,23 +205,111 @@ function bildir(yazi) {
   bildirimSaati = setTimeout(() => al("bildirim").classList.remove("acik"), 6000);
 }
 
+// Arka planda ya da kapalıyken kazanılanlar; geri dönünce ekranda gösterilir
+let kazanc = null, gizli = document.hidden;
+const RAPOR_SN = 60;
+function raporla({sn, para, kasa, yuzde}) {
+  const dk = Math.floor(sn / 60);
+  al("raporSure").textContent = m.raporSure(Math.floor(dk / 60), dk % 60);
+  al("raporListe").innerHTML = [["🪙", m.altin, yaz(para)], [Cizim.kasa(), m.kasa, yaz(kasa)],
+    ["🌍", m.fetih, oran(yuzde, 3)]].map(([i, ad, n]) =>
+    `<li><span>${i}</span>${ad}<b>+${n}</b></li>`).join("");
+  if (!al("rapor").open) al("rapor").showModal();
+}
+
 let sonKayit = 0;
 function kontrol() {
   if (duruyor) return;
-  const simdi = Date.now();
-  const sn = Math.min(EN_FAZLA_SN, Math.max(0, (simdi - o.son) / 1000));
-  const once = o.kasa, onceFetih = fethedildi(o);
+  const simdi = Date.now(), gecen = Math.max(0, (simdi - o.son) / 1000);
+  // Uzun boşluk: sayfa kapalıydı ya da bilgisayar uykudaydı
+  const arka = gizli || gecen > 30;
+  const once = {para: o.para, kasa: o.kasa, yuzde: o.yuzde}, onceFetih = fethedildi(o);
   o.son = simdi;
-  ilerle(o, sn);
-  if (!onceFetih && fethedildi(o))
-    bildir(m.fethedildi);
-  else if (sn > 120 && o.kasa > once)
-    bildir(m.yokken(yaz(o.kasa - once)));
-  if (o.kasa !== once || simdi - sonKayit > 5000) {
+  ilerle(o, Math.min(EN_FAZLA_SN, gecen), arka);
+  if (!onceFetih && fethedildi(o)) bildir(m.fethedildi);
+  if (arka) {
+    kazanc = kazanc || {sn: 0, para: 0, kasa: 0, yuzde: 0};
+    kazanc.sn += gecen;
+    for (const k in once) kazanc[k] += o[k] - once[k];
+  }
+  if (!gizli && kazanc) {
+    if (kazanc.sn >= RAPOR_SN) raporla(kazanc);
+    kazanc = null;
+  }
+  if (o.kasa !== once.kasa || simdi - sonKayit > 5000) {
     sonKayit = simdi;
     kaydet();
   }
   ciz();
+}
+document.addEventListener("visibilitychange", () => {
+  kontrol(); // geçen süre eski duruma göre sayılır
+  gizli = document.hidden;
+  kontrol();
+  if (gizli) kaydet();
+});
+
+// ---------- Tek oturum ----------
+// Aynı kayıt iki yerde açılırsa son giren kalır, öteki atılır.
+const oturumNo = Math.random().toString(36).slice(2) + Date.now().toString(36);
+const BEKLEME_MS = 30000;
+let kanal = null, ilanZamani = 0, devirSaati;
+try { kanal = new BroadcastChannel("fetih"); } catch (e) {}
+function ilanEt() {
+  ilanZamani = Date.now();
+  if (kanal) kanal.postMessage({anahtar, no: oturumNo, zaman: ilanZamani});
+}
+if (kanal) kanal.onmessage = ({data: d}) => {
+  const sonra = d.zaman > ilanZamani || d.zaman === ilanZamani && d.no > oturumNo;
+  if (d.anahtar === anahtar && sonra) at();
+};
+function at() {
+  if (atildi) return;
+  atildi = true;
+  duraklat(true);
+  try { sessionStorage.setItem("fetihAtildi", Date.now()); } catch (e) {}
+  devirGoster(Date.now());
+}
+function devirGoster(bas) {
+  if (!al("devir").open) al("devir").showModal();
+  clearInterval(devirSaati);
+  const say = () => {
+    const kalan = Math.ceil((bas + BEKLEME_MS - Date.now()) / 1000);
+    al("devirDugme").disabled = kalan > 0;
+    al("devirDugme").textContent = kalan > 0 ? m.devirBekle(kalan) : m.devirDugme;
+    if (kalan <= 0) clearInterval(devirSaati);
+  };
+  say();
+  devirSaati = setInterval(say, 250);
+}
+al("devir").addEventListener("cancel", e => e.preventDefault());
+al("devirDugme").onclick = async () => {
+  al("devirDugme").disabled = true;
+  try { sessionStorage.removeItem("fetihAtildi"); } catch (e) {}
+  // Bu sayfadaki eski değerler atılır, kaydın son hali açılır
+  anahtarOku();
+  atildi = false;
+  o = yukle();
+  ilanEt();
+  if (window.bulutGir && !await bulutGir()) {
+    bildir(m.baglanamadi);
+    return at();
+  }
+  if (atildi) return;
+  al("devir").close();
+  duraklat(false);
+  cantaCiz();
+  kontrol();
+};
+// Atılan sayfayı yenilemek bekleme süresini atlatmaz
+function atilmisMi() {
+  let t = 0;
+  try { t = Number(sessionStorage.getItem("fetihAtildi")); } catch (e) {}
+  if (!t || Date.now() - t >= BEKLEME_MS) return false;
+  atildi = true;
+  duraklat(true);
+  devirGoster(t);
+  return true;
 }
 
 // ---------- Ses ----------
@@ -238,7 +346,7 @@ const azHareket = matchMedia("(prefers-reduced-motion:reduce)");
 const pencere = al("pencere");
 let donen = null; // {sonuc, kare}
 
-const ultraKutla = u => u ? `<div class="ultra"><b>🌟 ULTRA ITEM 🌟</b><br>
+const ultraKutla = u => u ? `<div class="ultra">${Cizim.ultra()}<b>ULTRA ITEM</b><br>
   ${m.ultra(TOPLAM_ESYA)}</div>` : "";
 
 function dugmeleriYaz(donuyor) {
@@ -251,7 +359,7 @@ function kasaBaslat() {
   if (donen) return;
   const sonuc = kasaAc(o);
   if (!sonuc) return;
-  kaydet(); // eşya hemen kaydedilir; animasyonda sayfa kapansa da kaybolmaz
+  onemliKayit(); // eşya hemen kaydedilir; animasyonda sayfa kapansa da kaybolmaz
   // Şeritteki diğer kartlar da gerçek ihtimallerle seçilir
   const kartlar = Array.from({length: KAZANAN + 6}, zarAt);
   kartlar[KAZANAN] = [sonuc.i, sonuc.t];
@@ -287,10 +395,10 @@ function kasaBitir() {
   donen = null;
   al("serit").style.transform = `translateX(${al("cark").clientWidth / 2 - KAZANAN * KART_EN - 60}px)`;
   al("sonuc").innerHTML = `<div class="buyuk" style="--renk:${nadir[s.i][2]}">
-    <span class="ikon">${turler[s.t][0]}</span>
+    ${Cizim.buyuk(s.i, s.t)}
     <b>${m.nadir[s.i]} ${m.tur[s.t]}</b>
     ${m.sans(oran(nadir[s.i][1]))} · ${s.n === 1 ? m.yeni
-      : yaz(s.n) + "x" + (s.altin ? " · " + m.ekAltin(s.altin) : "")}</div>${ultraKutla(s.ultra)}`;
+      : yaz(s.n) + "x" + (s.altin ? " · " + m.ekAltin(yaz(s.altin)) : "")}<br><span class="etki">${etki(s.i)}</span></div>${ultraKutla(s.ultra)}`;
   // Nadir eşyada daha uzun ezgi
   const nota = [523, 659, 784, 1047, 1319, 1568];
   nota.slice(0, 2 + Math.floor(s.i / 2)).forEach((f, i) => bip(f, 0.35, 0.09, i * 0.1));
@@ -311,7 +419,7 @@ function hepsiniAc() {
     altin += s.altin;
     ultra = ultra || s.ultra;
   }
-  kaydet();
+  onemliKayit();
   al("cark").hidden = true;
   al("sonuc").innerHTML = `<h3>${m.acildi(yaz(adet))}</h3>
     ${m.yeniEsya(yeni)}${altin ? " · " + m.ekAltin(yaz(altin)) : ""}${ultraKutla(ultra)}
@@ -342,13 +450,15 @@ al("sifir").onclick = () => {
 };
 // Oyun iki sekmede açıksa ikisi de aynı kaydı kullansın
 addEventListener("storage", e => {
-  if (e.key !== anahtar || !e.newValue) return;
+  if (atildi || e.key !== anahtar || !e.newValue) return;
   o = yukle();
   cantaCiz();
   ciz();
 });
 
+Cizim.kur();
 Harita.kur(al("harita"));
+al("raporKapat").onclick = () => al("rapor").close();
 al("baskent").style.left = Harita.baskent[0] + "%";
 al("baskent").style.top = Harita.baskent[1] + "%";
 
@@ -368,7 +478,11 @@ al("dil").onclick = () => {
   ciz();
 };
 dilYaz();
+if (!atilmisMi()) ilanEt();
 kontrol();
+ciz();
 if (iade) bildir(m.iade(yaz(iade)));
 kaydet();
 setInterval(kontrol, 500);
+// Tarayıcının geri tuşuyla hafızadan dönen sayfada eski değerler kalmasın
+addEventListener("pageshow", e => { if (e.persisted) location.reload(); });

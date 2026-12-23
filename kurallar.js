@@ -4,8 +4,10 @@
 const KASA_SN = 20;            // kaç saniyede bir kasa düşer
 const KASA_SN_FETIH = 10;      // dünya %100 olduktan sonra
 const EN_FAZLA_SN = 8 * 3600;  // oyun kapalıyken en fazla 8 saat işler
+const ARKA_KASA = 15;          // oyun arka plandayken/kapalıyken kasalar 15 kat yavaş
+const ARKA_ALTIN = 10;         // ve altın 10 kat yavaş gelir
 const BASLANGIC_YUZDE = 0.001;
-const FETIH_HIZI = 0.000002;  // harita kızarma hızı
+const FETIH_HIZI = 0.0000018; // harita kızarma hızı
 const FETIH_USSU = 0.2;
 
 // ad, ilk fiyat, güç
@@ -18,13 +20,14 @@ const birlikler = [
 const unvanlar = [[0, "Küçük Beylik"], [0.01, "Beylik"], [0.1, "Krallık"],
   [1, "Büyük Krallık"], [10, "İmparatorluk"], [100, "Dünya Fatihi"]];
 
-// ad, yüzde, renk, eşya sayısı (yüzdeler toplam %100, eşyalar toplam 100)
+// ad, yüzde, renk, eşya sayısı (yüzdeler toplam %100, eşyalar toplam 100),
+// her eşyanın güç bonusu %, altın bonusu %, tekrar gelince kaç saniyelik altın verdiği
 const nadir = [
-  ["Kırık", 30, "#8b8b8b", 22], ["Eski", 25, "#b08d6a", 18],
-  ["Sıradan", 20, "#86efac", 15], ["Gümüş", 10, "#7dd3fc", 11],
-  ["Altın", 7, "#fbbf24", 9], ["Kadim", 4, "#d946ef", 7],
-  ["Gölge", 2.5, "#8b5cf6", 6], ["Efsanevi", 1, "#f97316", 5],
-  ["Mitik", 0.4, "#ef4444", 4], ["Sonsuz", 0.1, "#ffffff", 3]];
+  ["Kırık", 30, "#8b8b8b", 22, 1, 0.5, 2], ["Eski", 25, "#b08d6a", 18, 2, 0.5, 3],
+  ["Sıradan", 20, "#86efac", 15, 3, 1, 4], ["Gümüş", 10, "#7dd3fc", 11, 5, 1.5, 5],
+  ["Altın", 7, "#fbbf24", 9, 7, 2, 6], ["Kadim", 4, "#d946ef", 7, 10, 3, 8],
+  ["Gölge", 2.5, "#8b5cf6", 6, 14, 4, 12], ["Efsanevi", 1, "#f97316", 5, 20, 6, 20],
+  ["Mitik", 0.4, "#ef4444", 4, 30, 9, 40], ["Sonsuz", 0.1, "#ffffff", 3, 50, 15, 100]];
 // Her nadirlik bu listenin başından kendi eşya sayısı kadarını kullanır
 const turler = [["🗡️", "Kılıç"], ["🛡️", "Kalkan"], ["🏹", "Yay"],
   ["🪓", "Balta"], ["🔱", "Mızrak"], ["⛑️", "Miğfer"],
@@ -36,31 +39,34 @@ const turler = [["🗡️", "Kılıç"], ["🛡️", "Kalkan"], ["🏹", "Yay"],
 
 const turSayisi = i => nadir[i][3];
 const TOPLAM_ESYA = nadir.reduce((t, _, i) => t + turSayisi(i), 0);
-const ULTRA_BONUS = nadir.length + 1;
+const ULTRA_GUC = 100, ULTRA_ALTIN = 30;
 
 const yeniOyun = () => ({para: 100, yuzde: BASLANGIC_YUZDE,
   ordu: birlikler.map((_, i) => i ? 0 : 10),
   kol: {}, ultra: false, kasa: 0, sayac: 0, son: Date.now()});
 
-const bonus = o => Object.keys(o.kol)
-  .reduce((t, k) => t + parseInt(k) + 1, 0) + (o.ultra ? ULTRA_BONUS : 0);
+const bonus = (o, s, ultra) => Object.keys(o.kol)
+  .reduce((t, k) => t + nadir[parseInt(k)][s], 0) + (o.ultra ? ultra : 0);
+const gucBonusu = o => bonus(o, 4, ULTRA_GUC);
+const altinBonusu = o => bonus(o, 5, ULTRA_ALTIN);
 const guc = o => birlikler
-  .reduce((t, b, i) => t + b[2] * o.ordu[i], 0) * (1 + bonus(o) / 100);
+  .reduce((t, b, i) => t + b[2] * o.ordu[i], 0) * (1 + gucBonusu(o) / 100);
 const fiyat = (o, i) => Math.ceil(birlikler[i][1] * Math.pow(1.08, o.ordu[i]));
 const fethedildi = o => o.yuzde >= 100;
 const kasaSuresi = o => fethedildi(o) ? KASA_SN_FETIH : KASA_SN;
-const gelir = (o, g) => fethedildi(o) ? 0 : 15 + 0.9 * Math.pow(g, 0.6);
+const gelir = (o, g) => fethedildi(o) ? 0
+  : (15 + 0.9 * Math.pow(g, 0.6)) * (1 + altinBonusu(o) / 100);
 const fetihHizi = (o, g) => fethedildi(o) ? 0
   : FETIH_HIZI * Math.pow(g, FETIH_USSU) * (1 - 0.5 * o.yuzde / 100);
 
 // Oyunu sn saniye ilerletir: altın, fetih ve kasalar
-function ilerle(o, sn) {
-  const g = guc(o);
+function ilerle(o, sn, arka = false) {
+  const g = guc(o), kasaHizi = arka ? 1 / ARKA_KASA : 1, altinHizi = arka ? 1 / ARKA_ALTIN : 1;
   while (sn > 0) {
-    const adim = Math.min(sn, Math.max(0, kasaSuresi(o) - o.sayac));
-    o.para += gelir(o, g) * adim;
+    const adim = Math.min(sn, Math.max(0, kasaSuresi(o) - o.sayac) / kasaHizi);
+    o.para += gelir(o, g) * altinHizi * adim;
     o.yuzde = Math.min(100, o.yuzde + fetihHizi(o, g) * adim);
-    o.sayac += adim;
+    o.sayac += adim * kasaHizi;
     sn -= adim;
     while (o.sayac >= kasaSuresi(o) - 1e-6) {
       o.sayac = Math.max(0, o.sayac - kasaSuresi(o));
@@ -99,7 +105,8 @@ function kasaAc(o) {
   o.kasa--;
   const [i, t] = zarAt(), k = i + "-" + t;
   o.kol[k] = (o.kol[k] || 0) + 1;
-  const altin = o.kol[k] > 1 && !fethedildi(o) ? (i + 1) * 10 : 0;
+  const altin = o.kol[k] > 1 && !fethedildi(o)
+    ? Math.floor(Math.max((i + 1) * 10, gelir(o, guc(o)) * nadir[i][6])) : 0;
   o.para += altin;
   const ultra = !o.ultra && Object.keys(o.kol).length >= TOPLAM_ESYA;
   if (ultra) o.ultra = true;
@@ -108,8 +115,8 @@ function kasaAc(o) {
 
 // Kaydı şu ana getirir (kapalı geçen süre, en fazla 8 saat)
 function guncelle(o) {
-  const simdi = Date.now();
-  ilerle(o, Math.min(EN_FAZLA_SN, Math.max(0, (simdi - o.son) / 1000)));
+  const simdi = Date.now(), sn = Math.max(0, (simdi - o.son) / 1000);
+  ilerle(o, Math.min(EN_FAZLA_SN, sn), sn > 30);
   o.son = simdi;
 }
 
