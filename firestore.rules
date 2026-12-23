@@ -9,6 +9,8 @@ service cloud.firestore {
     // ---------- Kimlik ----------
     function girisli() { return request.auth != null; }
     function misafir() { return !('google.com' in request.auth.token.firebase.get('identities', {})); }
+    // Kontrol panelini açabilen tek hesap (yonetim.html)
+    function yonetici() { return girisli() && request.auth.uid == '7KJUgG4SqeWNed2VZ5a5UeiYHMm1'; }
     function isimUygun(isim) {
       return misafir()
         ? isim.matches('^Guest[0-9]{6}$')
@@ -220,7 +222,7 @@ service cloud.firestore {
     match /oyun/{uid} {
       // Liderlik tablosu ve profiller herkese açık, en çok 100'er kayıt
       allow get: if girisli();
-      allow list: if girisli() && request.query.limit <= 100;
+      allow list: if yonetici() || (girisli() && request.query.limit <= 100);
       allow create: if girisli() && request.auth.uid == uid
         && request.resource.data.zaman == request.time
         && olusturma(request.resource.data, uid);
@@ -231,6 +233,17 @@ service cloud.firestore {
       // Oyuncu kendi kaydını, bir hesap da kendisine taşınan misafir kaydını siler
       allow delete: if girisli() && (request.auth.uid == uid
         || get(/databases/$(database)/documents/aktarim/$(request.auth.uid)).data.kaynak == uid);
+    }
+    // Oyuncunun Google adı ve e-postası: kendisi yazar, yalnızca yönetici okur.
+    // E-posta Google girişinden gelir, oyuncu başka bir adres yazamaz.
+    match /kimlik/{uid} {
+      allow get, list: if yonetici();
+      allow create, update: if girisli() && request.auth.uid == uid && !misafir()
+        && request.resource.data.keys().hasOnly(['eposta', 'ad', 'giris'])
+        && request.resource.data.keys().size() == 3
+        && request.resource.data.eposta == request.auth.token.get('email', '')
+        && request.resource.data.ad is string && request.resource.data.ad.size() <= 80
+        && request.resource.data.giris == request.time;
     }
     match /aktarim/{hedef} {
       allow get: if girisli() && request.auth.uid == hedef;

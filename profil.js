@@ -52,6 +52,7 @@ function kimlikAc({zorunlu, k}) {
   al("isimGir").disabled = misafir;
   al("isimHata").textContent = "";
   al("kimlikEk").hidden = zorunlu;
+  al("gizlilikNot").hidden = !zorunlu;
   al("kimlikVazgec").hidden = zorunlu;
   if (!zorunlu) {
     al("bioGir").value = k.bio;

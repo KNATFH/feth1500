@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Fetih 1500 Kontrol Paneli</title>
+<link rel="stylesheet" href="yonetim.css?v=13">
+</head>
+<body>
+<div id="kapi">
+  <h1>Fetih 1500</h1>
+  <p id="kapiYazi" role="status">Bağlanıyor...</p>
+  <button id="gir" type="button" hidden>Google ile giriş yap</button>
+</div>
+
+<div id="panel" hidden>
+  <header>
+    <h1>Kontrol Paneli</h1>
+    <span id="ben"></span>
+    <button id="yenile" type="button">Yenile</button>
+    <button id="cik" class="sade" type="button">Çıkış</button>
+  </header>
+  <main>
+    <dl id="ozet"></dl>
+    <div class="arac">
+      <label>Ara<input id="ara" type="search" placeholder="İsim ya da e-posta" autocomplete="off" spellcheck="false"></label>
+      <label>Sırala<select id="sirala">
+        <option value="zaman">Son görülme</option><option value="guc">Güç</option><option value="para">Para</option>
+        <option value="maxPara">En yüksek para</option><option value="esya">Eşya sayısı</option><option value="yuzde">Dünya yüzdesi</option>
+      </select></label>
+      <label>Göster<select id="tur">
+        <option value="">Herkes</option><option value="google">Google ile girenler</option><option value="misafir">Misafirler</option>
+      </select></label>
+    </div>
+    <table>
+      <thead><tr><th>Oyuncu</th><th>Google hesabı</th><th class="s">Güç</th><th class="s">Para</th><th class="s">Eşya</th><th class="s">Dünya</th><th>Son görülme</th></tr></thead>
+      <tbody id="liste"></tbody>
+    </table>
+    <p id="altYazi" role="status"></p>
+    <button id="daha" type="button" hidden>Daha fazla oyuncu yükle</button>
+  </main>
+</div>
+
+<dialog id="ayrinti"><div id="ayrintiIc"></div><button id="kapat" type="button">Kapat</button></dialog>
+
+<script src="kurallar.js?v=13"></script>
+<script src="cizim.js?v=13"></script>
+<script type="module" src="yonetim.js?v=13"></script>
+</body>
+</html>

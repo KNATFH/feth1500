@@ -177,9 +177,23 @@ async function baglan() {
   if (yedek) Kayit.yedektenAl(yedek);
   dinle();
   durumYaz("kayitli");
+  kimlikYaz();
   await oyunAcildi();
   if (yedek && Kayit.bekleyen()) iste();
   if (!misafirMi() && /^guest/i.test(belge.isim)) await adVer();
+}
+// Google adı ve e-postası yalnızca oyunun sahibinin panelinde görünür (yonetim.html)
+let kimligiYazilan = "";
+async function kimlikYaz() {
+  const k = kullanici;
+  if (misafirMi() || kimligiYazilan === k.uid) return;
+  kimligiYazilan = k.uid;
+  try {
+    const eposta = (await k.getIdTokenResult()).claims.email || "";
+    const google = k.providerData.find(p => p.providerId === "google.com");
+    await db.setDoc(db.doc(depo, "kimlik", k.uid), {eposta,
+      ad: (google && google.displayName || k.displayName || "").slice(0, 80), giris: db.serverTimestamp()});
+  } catch (e) { console.warn("Kimlik yazılamadı:", e); }
 }
 // Hesabın adı yoksa oyuna isim yazmadan devam edilmez
 async function adVer() {
@@ -285,6 +299,7 @@ async function girisYap() {
     kullanici = (await yetki.linkWithPopup(auth.currentUser, saglayici)).user;
     await kullanici.getIdToken(true);
     hesapCiz();
+    kimlikYaz();
     await adVer();
   } catch (e) {
     if (e.code !== "auth/credential-already-in-use") throw e;

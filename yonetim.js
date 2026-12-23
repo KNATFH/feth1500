@@ -1,0 +1,215 @@
+// Kontrol paneli. Yalnızca okur, hiçbir kaydı değiştirmez.
+// Kimin açabileceğine bu dosya değil firestore.rules karar verir: yetkisiz bir
+// hesap bu sayfayı açsa da sunucu ona oyuncu kimliklerini vermez.
+import {ayar} from "./firebase-ayar.js";
+
+const SURUM = "https://www.gstatic.com/firebasejs/12.0.0/firebase-";
+const SAYFA = 100;
+const al = id => document.getElementById(id);
+const kacis = s => String(s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const tam = n => Math.floor(n).toLocaleString("tr-TR");
+const BUYUK = [[1e15, "Kn"], [1e12, "Tn"], [1e9, "Mr"], [1e6, "Mn"]];
+const kisa = n => {
+  const b = BUYUK.find(b => n >= b[0]);
+  return b ? (Math.floor(n / b[0] * 100) / 100).toLocaleString("tr-TR") + " " + b[1] : tam(n);
+};
+const yuzde = y => "%" + (Math.floor(y * 1000 + 1e-6) / 1000).toLocaleString("tr-TR", {maximumFractionDigits: 3});
+const tarih = ms => new Date(ms).toLocaleString("tr-TR", {dateStyle: "medium", timeStyle: "short"});
+const once = ms => {
+  const dk = Math.floor((Date.now() - ms) / 60000);
+  return dk < 5 ? "Az önce" : dk < 60 ? dk + " dk önce" : dk < 1440 ? Math.floor(dk / 60) + " sa önce"
+    : dk < 43200 ? Math.floor(dk / 1440) + " gün önce" : new Date(ms).toLocaleDateString("tr-TR");
+};
+const misafir = d => /^Guest\d{6}$/.test(d.isim);
+const resim = n => n ? Cizim.birlik(n - 1) : `<svg class="cizim" viewBox="0 0 100 100"><rect width="100" height="100" fill="#4a423c"/><path d="M50 17c12 0 19 9 19 21 0 7-3 14-7 18v5c0 4 3 6 8 8 12 4 21 10 24 31H6c3-21 12-27 24-31 5-2 8-4 8-8v-5c-4-4-7-11-7-18 0-12 7-21 19-21Z" fill="#a99e92"/></svg>`;
+
+let yetki, db, auth, depo;
+let oyuncular = [], son = null, bitti = false, istek = 0;
+const kimlikler = new Map(); // uid -> {eposta, ad, giris} ya da null
+
+// ---------- Okuma ----------
+const oyunlar = (...ek) => db.query(db.collection(depo, "oyun"), ...ek);
+const say = async sorgu => (await db.getCountFromServer(sorgu)).data().count;
+async function ozetOku() {
+  const zamandan = ms => oyunlar(db.where("zaman", ">=", db.Timestamp.fromMillis(Date.now() - ms)));
+  const [hepsi, konuk, simdi, gun] = await Promise.all([say(oyunlar()),
+    say(oyunlar(db.where("isim", ">=", "Guest"), db.where("isim", "<", "Guesu"))),
+    say(zamandan(300000)), say(zamandan(86400000))]);
+  al("ozet").innerHTML = [["Toplam oyuncu", hepsi], ["Google ile giren", hepsi - konuk], ["Misafir", konuk],
+    ["Son 5 dakikada", simdi], ["Son 24 saatte", gun]]
+    .map(([ad, n]) => `<div><dt>${ad}</dt><dd>${tam(n)}</dd></div>`).join("");
+}
+async function kimlikOku(liste) {
+  await Promise.all(liste.filter(d => !misafir(d) && !kimlikler.has(d.uid)).map(async d => {
+    const b = await db.getDocFromServer(db.doc(depo, "kimlik", d.uid));
+    kimlikler.set(d.uid, b.exists() ? b.data() : null);
+  }));
+}
+async function sayfaOku(bastan) {
+  const bu = ++istek;
+  al("daha").disabled = true;
+  al("altYazi").textContent = "Yükleniyor...";
+  const ek = [db.orderBy(al("sirala").value, "desc")];
+  if (!bastan && son) ek.push(db.startAfter(son));
+  const s = await db.getDocsFromServer(oyunlar(...ek, db.limit(SAYFA)));
+  const yeni = s.docs.map(b => Object.assign({uid: b.id}, b.data()));
+  await kimlikOku(yeni);
+  if (bu !== istek) return; // bu arada başka bir sıralama seçildi
+  oyuncular = bastan ? yeni : oyuncular.concat(yeni);
+  son = s.docs[s.docs.length - 1] || son;
+  bitti = s.docs.length < SAYFA;
+  ciz();
+}
+
+// ---------- Liste ----------
+function suzulen() {
+  const ara = al("ara").value.trim().toLocaleLowerCase("tr"), tur = al("tur").value;
+  return oyuncular.filter(d => {
+    if (tur && (tur === "misafir") !== misafir(d)) return false;
+    const k = kimlikler.get(d.uid);
+    return !ara || [d.isim, k && k.ad, k && k.eposta, d.uid].some(s => s && s.toLocaleLowerCase("tr").includes(ara));
+  });
+}
+function hesapYazi(d) {
+  const k = kimlikler.get(d.uid);
+  return misafir(d) ? `<span class="soluk">Misafir</span>`
+    : k ? `<b>${kacis(k.ad || "Adı yok")}</b><small>${kacis(k.eposta || "E-posta yok")}</small>`
+    : `<span class="soluk">Yeni sürümle henüz girmedi</span>`;
+}
+function ciz() {
+  const l = suzulen();
+  al("liste").innerHTML = l.map(d => {
+    const z = d.zaman.toMillis(), acik = Date.now() - z < 300000;
+    return `<tr data-uid="${kacis(d.uid)}">
+      <td><button type="button" class="kisi"><span class="resim">${resim(d.resim)}</span><b>${kacis(d.isim)}</b></button></td>
+      <td class="hesap">${hesapYazi(d)}</td>
+      <td class="s" data-ad="Güç" title="${tam(d.guc)}">${kisa(d.guc)}</td>
+      <td class="s" data-ad="Para" title="${tam(d.para)}">${kisa(d.para)}</td>
+      <td class="s" data-ad="Eşya">${d.esya}/${TOPLAM_ESYA + 1}</td>
+      <td class="s" data-ad="Dünya">${yuzde(d.yuzde)}</td>
+      <td class="gorulme${acik ? " acik" : ""}" title="${tarih(z)}">${once(z)}</td></tr>`;
+  }).join("");
+  const suzgec = l.length !== oyuncular.length;
+  al("altYazi").textContent = !oyuncular.length ? "Henüz oyuncu yok."
+    : (suzgec ? `Yüklenen ${tam(oyuncular.length)} oyuncudan ${tam(l.length)} tanesi uyuyor.` : `${tam(l.length)} oyuncu gösteriliyor.`)
+    + (bitti ? "" : " Arama ve süzme yalnızca yüklenenlere bakar.");
+  al("daha").hidden = bitti;
+  al("daha").disabled = false;
+}
+
+// ---------- Tek oyuncu ----------
+function ayrintiAc(d) {
+  const k = kimlikler.get(d.uid), z = d.zaman.toMillis();
+  const satirlar = l => `<dl class="cift">${l.map(([ad, n]) => `<div><dt>${ad}</dt><dd>${n}</dd></div>`).join("")}</dl>`;
+  const ordu = BIRLIK_SIRASI.filter(i => d.ordu[i]).map(i =>
+    `<li>${Cizim.birlik(i)}<span>${birlikler[i][0]}</span><b>${tam(d.ordu[i])}</b></li>`).join("");
+  const esyalar = nadir.map((n, i) => {
+    const l = [];
+    for (let t = 0; t < turSayisi(i); t++) {
+      const adet = d.kol[i + "-" + t];
+      if (adet) l.push(`<li>${Cizim.kucuk(i, t)}<span>${turler[t][1]}</span><b>${tam(adet)}</b></li>`);
+    }
+    return l.length ? `<details><summary style="--renk:${n[2]}">${n[0]} <small>${l.length}/${turSayisi(i)}</small></summary><ul>${l.join("")}</ul></details>` : "";
+  }).reverse().join("");
+  al("ayrintiIc").innerHTML = `
+    <div class="ust"><span class="resim">${resim(d.resim)}</span><div><h2>${kacis(d.isim)}</h2>
+      <p>${d.bio ? kacis(d.bio) : `<span class="soluk">Bio yazmamış</span>`}</p></div></div>
+    <h3>Hesap</h3>
+    ${satirlar([["Google adı", misafir(d) ? "Misafir" : k ? kacis(k.ad || "Yok") : "Henüz bilinmiyor"],
+      ["E-posta", misafir(d) ? "Yok" : k ? kacis(k.eposta || "Yok") : "Henüz bilinmiyor"],
+      ["Son giriş", k && k.giris ? tarih(k.giris.toMillis()) : "Henüz bilinmiyor"],
+      ["Son kayıt", tarih(z)], ["Oyuncu kimliği", `<code>${kacis(d.uid)}</code>`]])}
+    <h3>Oyun</h3>
+    ${satirlar([["Para", tam(d.para)], ["En yüksek para", tam(d.maxPara)], ["Saniyelik kazanç", tam(gelir(d))],
+      ["Güç", tam(d.guc)], ["Dünya", yuzde(d.yuzde)], ["Eşya", `${d.esya}/${TOPLAM_ESYA + 1}${d.ultra ? " (Ultra Item var)" : ""}`],
+      ["Eşya bonusu", `+%${tam(d.gb)} güç, +%${d.ab.toLocaleString("tr-TR")} altın`],
+      ["Bekleyen kasa", tam(d.kasa)], ["Açılan kasa", tam(d.acilan)]])}
+    <h3>Ordu</h3>${ordu ? `<ul>${ordu}</ul>` : `<p class="soluk">Askeri yok</p>`}
+    <h3>Eşyalar</h3>${esyalar || `<p class="soluk">Eşyası yok</p>`}`;
+  al("ayrinti").showModal();
+  al("ayrintiIc").scrollTop = 0;
+}
+
+// ---------- Giriş ----------
+function kapi(yazi, dugme) {
+  al("panel").hidden = true;
+  al("kapi").hidden = false;
+  al("kapiYazi").textContent = yazi;
+  al("gir").hidden = !dugme;
+  if (dugme) al("gir").textContent = dugme;
+  // Çıkınca ekranda oyuncu bilgisi kalmasın
+  oyuncular = [];
+  son = null;
+  istek++;
+  kimlikler.clear();
+  al("liste").innerHTML = al("ozet").innerHTML = al("ayrintiIc").innerHTML = "";
+  if (al("ayrinti").open) al("ayrinti").close();
+}
+const hataYazi = e => e.code === "resource-exhausted" ? "Firebase'in bugünkü okuma sınırı doldu. Yarın yeniden dene."
+  : "Veriler okunamadı. İnternetini kontrol edip yeniden dene.";
+async function yukle(bastan = true) {
+  try { await Promise.all([bastan && ozetOku(), sayfaOku(bastan)]); }
+  catch (e) {
+    console.warn("Okuma hatası:", e);
+    al("altYazi").textContent = hataYazi(e);
+    al("daha").disabled = false;
+  }
+}
+async function hesapGeldi(k) {
+  if (!k) return kapi("Bu sayfa yalnızca oyunun sahibine açık.", "Google ile giriş yap");
+  kapi("Yetkin kontrol ediliyor...");
+  try { await db.getDocsFromServer(db.query(db.collection(depo, "kimlik"), db.limit(1))); }
+  catch (e) {
+    if (e.code !== "permission-denied") return kapi(hataYazi(e), "Yeniden dene");
+    await yetki.signOut(auth);
+    return kapi("Bu hesabın kontrol paneline erişimi yok.", "Başka hesapla gir");
+  }
+  if (auth.currentUser !== k) return;
+  al("ben").textContent = k.email || "";
+  al("kapi").hidden = true;
+  al("panel").hidden = false;
+  await yukle();
+}
+
+al("gir").onclick = async () => {
+  if (auth.currentUser) return hesapGeldi(auth.currentUser);
+  const saglayici = new yetki.GoogleAuthProvider();
+  if (saglayici.setCustomParameters) saglayici.setCustomParameters({prompt: "select_account"});
+  try { await yetki.signInWithPopup(auth, saglayici); }
+  catch (e) {
+    if (e.code !== "auth/popup-closed-by-user" && e.code !== "auth/cancelled-popup-request")
+      kapi(e.code === "auth/popup-blocked" ? "Tarayıcı giriş penceresini engelledi. İzin verip yeniden dene."
+        : "Giriş yapılamadı. Yeniden dene.", "Google ile giriş yap");
+  }
+};
+al("cik").onclick = () => yetki.signOut(auth);
+al("yenile").onclick = () => { kimlikler.clear(); yukle(); };
+al("sirala").onchange = () => { oyuncular = []; son = null; sayfaOku(true).catch(e => { al("altYazi").textContent = hataYazi(e); }); };
+al("tur").onchange = al("ara").oninput = ciz;
+al("daha").onclick = () => yukle(false);
+al("kapat").onclick = () => al("ayrinti").close();
+al("liste").onclick = e => {
+  const s = e.target.closest("tr");
+  const d = s && oyuncular.find(d => d.uid === s.dataset.uid);
+  if (d) ayrintiAc(d);
+};
+
+try {
+  let uyg;
+  [uyg, yetki, db] = await Promise.all(["app", "auth", "firestore"].map(p => import(`${SURUM}${p}.js`)));
+  // Ayrı adla açılır: aynı tarayıcıdaki oyunun misafir girişine dokunmaz
+  const app = uyg.initializeApp(ayar, "yonetim");
+  auth = yetki.getAuth(app);
+  depo = db.getFirestore(app);
+  let ilk = true, onceki;
+  yetki.onAuthStateChanged(auth, k => {
+    // Yetkisiz hesap çıkarılırken ekrandaki açıklama silinmesin
+    if (!ilk && !k && onceki && al("panel").hidden) { onceki = k; return; }
+    ilk = false;
+    onceki = k;
+    hesapGeldi(k);
+  });
+} catch (e) {
+  console.warn("Firebase yüklenemedi:", e);
+  kapi("Sunucuya ulaşılamadı. Sayfayı yenile.");
+}
