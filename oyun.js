@@ -108,44 +108,134 @@ const kart = (i, t, ek = "", alt = "") =>
   <b>${m.nadir[i]}</b>${m.tur[t]}${alt}</div>`;
 const etki = i => m.etki(oran(nadir[i][4]), oran(nadir[i][5]));
 const sans = i => `<small>${m.sans(oran(nadir[i][1]))}</small><small class="etki">${etki(i)}</small>`;
-const ultraKart = sinif => `<div class="esya ultra ${sinif}">
-  ${Cizim.ultra()}<b>Ultra Item</b>
-  ${o.ultra ? m.senin : m.topla(TOPLAM_ESYA)}
-  <small>${m.dusmez}</small><small class="etki">${m.etki(oran(ULTRA_GUC), oran(ULTRA_ALTIN))}</small></div>`;
+const ultraKart = () => `<div class="ultraSatir ultra ${o.ultra ? "var" : ""}">${Cizim.ultra()}<div><b>Ultra Item</b>
+  <small>${o.ultra ? m.senin : m.topla(TOPLAM_ESYA)} · ${m.dusmez}</small>
+  <small class="etki">${m.etki(oran(ULTRA_GUC), oran(ULTRA_ALTIN))}</small></div></div>`;
+
+// ---------- Pencereler ----------
+const dar = matchMedia("(max-width:1000px)"); // telefon düzeni
+// Açık/kapalı pencereler ve gruplar cihazda hatırlanır
+let gorunum = {kapali: {}, grup: {}, liste: "canta"};
+try { gorunum = Object.assign(gorunum, JSON.parse(localStorage.getItem("fetihGorunum"))); } catch (e) {}
+function gorunumKaydet() {
+  try { localStorage.setItem("fetihGorunum", JSON.stringify(gorunum)); } catch (e) {}
+}
+let yeniSayisi = 0; // Eşyalar penceresine bakılmadan önce çıkan yeni eşyalar
+
+// Telefonda tüm eşyaların grupları kapalı başlar, liste kısa kalır
+const grupAcik = g => gorunum.grup[g] ?? (g[0] === "c" || !dar.matches);
+const grupKutu = (g, i, sahip, ic) => `<details class="grup" data-g="${g + i}" style="--renk:${nadir[i][2]}"${grupAcik(g + i) ? " open" : ""}>
+  <summary><b>${m.nadir[i]}</b><span>${sahip}/${turSayisi(i)}</span><small>${m.sans(oran(nadir[i][1]))} · <span class="etki">${etki(i)}</span></small></summary>
+  <ul>${ic}</ul></details>`;
 
 function cantaCiz() {
-  const liste = Object.keys(o.kol)
-    .map(k => k.split("-").map(Number).concat(o.kol[k]))
-    .sort((a, b) => b[0] - a[0] || a[1] - b[1]);
-  al("canta").innerHTML = (o.ultra ? ultraKart("var") : "")
-    + (liste.map(([i, t, n]) =>
-      kart(i, t, n > 1 ? `<em>${yaz(n)}x</em>` : "", sans(i))).join("")
-      || `<p>${m.bos}</p>`);
-  al("sayi").textContent = `${liste.length}/${TOPLAM_ESYA}`;
-  al("toplam").textContent =
-    `${liste.length + (o.ultra ? 1 : 0)}/${TOPLAM_ESYA + 1}`;
-
-  al("koleksiyon").innerHTML = ultraKart(o.ultra ? "var" : "")
-    + nadir.map(([, y, renk], i) => {
-      let sahip = 0, satir = "";
-      for (let t = 0; t < turSayisi(i); t++) {
-        const v = o.kol[i + "-" + t];
-        if (v) sahip++;
-        satir += `<li${v ? ' class="var"' : ""}>${Cizim.kucuk(i, t)}${m.tur[t]}</li>`;
-      }
-      return `<section class="grup" style="--renk:${renk}"><h3><span>${m.nadir[i]}</span>
-        <span>${oran(y)}</span><span>${sahip}/${turSayisi(i)}</span></h3>
-        <p>${etki(i)}</p>
-        <ul>${satir}</ul></section>`;
-    }).reverse().join("");
+  let canta = "", hepsi = "", toplam = 0;
+  for (let i = nadir.length - 1; i >= 0; i--) {
+    let sahip = 0, var_ = "", satir = "";
+    for (let t = 0; t < turSayisi(i); t++) {
+      const v = o.kol[i + "-" + t], resim = Cizim.kucuk(i, t) + m.tur[t];
+      satir += `<li${v ? ' class="var"' : ""}>${resim}</li>`;
+      if (!v) continue;
+      sahip++;
+      var_ += `<li class="var">${resim}${v > 1 ? `<em>${yaz(v)}x</em>` : ""}<small>${m.sans(oran(nadir[i][1]))}</small></li>`;
+    }
+    toplam += sahip;
+    if (sahip) canta += grupKutu("c", i, sahip, var_);
+    hepsi += grupKutu("k", i, sahip, satir);
+  }
+  al("canta").innerHTML = (o.ultra ? ultraKart() : "")
+    + (canta || `<p class="bosYazi">${m.bos}</p>`);
+  al("koleksiyon").innerHTML = ultraKart() + hepsi;
+  al("sayi").textContent = `${toplam}/${TOPLAM_ESYA}`;
+  al("toplam").textContent = `${toplam + (o.ultra ? 1 : 0)}/${TOPLAM_ESYA + 1}`;
 }
+for (const id of ["canta", "koleksiyon"]) al(id).addEventListener("click", e => {
+  const d = e.target.closest("summary")?.parentElement;
+  if (!d) return;
+  gorunum.grup[d.dataset.g] = !d.open; // tarayıcı birazdan tersine çevirir
+  gorunumKaydet();
+});
+al("grupHepsi").onclick = () => {
+  const gruplar = [...al(gorunum.liste).querySelectorAll("details")];
+  const ac = !gruplar.some(d => d.open);
+  gruplar.forEach(d => { d.open = ac; gorunum.grup[d.dataset.g] = ac; });
+  gorunumKaydet();
+};
+
+function pencereCiz() {
+  document.querySelectorAll(".panel").forEach(p => {
+    const ad = p.id.slice(2), yan = ad === "ordu" || ad === "esya";
+    // Telefonda yan pencereler katlanmaz, alttaki menüyle açılıp kapanır
+    const kapali = ad !== "ayar" && !!gorunum.kapali[ad] && !(dar.matches && ad !== "harita");
+    p.classList.toggle("kapali", kapali);
+    const d = p.querySelector(".katla");
+    d.setAttribute("aria-expanded", !kapali);
+    d.setAttribute("aria-label", (kapali ? m.ac : m.kapatPencere) + (yan ? ": " + m[ad === "ordu" ? "ordu" : "esyalar"] : ""));
+  });
+  for (const id of ["canta", "koleksiyon"]) {
+    al(id).hidden = gorunum.liste !== id;
+    al("t-" + id).setAttribute("aria-selected", gorunum.liste === id);
+  }
+  // Hesap satırı bilgisayarda üstte, telefonda Ayarlar'da durur
+  (dar.matches ? al("hesapYeri") : al("sag")).prepend(al("hesap"));
+  al("hesapYeri").hidden = !dar.matches;
+}
+function sekmeAc(ad) {
+  document.body.dataset.sekme = ad;
+  document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-current", b.dataset.ac === ad));
+  if (ad === "esya") yeniSayisi = 0;
+  rozetCiz();
+}
+function ayarAc(ac) {
+  document.body.classList.toggle("ayarAcik", ac);
+  al("ayarAc").setAttribute("aria-expanded", ac);
+}
+function rozetCiz() {
+  if (!dar.matches || document.body.dataset.sekme === "esya") yeniSayisi = 0;
+  al("r-kasa").textContent = o.kasa ? (o.kasa > 99 ? "99+" : o.kasa) : "";
+  al("r-ordu").textContent = birlikler.filter((_, i) => fiyat(o, i) <= o.para).length || "";
+  al("r-esya").textContent = yeniSayisi || "";
+  al("r-ayar").textContent = !al("hesap").hidden && !hesaptaMi() ? "!" : "";
+}
+document.querySelector("nav").onclick = e => {
+  const ad = e.target.closest("button")?.dataset.ac;
+  // Açık pencerenin düğmesine yeniden basmak onu kapatır
+  if (ad) sekmeAc(document.body.dataset.sekme === ad ? "dunya" : ad);
+};
+document.querySelectorAll(".panel").forEach(p => {
+  const ad = p.id.slice(2);
+  p.querySelector(".bas").onclick = e => {
+    const dugme = e.target.closest(".katla");
+    if (!dugme && !(p.classList.contains("kapali"))) return;
+    if (ad === "ayar") { ayarAc(false); sekmeAc("dunya"); return; }
+    if (dar.matches && ad !== "harita") return sekmeAc("dunya");
+    gorunum.kapali[ad] = !p.classList.contains("kapali");
+    gorunumKaydet();
+    pencereCiz();
+  };
+});
+for (const id of ["canta", "koleksiyon"]) al("t-" + id).onclick = () => {
+  gorunum.liste = id;
+  gorunumKaydet();
+  pencereCiz();
+};
+al("ayarAc").onclick = () => ayarAc(!document.body.classList.contains("ayarAcik"));
+addEventListener("pointerdown", e => {
+  if (!e.target.closest("#p-ayar,#ayarAc")) ayarAc(false);
+});
+addEventListener("keydown", e => {
+  if (e.key !== "Escape" || document.querySelector("dialog[open]")) return;
+  ayarAc(false);
+  sekmeAc("dunya");
+});
+dar.addEventListener("change", () => { ayarAc(false); pencereCiz(); cantaCiz(); });
 
 // ---------- Ana ekran ----------
 Cizim.kur();
 const dugmeler = BIRLIK_SIRASI.map(i => {
   const d = document.createElement("button");
   d.type = "button";
-  d.innerHTML = `${Cizim.birlik(i)}<b></b><em></em><small></small><small>💪 ${yaz(birlikler[i][2])}</small>`;
+  d.innerHTML = `${Cizim.birlik(i)}<b></b><em></em><small><svg class="ik"><use href="#ik-altin"/></svg> <span></span></small><small><svg class="ik"><use href="#ik-guc"/></svg> <span></span></small>`;
   d.onclick = () => {
     const f = fiyat(o, i);
     if (o.para < f) return;
@@ -181,7 +271,7 @@ function ciz() {
   al("para").textContent = yaz(o.para);
   al("gelir").textContent = bitti ? m.durdu : m.gelir(yaz(gelir(o, g)));
   al("guc").textContent = yaz(g);
-  al("bonus").textContent = m.bonus(oran(gucBonusu(o)));
+  al("bonus").textContent = (dar.matches ? m.bonusKisa : m.bonus)(oran(gucBonusu(o)));
   al("altinBonus").textContent = m.bonus(oran(altinBonusu(o)));
   al("hiz").textContent = bitti ? m.tamam
     : "+" + oran(fetihHizi(o, g) * 3600, 3);
@@ -192,11 +282,12 @@ function ciz() {
     const i = BIRLIK_SIRASI[s], f = fiyat(o, i);
     d.children[1].textContent = m.birlik[i];
     d.children[2].textContent = yaz(o.ordu[i]);
-    d.children[3].textContent = "🪙 " + yaz(f);
-    d.children[4].textContent = "💪 " + yaz(birlikler[i][2]);
+    d.children[3].lastChild.textContent = yaz(f);
+    d.children[4].lastChild.textContent = yaz(birlikler[i][2]);
     d.disabled = o.para < f;
   });
   kasalariCiz();
+  rozetCiz();
 }
 
 let bildirimSaati;
@@ -213,8 +304,8 @@ const RAPOR_SN = 60;
 function raporla({sn, para, kasa, yuzde}) {
   const dk = Math.floor(sn / 60);
   al("raporSure").textContent = m.raporSure(Math.floor(dk / 60), dk % 60);
-  al("raporListe").innerHTML = [["🪙", m.altin, yaz(para)], [Cizim.kasa(), m.kasa, yaz(kasa)],
-    ["🌍", m.fetih, oran(yuzde, 3)]].map(([i, ad, n]) =>
+  al("raporListe").innerHTML = [['<svg class="cizim"><use href="#ik-altin"/></svg>', m.altin, yaz(para)], [Cizim.kasa(), m.kasa, yaz(kasa)],
+    ['<svg class="cizim"><use href="#ik-dunya"/></svg>', m.fetih, oran(yuzde, 3)]].map(([i, ad, n]) =>
     `<li><span>${i}</span>${ad}<b>+${n}</b></li>`).join("");
   if (!al("rapor").open) al("rapor").showModal();
 }
@@ -404,6 +495,7 @@ function kasaBitir() {
   // Nadir eşyada daha uzun ezgi
   const nota = [523, 659, 784, 1047, 1319, 1568];
   nota.slice(0, 2 + Math.floor(s.i / 2)).forEach((f, i) => bip(f, 0.35, 0.09, i * 0.1));
+  if (s.n === 1) yeniSayisi++;
   dugmeleriYaz(false);
   cantaCiz();
   ciz();
@@ -421,6 +513,7 @@ function hepsiniAc() {
     altin += s.altin;
     ultra = ultra || s.ultra;
   }
+  yeniSayisi += yeni;
   onemliKayit();
   al("cark").hidden = true;
   al("sonuc").innerHTML = `<h3>${m.acildi(yaz(adet))}</h3>
@@ -468,6 +561,8 @@ function dilYaz() {
   document.querySelectorAll("[data-m]").forEach(e => e.textContent = m[e.dataset.m]);
   al("harita").setAttribute("aria-label", m.haritaYazi);
   al("dil").textContent = "🌐 " + m.diger;
+  document.querySelectorAll("[data-etiket]").forEach(e => e.setAttribute("aria-label", m[e.dataset.etiket]));
+  pencereCiz();
   cizilenKasa = -1;
   if (window.hesapCiz) hesapCiz();
   sesYaz();
@@ -479,6 +574,7 @@ al("dil").onclick = () => {
   ciz();
 };
 dilYaz();
+sekmeAc("dunya");
 if (!atilmisMi()) ilanEt();
 kontrol();
 ciz();
