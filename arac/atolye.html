@@ -1,0 +1,7 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Atölye</title><style>body{background:#141d1b;color:#ccc;font:12px sans-serif;margin:4px}div{display:inline-block;text-align:center}</style>
+<script type="module">
+import {render,kaydet} from "./atolye.js"; window.render=render; window.kaydet=kaydet;
+// Deneme: goster([[nadirlik,tür],...], boy, örnek)
+window.goster=async(l,boy=160,ornek=60)=>{document.body.innerHTML="";const h=[],t0=performance.now();for(const[T,K]of l){try{const t=await render(T,K,boy,ornek);const d=document.createElement("div"),c=document.createElement("canvas");c.width=c.height=boy;c.getContext("2d").drawImage(t,0,0);d.append(c,document.createElement("br"),T+"-"+K);document.body.append(d);}catch(e){h.push([T,K,String(e.message).slice(0,300)]);}}return {h,ms:Math.round(performance.now()-t0)};};
+window.HAZIR=1;
+</script>

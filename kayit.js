@@ -1,0 +1,86 @@
+// Oyuncunun yaptıklarını sunucunun kabul edeceği adımlara çevirir.
+// uc: sunucuya gönderilmiş son durum. bekle: henüz gönderilmemiş hamleler.
+// Ekranda görünen durum her an bu ikisinden yeniden hesaplanır.
+"use strict";
+
+const Kayit = (() => {
+  let uc = null, tohum = null, bekle, aktif = 0, fark = -Infinity, sonTik = 0;
+  const bosBekle = () => ({acik: [], alim: birlikler.map(() => 0)});
+  const alimVar = () => bekle.alim.some(n => n);
+
+  // Sunucunun saati; cihazın saati yanlış olsa da oyun etkilenmez
+  const simdi = () => Math.floor(performance.now() + fark);
+  function sure() {
+    const dt = Math.max(0, simdi() - uc.son), a = Math.min(Math.floor(aktif), AKTIF_MS, dt);
+    return {a, b: Math.min(dt - a, EN_FAZLA_MS), son: uc.son + dt};
+  }
+  function canli() {
+    const {a, b, son} = sure(), y = ilerlet(uc, a, b, bekle.acik, son);
+    return alimVar() ? askerAl(y, bekle.alim) : y;
+  }
+
+  return {
+    canli, simdi,
+    hazir: () => !!uc,
+    bekleyen: () => bekle.acik.length > 0 || alimVar(),
+    // Sunucudan okunan kayıt yeni temel olur
+    kur(durum, tohumMs) {
+      uc = durum;
+      tohum = Math.floor(tohumMs); // Firestore saati milisaniyenin kesirlerini de verir
+      bekle = bosBekle();
+      aktif = 0;
+      sonTik = performance.now();
+    },
+    saat(sunucuMs) { fark = Math.max(fark, sunucuMs - performance.now()); },
+    tohumGeldi(ms) { tohum = Math.floor(ms); },
+    // Ekran açıkken geçen süre tam hızda sayılır
+    tik(gorunur) {
+      const t = performance.now(), gecen = t - sonTik;
+      sonTik = t;
+      if (gorunur && gecen < 30000) aktif += gecen;
+    },
+    askerAl(i) {
+      const c = canli();
+      if (fiyat(c, i) * (1 + 1e-9) + 0.01 > c.para) return false;
+      bekle.alim[i]++;
+      return true;
+    },
+    // null: kasa yok, "bekle": sunucudan yeni tohum bekleniyor
+    kasaAc() {
+      const c = canli();
+      if (c.kasa < 1) return null;
+      if (tohum === null || uc.acilan % TOHUM_KASA + bekle.acik.length >= TOHUM_KASA) return "bekle";
+      const [i, t] = cikan(tohum, uc.acilan + bekle.acik.length), k = i + "-" + t;
+      const vardi = !!c.kol[k];
+      bekle.acik.push(k);
+      const y = canli();
+      return {i, t, n: y.kol[k], altin: vardi ? Math.floor(gelir(uc) * nadir[i][6]) : 0,
+        ultra: y.ultra && !c.ultra};
+    },
+    tohumBitti: () => uc.acilan % TOHUM_KASA + bekle.acik.length >= TOHUM_KASA,
+    // Bekleyen hamleleri en çok iki kayda çevirir: önce süre ve kasalar, sonra askerler
+    paketle() {
+      const {a, b, son} = sure(), {acik, alim} = bekle, asker = alimVar(), adimlar = [];
+      let y = ilerlet(uc, a, b, acik, son);
+      const yenile = acik.length > 0 && y.acilan % TOHUM_KASA === 0;
+      if (acik.length || !asker) adimlar.push({tur: "k", alan: y, yenile});
+      if (asker) {
+        if (acik.length) y = ilerlet(y, 0, 0);
+        y = askerAl(y, alim);
+        adimlar.push({tur: "a", alan: y});
+      }
+      if (yenile) tohum = null;
+      uc = y;
+      bekle = bosBekle();
+      aktif = Math.max(0, aktif - a);
+      return adimlar;
+    },
+    // Sayfa aniden kapanırsa gönderilmemiş hamleler kaybolmasın
+    yedek: () => ({acik: bekle.acik, alim: bekle.alim, aktif: Math.min(aktif, AKTIF_MS)}),
+    yedektenAl(y) {
+      aktif = Math.min(Number(y.aktif) || 0, AKTIF_MS);
+      for (let n = 0; n < y.acik.length; n++) if (!this.kasaAc()) break;
+      y.alim.forEach((n, i) => { while (n-- > 0 && this.askerAl(i)); });
+    }
+  };
+})();

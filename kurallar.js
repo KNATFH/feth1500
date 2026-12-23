@@ -1,12 +1,15 @@
 // Oyunun kuralları ve verileri. Ekranla ilgili hiçbir şey burada değil.
+// DİKKAT: Aynı hesabı sunucuda firestore.rules yapar. Burada bir sayı değişirse
+// orada da değişmeli, yoksa sunucu oyuncuların kaydını reddeder.
 "use strict";
 
 const KASA_SN = 20;            // kaç saniyede bir kasa düşer
 const KASA_SN_FETIH = 10;      // dünya %100 olduktan sonra
-const EN_FAZLA_SN = 8 * 3600;  // oyun kapalıyken en fazla 8 saat işler
+const EN_FAZLA_MS = 8 * 3600000; // oyun kapalıyken en fazla 8 saat işler
+const AKTIF_MS = 300000;       // tek kayıtta en fazla bu kadar açık süre sayılır
 const ARKA_KASA = 15;          // oyun arka plandayken/kapalıyken kasalar 15 kat yavaş
 const ARKA_ALTIN = 10;         // ve altın 10 kat yavaş gelir
-const BASLANGIC_YUZDE = 0.001;
+const TOHUM_KASA = 3;          // sunucu her 3 kasada bir yeni şans tohumu verir
 const FETIH_HIZI = 0.000002;  // harita kızarma hızı
 const FETIH_USSU = 0.2;
 // Bu güçten sonra ordu büyüdükçe fetih daha az hızlanır; asker almak
@@ -48,108 +51,90 @@ const turSayisi = i => nadir[i][3];
 const TOPLAM_ESYA = nadir.reduce((t, _, i) => t + turSayisi(i), 0);
 const ULTRA_GUC = 100, ULTRA_ALTIN = 30;
 
-const yeniOyun = () => ({para: 100, yuzde: BASLANGIC_YUZDE,
-  ordu: birlikler.map((_, i) => i ? 0 : 10),
-  kol: {}, ultra: false, kasa: 0, sayac: 0, son: Date.now()});
+// ---------- Oyunun durumu ----------
+// Sunucudaki kaydın aynısı. ham: bonussuz güç, harc: orduya verilen toplam altın,
+// gb/ab: eşyaların güç/altın bonusu, sayac: kasa sayacı (15 birim = 1 ms)
+const bedel = (i, n) => birlikler[i][1] * (Math.pow(1.07, n) - 1) / 0.07;
+const hamGuc = ordu => birlikler.reduce((t, b, i) => t + b[2] * ordu[i], 0);
+const toplamBedel = ordu => ordu.reduce((t, n, i) => t + bedel(i, n), 0);
 
-// Kayıttan oyun kurar; eski kayıtlarda olmayan birlikler 0 olur
-function kayittan(k) {
-  const o = Object.assign(yeniOyun(), k);
-  o.ordu = birlikler.map((_, i) => Number(o.ordu[i]) || 0);
-  return o;
+function yeniOyun(son) {
+  const ordu = birlikler.map((_, i) => i ? 0 : 10);
+  return {para: 100, maxPara: 100, ordu, ham: 10, harc: toplamBedel(ordu), guc: 10,
+    kol: {}, gb: 0, ab: 0, esya: 0, ultra: false, yuzde: 0.001,
+    kasa: 0, sayac: 0, acilan: 0, son, a: 0, b: 0, acik: []};
 }
 
-const bonus = (o, s, ultra) => Object.keys(o.kol)
-  .reduce((t, k) => t + nadir[parseInt(k)][s], 0) + (o.ultra ? ultra : 0);
-const gucBonusu = o => bonus(o, 4, ULTRA_GUC);
-const altinBonusu = o => bonus(o, 5, ULTRA_ALTIN);
-const guc = o => birlikler
-  .reduce((t, b, i) => t + b[2] * o.ordu[i], 0) * (1 + gucBonusu(o) / 100);
-const fiyat = (o, i) => Math.ceil(birlikler[i][1] * Math.pow(1.07, o.ordu[i]));
+// Hile koruması gelmeden önceki bulut kaydını yeni biçime çevirir
+function eskiKayit(k, simdi) {
+  const ordu = birlikler.map((_, i) => k.ordu[i] || 0), esyalar = Object.keys(k.kol);
+  const ultra = esyalar.length === TOPLAM_ESYA;
+  const topla = s => esyalar.reduce((t, a) => t + nadir[parseInt(a)][s], 0);
+  const gb = topla(4) + (ultra ? ULTRA_GUC : 0), ham = hamGuc(ordu);
+  return Object.assign(yeniOyun(Math.min(simdi, Math.ceil(k.son))), {
+    para: k.para, maxPara: k.para, ordu, ham, harc: toplamBedel(ordu), guc: ham * (1 + gb / 100),
+    kol: Object.assign({}, k.kol), gb, ab: topla(5) + (ultra ? ULTRA_ALTIN : 0),
+    esya: esyalar.length + (ultra ? 1 : 0), ultra, yuzde: k.yuzde, kasa: k.kasa});
+}
+
+// ---------- Hesaplar ----------
+const fiyat = (o, i) => birlikler[i][1] * Math.pow(1.07, o.ordu[i]);
 const fethedildi = o => o.yuzde >= 100;
 const kasaSuresi = o => fethedildi(o) ? KASA_SN_FETIH : KASA_SN;
-const gelir = (o, g) => fethedildi(o) ? 0
-  : (30 + 1.8 * Math.pow(g, 0.6)) * (1 + altinBonusu(o) / 100);
-const fetihGucu = g => Math.pow(Math.min(g, FETIH_ESIK), FETIH_USSU)
-  * Math.pow(Math.max(1, g / FETIH_ESIK), FETIH_USSU_SON);
-const fetihHizi = (o, g) => fethedildi(o) ? 0
-  : FETIH_HIZI * fetihGucu(g) * (1 - 0.5 * o.yuzde / 100);
+const kasaBoyu = o => kasaSuresi(o) * 1000 * ARKA_KASA;
+const gelir = o => fethedildi(o) ? 0
+  : (30 + 1.8 * Math.pow(o.guc, 0.6)) * (1 + o.ab / 100);
+const fetihGucu = g => g <= FETIH_ESIK ? Math.pow(g, FETIH_USSU)
+  : Math.pow(FETIH_ESIK, FETIH_USSU) * Math.pow(g / FETIH_ESIK, FETIH_USSU_SON);
+const fetihHizi = o => fethedildi(o) ? 0
+  : FETIH_HIZI * fetihGucu(o.guc) * (1 - o.yuzde / 200);
 
-// Oyunu sn saniye ilerletir: altın, fetih ve kasalar
-function ilerle(o, sn, arka = false) {
-  const g = guc(o), kasaHizi = arka ? 1 / ARKA_KASA : 1, altinHizi = arka ? 1 / ARKA_ALTIN : 1;
-  while (sn > 0) {
-    const adim = Math.min(sn, Math.max(0, kasaSuresi(o) - o.sayac) / kasaHizi);
-    o.para += gelir(o, g) * altinHizi * adim;
-    o.yuzde = Math.min(100, o.yuzde + fetihHizi(o, g) * adim);
-    o.sayac += adim * kasaHizi;
-    sn -= adim;
-    while (o.sayac >= kasaSuresi(o) - 1e-6) {
-      o.sayac = Math.max(0, o.sayac - kasaSuresi(o));
-      o.kasa++;
+// Kasadan çıkacak eşya: sunucunun önceden yazdığı tohum (ms) ve kasanın sırası
+// belirler. Math.random yok, çünkü sonucu sunucu da aynı hesapla denetler.
+const ESIK = [30000, 55000, 75000, 85000, 92000, 96000, 98500, 99500, 99900, 100000];
+function cikan(ms, sira) {
+  const M = 2147483647n, n = BigInt(sira);
+  const x = (BigInt(ms) % M + n * 16807n) % M, y = (x * x + n) % M, z = (y * y + x) % M;
+  const p = Number(z % 100000n), i = ESIK.findIndex(e => p < e);
+  return [i, Number(z / 100000n) % turSayisi(i)];
+}
+
+// Durumu ilerletir: a ms açık, b ms kapalı süre, ardından acik eşyalarının
+// çıktığı kasalar. Sonuç yeni bir durumdur, eskisi değişmez.
+function ilerlet(o, a, b, acik = [], son = o.son + a + b) {
+  const y = Object.assign({}, o, {a, b, acik, son}), hiz = gelir(o);
+  let ek = 0;
+  if (acik.length) {
+    y.kol = Object.assign({}, o.kol);
+    for (const k of acik) {
+      const i = parseInt(k);
+      if (y.kol[k]) { y.kol[k]++; ek += nadir[i][6]; }
+      else { y.kol[k] = 1; y.gb += nadir[i][4]; y.ab += nadir[i][5]; y.esya++; }
     }
+    if (!o.ultra && y.esya === TOPLAM_ESYA) {
+      y.ultra = true;
+      y.esya++;
+      y.gb += ULTRA_GUC;
+      y.ab += ULTRA_ALTIN;
+    }
+    y.acilan += acik.length;
+    y.guc = y.ham * (1 + y.gb / 100);
   }
+  y.para = o.para + hiz * ((a + b / ARKA_ALTIN) / 1000 + ek);
+  y.maxPara = Math.max(o.maxPara, y.para);
+  y.yuzde = Math.min(100, o.yuzde + fetihHizi(o) * (a + b) / 1000);
+  const sayac = o.sayac + a * ARKA_KASA + b, boy = kasaBoyu(o);
+  y.kasa += Math.floor(sayac / boy) - acik.length;
+  y.sayac = sayac % boy;
+  return y;
 }
 
-function zarAt() {
-  let zar = Math.random() * 100, i = 0;
-  while (i < nadir.length - 1 && zar >= nadir[i][1]) {
-    zar -= nadir[i][1];
-    i++;
-  }
-  return [i, Math.floor(Math.random() * turSayisi(i))];
+// alim: her birlikten kaç tane alındı
+function askerAl(o, alim) {
+  const y = Object.assign({}, o, {ordu: o.ordu.map((n, i) => n + alim[i])});
+  y.ham = hamGuc(y.ordu);
+  y.harc = toplamBedel(y.ordu);
+  y.guc = y.ham * (1 + y.gb / 100);
+  y.para = o.para - (y.harc - o.harc);
+  return y;
 }
-
-// 250 eşyalı eski sürümün nadirlik sırasından yenisine
-const ESKI_NADIR = {0: 0, 1: 1, 2: 2, 6: 3, 7: 4, 12: 5, 15: 6, 16: 7, 17: 8, 21: 9};
-// Eski çantayı çevirir; artık olmayan her eşya yerine bir kasa verir
-function cantaCevir(o, eskiKol) {
-  let iade = 0;
-  o.kol = {};
-  for (const k in eskiKol) {
-    const [e, t] = k.split("-").map(Number), i = ESKI_NADIR[e];
-    if (i !== undefined && t < turSayisi(i)) o.kol[i + "-" + t] = eskiKol[k];
-    else iade += eskiKol[k];
-  }
-  o.kasa += iade;
-  return iade;
-}
-
-// Bir kasa açar. Tekrar gelen eşya altın verir (dünya fethedilene kadar).
-function kasaAc(o) {
-  if (o.kasa < 1) return null;
-  o.kasa--;
-  const [i, t] = zarAt(), k = i + "-" + t;
-  o.kol[k] = (o.kol[k] || 0) + 1;
-  const altin = o.kol[k] > 1 && !fethedildi(o)
-    ? Math.floor(Math.max((i + 1) * 10, gelir(o, guc(o)) * nadir[i][6])) : 0;
-  o.para += altin;
-  const ultra = !o.ultra && Object.keys(o.kol).length >= TOPLAM_ESYA;
-  if (ultra) o.ultra = true;
-  return {i, t, n: o.kol[k], altin, ultra};
-}
-
-// Kaydı şu ana getirir (kapalı geçen süre, en fazla 8 saat)
-function guncelle(o) {
-  const simdi = Date.now(), sn = Math.max(0, (simdi - o.son) / 1000);
-  ilerle(o, Math.min(EN_FAZLA_SN, sn), sn > 30);
-  o.son = simdi;
-}
-
-// Misafirin kazandıklarını hesaba ekler. Herkese verilen başlangıç
-// altını ve askerleri sayılmaz, yoksa her girişte bedava gelirdi.
-function birlestir(hesap, misafir) {
-  const a = kayittan(JSON.parse(JSON.stringify(hesap)));
-  const b = kayittan(JSON.parse(JSON.stringify(misafir))), bas = yeniOyun();
-  guncelle(a);
-  guncelle(b);
-  a.para += Math.max(0, b.para - bas.para);
-  a.yuzde = Math.min(100, a.yuzde + Math.max(0, b.yuzde - bas.yuzde));
-  a.ordu = a.ordu.map((n, i) => n + Math.max(0, b.ordu[i] - bas.ordu[i]));
-  for (const k in b.kol) a.kol[k] = (a.kol[k] || 0) + b.kol[k];
-  a.kasa += b.kasa;
-  a.ultra = a.ultra || b.ultra;
-  return a;
-}
-const misafirIlerledi = o => o.kasa > 0 || Object.keys(o.kol).length > 0
-  || o.ordu.some((n, i) => n > (i ? 0 : 10));

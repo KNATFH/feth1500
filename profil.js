@@ -1,0 +1,211 @@
+// Kimlik, profil, liderlik tablosu ve hesap ekranları.
+"use strict";
+
+const kacis = s => String(s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+
+// ---------- Profil resmi ----------
+// 0 herkesin başladığı düz resim, 1-12 birlik portreleri
+const resim = n => n ? Cizim.birlik(n - 1) : `<svg class="cizim" viewBox="0 0 100 100">
+  <rect width="100" height="100" fill="#4a423c"/><path d="M50 17c12 0 19 9 19 21 0 7-3 14-7 18v5c0 4 3 6 8 8 12 4 21 10 24 31H6c3-21 12-27 24-31 5-2 8-4 8-8v-5c-4-4-7-11-7-18 0-12 7-21 19-21Z" fill="#a99e92"/></svg>`;
+
+// ---------- Hesap satırı ----------
+function hesapCiz() {
+  const k = Bulut.kisi(), misafir = Bulut.misafirMi(), d = Bulut.durum();
+  al("hesap").hidden = !k;
+  if (!k) return;
+  // Telefonda isim zaten bir üst satırda yazar
+  al("hesapYazi").textContent = [dar.matches ? "" : k.isim, d && m[d]].filter(Boolean).join(" · ");
+  al("hesapDugme").textContent = misafir ? m.giris : m.cikis;
+  al("isimYazi").textContent = k.isim;
+  al("isimDegis").textContent = misafir ? m.giris : m.degistir;
+  al("misafirNot").hidden = !misafir;
+}
+async function girisCikis() {
+  if (duruyor) return;
+  const dugmeler = [al("hesapDugme"), al("isimDegis")];
+  dugmeler.forEach(b => b.disabled = true);
+  try { await (Bulut.misafirMi() ? Bulut.girisYap() : Bulut.cikisYap()); }
+  catch (e) {
+    if (!/popup-closed|cancelled-popup/.test(e.code)) {
+      console.warn("Giriş hatası:", e);
+      bildir(m.girisHata);
+    }
+  }
+  dugmeler.forEach(b => b.disabled = false);
+  profilDegisti();
+}
+al("hesapDugme").onclick = girisCikis;
+al("isimDegis").onclick = () => Bulut.misafirMi() ? girisCikis() : profilDuzenle();
+
+// ---------- İsim ve profil düzenleme ----------
+const ISIM = /^[A-Za-z0-9ÇĞİÖŞÜçğıöşü_.-][A-Za-z0-9ÇĞİÖŞÜçğıöşü _.-]{1,14}[A-Za-z0-9ÇĞİÖŞÜçğıöşü_.-]$/;
+const isimHatasi = s => /^guest/i.test(s) ? m.isimGuest : ISIM.test(s) ? "" : m.isimKural;
+const kimlik = al("kimlik");
+let kimlikTamam = null, kimlikZorunlu = false, secilenResim = 0;
+
+function kimlikAc({zorunlu, k}) {
+  kimlikZorunlu = zorunlu;
+  const misafir = !zorunlu && Bulut.misafirMi();
+  al("kimlikBaslik").textContent = zorunlu ? m.isimSec : m.profilDuzenle;
+  al("kimlikNot").textContent = zorunlu ? m.isimNeden : misafir ? m.misafirIsim : "";
+  al("isimGir").value = k && !(zorunlu && /^guest/i.test(k.isim)) ? k.isim : "";
+  al("isimGir").disabled = misafir;
+  al("isimHata").textContent = "";
+  al("kimlikEk").hidden = zorunlu;
+  al("kimlikVazgec").hidden = zorunlu;
+  if (!zorunlu) {
+    al("bioGir").value = k.bio;
+    secilenResim = k.resim;
+    al("resimler").innerHTML = Array.from({length: birlikler.length + 1}, (_, i) => {
+      const n = i ? BIRLIK_SIRASI[i - 1] + 1 : 0;
+      return `<button type="button" role="radio" data-resim="${n}" aria-checked="${n === secilenResim}"
+        aria-label="${n ? m.birlik[n - 1] : m.varsayilanResim}">${resim(n)}</button>`;
+    }).join("");
+  }
+  if (!kimlik.open) kimlik.showModal();
+  return new Promise(r => { kimlikTamam = r; });
+}
+// Google hesabıyla giren herkes bir isim seçmek zorunda
+const isimSor = () => kimlikAc({zorunlu: true, k: Bulut.kisi()}).then(s => s.isim);
+al("resimler").onclick = e => {
+  const d = e.target.closest("[data-resim]");
+  if (!d) return;
+  secilenResim = Number(d.dataset.resim);
+  al("resimler").querySelectorAll("button").forEach(b => b.setAttribute("aria-checked", b === d));
+};
+al("kimlikForm").onsubmit = e => {
+  e.preventDefault();
+  const isim = al("isimGir").value.trim().replace(/ +/g, " "), misafir = al("isimGir").disabled;
+  const hata = misafir ? "" : isimHatasi(isim);
+  al("isimHata").textContent = hata;
+  if (hata) return al("isimGir").focus();
+  kimlik.close();
+  kimlikTamam({isim, bio: al("bioGir").value.trim().replace(/\s+/g, " ").slice(0, 120), resim: secilenResim});
+};
+al("kimlikVazgec").onclick = () => kimlik.close();
+kimlik.addEventListener("cancel", e => { if (kimlikZorunlu) e.preventDefault(); });
+// Bazı tarayıcılar ikinci Esc'te yine de kapatır: zorunluysa geri aç
+kimlik.addEventListener("close", () => {
+  if (kimlikZorunlu && isimHatasi(al("isimGir").value.trim())) kimlik.showModal();
+});
+
+async function profilDuzenle() {
+  const k = Bulut.kisi();
+  if (!k || duruyor) return;
+  const y = await kimlikAc({k});
+  const alan = {bio: y.bio, resim: y.resim};
+  if (!Bulut.misafirMi()) alan.isim = y.isim;
+  try { await Bulut.profilYaz(alan); } catch (e) { bildir(m.kayitHata); }
+  liderBellek = {};
+  profilDegisti();
+}
+
+// Hesapta da cihazda da oyun varsa hangisiyle devam edileceğini sorar
+function kayitSec(hesap, misafir) {
+  const ozet = (d, ad, secim) => `<button type="button" data-secim="${secim}"><b>${ad}</b>
+    <span>${m.altin}: ${yaz(d.para)}</span><span>${m.guc}: ${yaz(d.guc)}</span>
+    <span>${m.esyalar}: ${d.esya}/${TOPLAM_ESYA + 1}</span><span>${m.dunyaKisa}: ${yuzdeYaz(d.yuzde)}</span></button>`;
+  al("secenekler").innerHTML = ozet(hesap, m.hesaptaki, "hesap") + ozet(misafir, m.buradaki, "misafir");
+  const d = al("secim");
+  d.showModal();
+  return new Promise(r => {
+    let secilen = null;
+    al("secenekler").onclick = e => {
+      const s = e.target.closest("[data-secim]");
+      if (!s || !confirm(s.dataset.secim === "hesap" ? m.secimHesap : m.secimMisafir)) return;
+      secilen = s.dataset.secim;
+      d.close();
+    };
+    al("secimVazgec").onclick = () => d.close();
+    d.addEventListener("close", () => r(secilen), {once: true});
+  });
+}
+
+// ---------- Profil ----------
+const istatistik = d => [[m.para, yaz(d.para)], [m.guc, yaz(d.guc)], [m.esya, `${d.esya}/${TOPLAM_ESYA + 1}`]];
+function profilIc(d, benim) {
+  const esyalar = [];
+  if (d.ultra) esyalar.push(`<li class="var ultraKutu" style="--renk:#ffe9b0">${Cizim.ultra()}<span>Ultra Item</span></li>`);
+  for (let i = nadir.length - 1; i >= 0; i--) for (let t = 0; t < turSayisi(i); t++) {
+    const n = d.kol[i + "-" + t];
+    if (n) esyalar.push(esyaKutu(i, t, n));
+  }
+  return `<div class="profilUst">
+      <${benim ? 'button type="button" id="resimDegis" aria-label="' + m.profilDuzenle + '"' : "div"} class="portre">${resim(d.resim)}</${benim ? "button" : "div"}>
+      <div><h3>${kacis(d.isim)}</h3><p class="bio">${d.bio ? kacis(d.bio) : benim ? m.bioYok : ""}</p>
+      ${benim ? `<button type="button" id="profilDuzenle" class="ikincil">${m.profilDuzenle}</button>` : ""}</div>
+    </div>
+    <dl class="sayilar">${istatistik(d).map(([ad, n]) => `<div><dt>${ad}</dt><dd>${n}</dd></div>`).join("")}</dl>
+    <div class="dunyaPay"><p>${m.dunyaPay(yuzdeYaz(d.yuzde))}</p><div class="bar"><div style="width:${d.yuzde}%"></div></div></div>
+    <h4>${m.envanter}</h4>
+    ${esyalar.length ? `<ul class="esyaIzgara">${esyalar.join("")}</ul>` : `<p class="bosYazi">${benim ? m.bos : m.bosBaska}</p>`}`;
+}
+const profilAcik = () => al("p-profil").offsetParent !== null;
+function profilDegisti() {
+  hesapCiz();
+  const k = Bulut.kisi();
+  if (!k || !o || !profilAcik()) return;
+  al("profil").innerHTML = profilIc(Object.assign({}, k, o), true);
+  al("profilDuzenle").onclick = al("resimDegis").onclick = profilDuzenle;
+}
+// Sayılar oyun ilerledikçe canlı değişir
+function profilSay() {
+  if (!o || !profilAcik()) return;
+  const dd = al("profil").querySelectorAll("dd");
+  istatistik(o).forEach(([, n], i) => { if (dd[i] && dd[i].textContent !== n) dd[i].textContent = n; });
+}
+function oyuncuAc(d) {
+  al("oyuncuIc").innerHTML = profilIc(d, false);
+  if (!al("oyuncu").open) al("oyuncu").showModal();
+  al("oyuncuIc").scrollTop = 0;
+}
+al("oyuncuKapat").onclick = () => al("oyuncu").close();
+
+// ---------- Liderlik tablosu ----------
+const TABLOLAR = [["guc", "ik-guc", yaz], ["esya", "ik-canta", n => `${n}/${TOPLAM_ESYA + 1}`], ["maxPara", "ik-altin", yaz]];
+const BOYLAR = [5, 20, 100];
+let liderBellek = {}, liderBoy = {guc: 0, esya: 0, maxPara: 0}, liderIstek = 0;
+
+function liderCiz() {
+  const ben = Bulut.kisi();
+  al("lider").innerHTML = TABLOLAR.map(([alan, simge, goster]) => {
+    const b = liderBellek[alan], boy = BOYLAR[liderBoy[alan]];
+    const satir = (d, sira) => `<li${ben && d.uid === ben.uid ? ' class="ben"' : ""}><button type="button" data-tablo="${alan}" data-sira="${sira}">
+      <span class="sira s${sira + 1}">${sira + 1}</span><span class="kucukResim">${resim(d.resim)}</span>
+      <span class="ad">${kacis(d.isim)}</span><b>${goster(d[alan])}</b></button></li>`;
+    const liste = b && b.veri.slice(0, boy);
+    const icinde = ben && liste && liste.some(d => d.uid === ben.uid);
+    const daha = b && b.veri.length >= boy && liderBoy[alan] < BOYLAR.length - 1;
+    return `<section class="tablo"><h3><svg class="ik"><use href="#${simge}"/></svg>${m.tablo[alan]}<small>${m.ilk(boy)}</small></h3>
+      ${!b ? `<p class="bosYazi">${m.yukleniyor}</p>` : b.hata ? `<p class="bosYazi">${m.tabloHata}</p>` : `<ol>${liste.map(satir).join("")}</ol>`}
+      ${ben && b && !b.hata && !icinde ? `<p class="benAlt">${kacis(ben.isim)} <b>${goster(ben[alan])}</b></p>` : ""}
+      ${b && !b.hata && (daha || liderBoy[alan]) ? `<div class="dugmeler">
+        ${daha ? `<button type="button" class="ikincil" data-genis="${alan}">${m.genislet(BOYLAR[liderBoy[alan] + 1])}</button>` : ""}
+        ${liderBoy[alan] ? `<button type="button" class="ikincil" data-dar="${alan}">${m.daralt}</button>` : ""}</div>` : ""}</section>`;
+  }).join("");
+}
+// Tablolar bir dakika bellekte kalır, Firebase boşuna yorulmaz
+async function liderYukle() {
+  if (!Bulut.kisi() || al("p-lider").offsetParent === null) return;
+  const istek = ++liderIstek;
+  liderCiz();
+  await Promise.all(TABLOLAR.map(async ([alan]) => {
+    const boy = BOYLAR[liderBoy[alan]], b = liderBellek[alan];
+    if (b && !b.hata && b.boy >= boy && Date.now() - b.zaman < 60000) return;
+    try { liderBellek[alan] = {boy, zaman: Date.now(), veri: await Bulut.siralama(alan, boy)}; }
+    catch (e) {
+      console.warn("Tablo okunamadı:", e);
+      if (!b) liderBellek[alan] = {boy, zaman: 0, hata: true, veri: []};
+    }
+  }));
+  if (istek === liderIstek) liderCiz();
+}
+al("lider").onclick = e => {
+  const d = e.target.closest("button");
+  if (!d) return;
+  const {genis, dar: kucult, tablo, sira} = d.dataset;
+  if (genis) { liderBoy[genis]++; liderYukle(); }
+  else if (kucult) { liderBoy[kucult] = 0; liderCiz(); }
+  else oyuncuAc(liderBellek[tablo].veri[sira]);
+};
+setInterval(() => { if (!document.hidden) liderYukle(); }, 65000);

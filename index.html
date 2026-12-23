@@ -4,11 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fetih 1500</title>
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
-<body>
+<body data-yan="esya">
 <header>
-  <h1>⚔️ Fetih 1500</h1>
+  <h1>Fetih 1500</h1>
   <p id="unvan"></p>
   <div class="ozet">
     <div class="kutu"><svg class="ik" role="img" data-etiket="altin"><use href="#ik-altin"/></svg><b id="para"></b><small id="gelir"></small><small id="altinBonus"></small></div>
@@ -46,21 +46,40 @@
     <div class="govde"><div id="market"></div></div>
   </section>
 
-  <section class="panel" id="p-esya">
-    <div class="bas"><h2 data-m="envanter"></h2><button class="katla" type="button"></button></div>
-    <div class="sekmeler" role="tablist">
-      <button type="button" role="tab" id="t-canta" aria-controls="canta"><span data-m="canta"></span> <span id="sayi"></span></button>
-      <button type="button" role="tab" id="t-koleksiyon" aria-controls="koleksiyon"><span data-m="tumEsyalar"></span> <span id="toplam"></span></button>
-      <button type="button" id="grupHepsi" data-etiket="grupHepsi">⇅</button>
+  <div class="yan">
+    <div class="yanSekme">
+      <button type="button" data-ac="esya" data-m="envanter"></button>
+      <button type="button" data-ac="lider" data-m="liderlik"></button>
+      <button type="button" data-ac="profil" data-m="profil"></button>
     </div>
-    <div class="govde" id="canta" role="tabpanel" aria-labelledby="t-canta"></div>
-    <div class="govde" id="koleksiyon" role="tabpanel" aria-labelledby="t-koleksiyon"></div>
-  </section>
+    <section class="panel" id="p-esya">
+      <div class="bas"><h2 data-m="envanter"></h2><button class="katla" type="button"></button></div>
+      <div class="sekmeler" role="tablist">
+        <button type="button" role="tab" id="t-canta" aria-controls="canta"><span data-m="canta"></span> <span id="sayi"></span></button>
+        <button type="button" role="tab" id="t-koleksiyon" aria-controls="koleksiyon"><span data-m="tumEsyalar"></span> <span id="toplam"></span></button>
+        <button type="button" id="grupHepsi" data-etiket="grupHepsi">⇅</button>
+      </div>
+      <div class="govde" id="canta" role="tabpanel" aria-labelledby="t-canta"></div>
+      <div class="govde" id="koleksiyon" role="tabpanel" aria-labelledby="t-koleksiyon"></div>
+    </section>
+    <section class="panel" id="p-lider">
+      <div class="bas"><h2 data-m="liderlik"></h2><button class="katla" type="button"></button></div>
+      <div class="govde" id="lider"></div>
+    </section>
+    <section class="panel" id="p-profil">
+      <div class="bas"><h2 data-m="profil"></h2><button class="katla" type="button"></button></div>
+      <div class="govde" id="profil"></div>
+    </section>
+  </div>
 
   <section class="panel" id="p-ayar">
     <div class="bas"><h2 data-m="ayarlar"></h2><button class="katla carpi" type="button"></button></div>
     <div class="govde">
+      <h3 class="ayarBaslik" data-m="hesapAyar"></h3>
+      <div class="satir"><span><small data-m="isim"></small><b id="isimYazi"></b></span><button id="isimDegis" type="button"></button></div>
+      <p id="misafirNot" class="not" data-m="misafirNot" hidden></p>
       <div class="satir" id="hesapYeri"></div>
+      <h3 class="ayarBaslik" data-m="oyunAyar"></h3>
       <div class="satir"><span data-m="dilYazi"></span><button id="dil" type="button"></button></div>
       <div class="satir"><span data-m="sesYazi"></span><button id="ses" type="button"></button></div>
       <button id="sifir" type="button" data-m="bastan"></button>
@@ -71,7 +90,9 @@
 <nav>
   <button type="button" data-ac="dunya"><svg><use href="#ik-dunya"/></svg><span data-m="anaMenu"></span><i id="r-kasa"></i></button>
   <button type="button" data-ac="esya"><svg viewBox="0 0 24 24"><use href="#ik-canta"/></svg><span data-m="envanter"></span><i id="r-esya"></i></button>
-  <button type="button" data-ac="ayar"><svg><use href="#ik-ayar"/></svg><span data-m="ayarlar"></span><i id="r-ayar"></i></button>
+  <button type="button" data-ac="lider"><svg viewBox="0 0 24 24"><use href="#ik-lider"/></svg><span data-m="liderlik"></span></button>
+  <button type="button" data-ac="profil"><svg viewBox="0 0 24 24"><use href="#ik-profil"/></svg><span data-m="profil"></span><i id="r-profil"></i></button>
+  <button type="button" data-ac="ayar"><svg><use href="#ik-ayar"/></svg><span data-m="ayarlar"></span></button>
 </nav>
 
 <dialog id="pencere">
@@ -84,13 +105,30 @@
 </dialog>
 <dialog id="devir"><p data-m="devirYazi"></p><button id="devirDugme" type="button" ></button></dialog>
 <dialog id="rapor"><h2 data-m="raporBaslik"></h2><p id="raporSure"></p><ul id="raporListe"></ul><small data-m="raporNot"></small><button id="raporKapat" type="button" data-m="raporTamam"></button></dialog>
+<dialog id="kimlik"><form id="kimlikForm" method="dialog">
+  <h2 id="kimlikBaslik"></h2><p id="kimlikNot" class="not"></p>
+  <label for="isimGir" data-m="isim"></label>
+  <input id="isimGir" type="text" maxlength="16" autocomplete="nickname" spellcheck="false" aria-describedby="isimHata">
+  <p id="isimHata" class="hata" role="alert"></p>
+  <div id="kimlikEk">
+    <label for="bioGir" data-m="bio"></label><textarea id="bioGir" maxlength="120" rows="3"></textarea>
+    <p class="etiket" data-m="resimSec"></p><div id="resimler" role="radiogroup"></div>
+  </div>
+  <div class="dugmeler"><button type="submit" data-m="kaydet"></button><button id="kimlikVazgec" class="ikincil" type="button" data-m="vazgec"></button></div>
+</form></dialog>
+<dialog id="secim"><h2 data-m="secimBaslik"></h2><p class="not" data-m="secimYazi"></p><div id="secenekler"></div><button id="secimVazgec" class="ikincil" type="button" data-m="vazgec"></button></dialog>
+<dialog id="oyuncu"><div id="oyuncuIc"></div><button id="oyuncuKapat" class="ikincil" type="button" data-m="kapat"></button></dialog>
+<div id="bekleme"><h2>Fetih 1500</h2><i></i><p id="beklemeYazi" role="status"></p><button id="yenile" type="button" data-m="yenile" hidden></button></div>
 <div id="bildirim" role="status"></div>
 
-<script src="kurallar.js?v=10"></script>
-<script src="dil.js?v=10"></script>
-<script src="cizim.js?v=10"></script>
-<script src="harita.js?v=10"></script>
-<script src="oyun.js?v=10"></script>
-<script type="module" src="bulut.js?v=10"></script>
+<script src="kurallar.js?v=11"></script>
+<script src="dil.js?v=11"></script>
+<script src="cizim.js?v=11"></script>
+<script src="harita.js?v=11"></script>
+<script src="kayit.js?v=11"></script>
+<script src="oyun.js?v=11"></script>
+<script src="profil.js?v=11"></script>
+<script src="basla.js?v=11"></script>
+<script type="module" src="bulut.js?v=11"></script>
 </body>
 </html>

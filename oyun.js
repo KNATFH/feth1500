@@ -1,7 +1,6 @@
 // Ekran, kayıt ve kasa açma animasyonu.
 "use strict";
 
-const KAYIT = "fetih5";
 const al = id => document.getElementById(id);
 const yaz = n => n < 1e6 ? Math.floor(n).toLocaleString(m.yerel)
   : n.toLocaleString(m.yerel, {notation: "compact", maximumFractionDigits: 2});
@@ -11,94 +10,20 @@ const oran = (y, hane) => m.yuzde(y.toLocaleString(m.yerel,
 // Yukarı yuvarlamaz: %100 ancak gerçekten bitince yazar
 const yuzdeYaz = y => oran(Math.floor(y * 1000 + 1e-6) / 1000, 3);
 
-// ---------- Kayıt ----------
-// Misafir ve her hesap ayrı kaydedilir
-const hesapAnahtari = uid => KAYIT + "-" + uid;
-let anahtar;
-function anahtarOku() {
-  anahtar = KAYIT;
-  try {
-    const uid = localStorage.getItem("fetihHesap");
-    if (uid) anahtar = hesapAnahtari(uid);
-  } catch (e) {}
-}
-anahtarOku();
-const hesaptaMi = uid => uid ? anahtar === hesapAnahtari(uid) : anahtar !== KAYIT;
-let duruyor = false; // oyun ilerlemiyor
+let o = null;        // ekrandaki durum; sunucu kaydı ve bekleyen hamlelerden hesaplanır
+let duruyor = true;  // sunucuya bağlanana kadar oyun işlemez
 let atildi = false;  // başka yerden girildi: bu sayfa artık kayıt yazamaz
-
-let iade = 0; // kaldırılan eşyalar yerine verilen kasa
-function yukle() {
-  const yeni = yeniOyun();
-  try {
-    const k = JSON.parse(localStorage.getItem(anahtar));
-    if (k) return kayittan(k);
-    if (hesaptaMi()) return yeni;
-    // 250 eşyalı sürüm
-    const e4 = JSON.parse(localStorage.getItem("fetih4"));
-    if (e4) {
-      const y4 = kayittan(e4);
-      iade = cantaCevir(y4, e4.kol);
-      return y4;
-    }
-    // İlk sürüm: km² yüzdeye çevrilir
-    const e = JSON.parse(localStorage.getItem("fetih3"));
-    if (e) {
-      e.ordu.forEach((n, i) => yeni.ordu[i] = n);
-      yeni.para = e.para;
-      yeni.yuzde = Math.min(100, Math.max(BASLANGIC_YUZDE, e.toprak / 149000000 * 100));
-      iade = cantaCevir(yeni, e.kol);
-    }
-  } catch (e) {}
-  return yeni;
-}
-let o = yukle();
-function kaydet() {
-  if (atildi) return;
-  try { localStorage.setItem(anahtar, JSON.stringify(o)); } catch (e) {}
-}
-// Alışveriş ve kasa açma gibi önemli anlar buluta da çabuk yazılsın
-function onemliKayit() {
-  kaydet();
-  if (window.bulutIste) bulutIste();
-}
-function hesapOku(uid) {
-  try {
-    return JSON.parse(localStorage.getItem(hesapAnahtari(uid)));
-  } catch (e) { return null; }
-}
-function oyunuAc(yeni) {
-  o = kayittan(yeni);
-  kazanc = null;
-  if (al("rapor").open) al("rapor").close();
-  kaydet();
-  cantaCiz();
-  kontrol();
-}
-function hesabaGec(uid, kayit) {
-  if (!hesaptaMi()) {
-    localStorage.setItem(KAYIT, JSON.stringify(yeniOyun()));
-    localStorage.setItem("fetihHesap", uid);
-    anahtar = hesapAnahtari(uid);
-    ilanEt();
-  }
-  if (kayit !== o) oyunuAc(kayit);
-  else kaydet();
-}
-function misafireGec() {
-  if (!hesaptaMi()) return;
-  kaydet();
-  localStorage.removeItem("fetihHesap");
-  anahtar = KAYIT;
-  if (!atildi) {
-    duraklat(false);
-    ilanEt();
-  }
-  oyunuAc(yukle());
-}
 function duraklat(d) {
   duruyor = d;
   document.querySelector("main").inert = d;
+}
+// Bağlanırken görünen ekran; yazi boşsa kapanır
+function beklemeEkrani(yazi, yenile) {
+  al("bekleme").hidden = !yazi;
+  if (!yazi) return;
+  duraklat(true);
+  al("beklemeYazi").textContent = yazi;
+  al("yenile").hidden = !yenile;
 }
 
 // ---------- Eşya kartları ----------
@@ -111,6 +36,10 @@ const sans = i => `<small>${m.sans(oran(nadir[i][1]))}</small><small class="etki
 const ultraKart = () => `<div class="ultraSatir ultra ${o.ultra ? "var" : ""}">${Cizim.ultra()}<div><b>Ultra Item</b>
   <small>${o.ultra ? m.senin : m.topla(TOPLAM_ESYA)} · ${m.dusmez}</small>
   <small class="etki">${m.etki(oran(ULTRA_GUC), oran(ULTRA_ALTIN))}</small></div></div>`;
+
+// Envanter, liste ve profilde aynı kutu; adet 0 ise henüz bulunmamış
+const esyaKutu = (i, t, adet, alt = "") => `<li class="n${i}${adet ? " var" : ""}" style="--renk:${nadir[i][2]}">${adet ? Cizim.canli(i, t) : Cizim.kucuk(i, t)}
+  <span>${m.tur[t]}</span>${adet > 1 ? `<em>${yaz(adet)}x</em>` : ""}${alt}</li>`;
 
 // ---------- Pencereler ----------
 const dar = matchMedia("(max-width:1000px)"); // telefon düzeni
@@ -129,15 +58,16 @@ const grupKutu = (g, i, sahip, ic) => `<details class="grup" data-g="${g + i}" s
   <ul>${ic}</ul></details>`;
 
 function cantaCiz() {
+  if (!o) return;
   let canta = "", hepsi = "", toplam = 0;
   for (let i = nadir.length - 1; i >= 0; i--) {
     let sahip = 0, var_ = "", satir = "";
     for (let t = 0; t < turSayisi(i); t++) {
-      const v = o.kol[i + "-" + t], resim = Cizim.kucuk(i, t) + m.tur[t];
-      satir += `<li${v ? ' class="var"' : ""}>${resim}</li>`;
+      const v = o.kol[i + "-" + t] || 0;
+      satir += esyaKutu(i, t, v && 1);
       if (!v) continue;
       sahip++;
-      var_ += `<li class="var">${resim}${v > 1 ? `<em>${yaz(v)}x</em>` : ""}<small>${m.sans(oran(nadir[i][1]))}</small></li>`;
+      var_ += esyaKutu(i, t, v, `<small>${m.sans(oran(nadir[i][1]))}</small>`);
     }
     toplam += sahip;
     if (sahip) canta += grupKutu("c", i, sahip, var_);
@@ -147,7 +77,8 @@ function cantaCiz() {
     + (canta || `<p class="bosYazi">${m.bos}</p>`);
   al("koleksiyon").innerHTML = ultraKart() + hepsi;
   al("sayi").textContent = `${toplam}/${TOPLAM_ESYA}`;
-  al("toplam").textContent = `${toplam + (o.ultra ? 1 : 0)}/${TOPLAM_ESYA + 1}`;
+  al("toplam").textContent = `${o.esya}/${TOPLAM_ESYA + 1}`;
+  profilDegisti();
 }
 for (const id of ["canta", "koleksiyon"]) al(id).addEventListener("click", e => {
   const d = e.target.closest("summary")?.parentElement;
@@ -162,15 +93,16 @@ al("grupHepsi").onclick = () => {
   gorunumKaydet();
 };
 
+const YAN = ["esya", "lider", "profil"]; // bilgisayarda sağ sütunu paylaşırlar
 function pencereCiz() {
   document.querySelectorAll(".panel").forEach(p => {
-    const ad = p.id.slice(2);
-    // Telefonda envanter katlanmaz, alttaki menüyle açılıp kapanır
-    const kapali = ad !== "ayar" && !!gorunum.kapali[ad] && !(dar.matches && ad === "esya");
+    const ad = p.id.slice(2), yan = YAN.includes(ad);
+    // Telefonda yan pencereler katlanmaz, alttaki menüyle açılıp kapanır
+    const kapali = ad !== "ayar" && !!gorunum.kapali[yan ? "yan" : ad] && !(dar.matches && yan);
     p.classList.toggle("kapali", kapali);
     const d = p.querySelector(".katla");
     d.setAttribute("aria-expanded", !kapali);
-    d.setAttribute("aria-label", (kapali ? m.ac : m.kapatPencere) + ": " + m[{harita: "fetih", kasa: "kasalar", ordu: "ordu", esya: "envanter", ayar: "ayarlar"}[ad]]);
+    d.setAttribute("aria-label", (kapali ? m.ac : m.kapatPencere) + ": " + m[{harita: "fetih", kasa: "kasalar", ordu: "ordu", esya: "envanter", lider: "liderlik", profil: "profil", ayar: "ayarlar"}[ad]]);
   });
   for (const id of ["canta", "koleksiyon"]) {
     al(id).hidden = gorunum.liste !== id;
@@ -185,7 +117,13 @@ function sekmeAc(ad) {
   const ana = document.querySelector("main"), once = document.body.dataset.sekme;
   if (once === "dunya") anaKayma = ana.scrollTop;
   document.body.dataset.sekme = ad;
+  if (YAN.includes(ad)) document.body.dataset.yan = ad;
   document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-current", b.dataset.ac === ad));
+  document.querySelectorAll(".yanSekme button").forEach(b => b.setAttribute("aria-current", b.dataset.ac === document.body.dataset.yan));
+  if (window.Bulut) {
+    profilDegisti();
+    liderYukle();
+  }
   if (once !== ad) ana.scrollTop = ad === "dunya" ? anaKayma : 0;
   if (ad === "esya") yeniSayisi = 0;
   rozetCiz();
@@ -195,11 +133,16 @@ function ayarAc(ac) {
   al("ayarAc").setAttribute("aria-expanded", ac);
 }
 function rozetCiz() {
+  if (!o) return;
   if (!dar.matches || document.body.dataset.sekme === "esya") yeniSayisi = 0;
   al("r-kasa").textContent = o.kasa && document.body.dataset.sekme !== "dunya" ? (o.kasa > 99 ? "99+" : o.kasa) : "";
   al("r-esya").textContent = yeniSayisi || "";
-  al("r-ayar").textContent = !al("hesap").hidden && !hesaptaMi() ? "!" : "";
+  al("r-profil").textContent = Bulut.misafirMi() ? "!" : "";
 }
+document.querySelector(".yanSekme").onclick = e => {
+  const ad = e.target.closest("button")?.dataset.ac;
+  if (ad) sekmeAc(ad);
+};
 document.querySelector("nav").onclick = e => {
   const ad = e.target.closest("button")?.dataset.ac;
   // Açık pencerenin düğmesine yeniden basmak onu kapatır
@@ -211,8 +154,8 @@ document.querySelectorAll(".panel").forEach(p => {
     const dugme = e.target.closest(".katla");
     if (!dugme && !(p.classList.contains("kapali"))) return;
     if (ad === "ayar") { ayarAc(false); sekmeAc("dunya"); return; }
-    if (dar.matches && ad === "esya") return sekmeAc("dunya");
-    gorunum.kapali[ad] = !p.classList.contains("kapali");
+    if (dar.matches && YAN.includes(ad)) return sekmeAc("dunya");
+    gorunum.kapali[YAN.includes(ad) ? "yan" : ad] = !p.classList.contains("kapali");
     gorunumKaydet();
     pencereCiz();
   };
@@ -231,7 +174,7 @@ addEventListener("keydown", e => {
   ayarAc(false);
   sekmeAc("dunya");
 });
-dar.addEventListener("change", () => { ayarAc(false); pencereCiz(); cantaCiz(); });
+dar.addEventListener("change", () => { ayarAc(false); sekmeAc("dunya"); pencereCiz(); cantaCiz(); });
 
 // ---------- Ana ekran ----------
 Cizim.kur();
@@ -240,11 +183,9 @@ const dugmeler = BIRLIK_SIRASI.map(i => {
   d.type = "button";
   d.innerHTML = `${Cizim.birlik(i)}<b></b><em></em><small><svg class="ik"><use href="#ik-altin"/></svg> <span></span></small><small><svg class="ik"><use href="#ik-guc"/></svg> <span></span></small>`;
   d.onclick = () => {
-    const f = fiyat(o, i);
-    if (o.para < f) return;
-    o.para -= f;
-    o.ordu[i]++;
-    onemliKayit();
+    if (duruyor || !Kayit.askerAl(i)) return;
+    o = Kayit.canli();
+    Bulut.iste();
     ciz();
   };
   al("market").appendChild(d);
@@ -266,31 +207,33 @@ function kasalariCiz() {
 }
 
 function ciz() {
-  const g = guc(o), bitti = fethedildi(o), sure = kasaSuresi(o);
+  if (!o) return;
+  const g = o.guc, bitti = fethedildi(o), sure = kasaSuresi(o);
   al("unvan").textContent = m.unvan[unvanlar.filter(u => o.yuzde >= u[0]).length - 1];
   al("dunya").innerHTML = m.dunya(bitti ? oran(100) : yuzdeYaz(o.yuzde));
   al("dolu").style.width = o.yuzde + "%";
   Harita.ciz(o.yuzde);
   al("para").textContent = yaz(o.para);
-  al("gelir").textContent = bitti ? m.durdu : m.gelir(yaz(gelir(o, g)));
+  al("gelir").textContent = bitti ? m.durdu : m.gelir(yaz(gelir(o)));
   al("guc").textContent = yaz(g);
-  al("bonus").textContent = (dar.matches ? m.bonusKisa : m.bonus)(oran(gucBonusu(o)));
-  al("altinBonus").textContent = m.bonus(oran(altinBonusu(o)));
+  al("bonus").textContent = (dar.matches ? m.bonusKisa : m.bonus)(oran(o.gb));
+  al("altinBonus").textContent = m.bonus(oran(o.ab));
   al("hiz").textContent = bitti ? m.tamam
-    : "+" + oran(fetihHizi(o, g) * 3600, 3);
+    : "+" + oran(fetihHizi(o) * 3600, 3);
   al("durum").textContent = bitti ? m.araniyor : m.saatte;
-  al("sure").textContent = m.sonraki(Math.max(0, Math.ceil(sure - o.sayac)));
-  al("kasaDolu").style.width = Math.min(100, o.sayac / sure * 100) + "%";
+  al("sure").textContent = m.sonraki(Math.max(0, Math.ceil(sure - o.sayac / 15000)));
+  al("kasaDolu").style.width = Math.min(100, o.sayac / 150 / sure) + "%";
   dugmeler.forEach((d, s) => {
     const i = BIRLIK_SIRASI[s], f = fiyat(o, i);
     d.children[1].textContent = m.birlik[i];
     d.children[2].textContent = yaz(o.ordu[i]);
-    d.children[3].lastChild.textContent = yaz(f);
+    d.children[3].lastChild.textContent = yaz(Math.ceil(f));
     d.children[4].lastChild.textContent = yaz(birlikler[i][2]);
     d.disabled = o.para < f;
   });
   kasalariCiz();
   rozetCiz();
+  profilSay();
 }
 
 let bildirimSaati;
@@ -302,66 +245,85 @@ function bildir(yazi) {
 }
 
 // Arka planda ya da kapalıyken kazanılanlar; geri dönünce ekranda gösterilir
-let kazanc = null, gizli = document.hidden;
 const RAPOR_SN = 60;
-function raporla({sn, para, kasa, yuzde}) {
+let gidis = null; // arka plana geçerkenki durum
+function raporla(once, sonra) {
+  const sn = (sonra.son - once.son) / 1000;
+  if (sn < RAPOR_SN) return;
   const dk = Math.floor(sn / 60);
   al("raporSure").textContent = m.raporSure(Math.floor(dk / 60), dk % 60);
-  al("raporListe").innerHTML = [['<svg class="cizim"><use href="#ik-altin"/></svg>', m.altin, yaz(para)], [Cizim.kasa(), m.kasa, yaz(kasa)],
-    ['<svg class="cizim"><use href="#ik-dunya"/></svg>', m.fetih, oran(yuzde, 3)]].map(([i, ad, n]) =>
+  al("raporListe").innerHTML = [['<svg class="cizim"><use href="#ik-altin"/></svg>', m.altin, yaz(sonra.para - once.para)],
+    [Cizim.kasa(), m.kasa, yaz(sonra.kasa - once.kasa)],
+    ['<svg class="cizim"><use href="#ik-dunya"/></svg>', m.fetih, oran(sonra.yuzde - once.yuzde, 3)]].map(([i, ad, n]) =>
     `<li><span>${i}</span>${ad}<b>+${n}</b></li>`).join("");
   if (!al("rapor").open) al("rapor").showModal();
 }
 
-let sonKayit = 0;
-function kontrol() {
-  if (duruyor) return;
-  const simdi = Date.now(), gecen = Math.max(0, (simdi - o.son) / 1000);
-  // Uzun boşluk: sayfa kapalıydı ya da bilgisayar uykudaydı
-  const arka = gizli || gecen > 30;
-  const once = {para: o.para, kasa: o.kasa, yuzde: o.yuzde}, onceFetih = fethedildi(o);
-  o.son = simdi;
-  ilerle(o, Math.min(EN_FAZLA_SN, gecen), arka);
-  if (!onceFetih && fethedildi(o)) bildir(m.fethedildi);
-  if (arka) {
-    kazanc = kazanc || {sn: 0, para: 0, kasa: 0, yuzde: 0};
-    kazanc.sn += gecen;
-    for (const k in once) kazanc[k] += o[k] - once[k];
-  }
-  if (!gizli && kazanc) {
-    if (kazanc.sn >= RAPOR_SN) raporla(kazanc);
-    kazanc = null;
-  }
-  if (o.kasa !== once.kasa || simdi - sonKayit > 5000) {
-    sonKayit = simdi;
-    kaydet();
-  }
+function guncelle() {
+  o = Kayit.canli();
+  cantaCiz();
   ciz();
 }
+function kontrol() {
+  if (duruyor || !Kayit.hazir()) return;
+  const onceFetih = o && fethedildi(o);
+  Kayit.tik(!document.hidden);
+  o = Kayit.canli();
+  if (!onceFetih && fethedildi(o)) bildir(m.fethedildi);
+  Bulut.nabiz();
+  if (!document.hidden && !donen) ciz(); // dönerken çıkan eşya sayılardan belli olmasın
+}
 document.addEventListener("visibilitychange", () => {
-  kontrol(); // geçen süre eski duruma göre sayılır
-  gizli = document.hidden;
-  kontrol();
-  if (gizli) kaydet();
+  if (duruyor || !Kayit.hazir()) return;
+  Kayit.tik(document.hidden); // geçen süre eski duruma göre sayılır
+  o = Kayit.canli();
+  if (document.hidden) {
+    gidis = o;
+    Bulut.yedekle();
+    if (Kayit.bekleyen()) Bulut.esitle();
+  } else {
+    if (gidis) raporla(gidis, o);
+    gidis = null;
+    ciz();
+    Bulut.esitle();
+  }
 });
+addEventListener("pagehide", () => window.Bulut && Bulut.yedekle());
+
+// Sunucudan kayıt geldi: oyun başlar
+function oyunAcildi() {
+  const once = Bulut.kisi();
+  o = Kayit.canli();
+  beklemeEkrani("");
+  duraklat(false);
+  if (al("devir").open) al("devir").close();
+  cantaCiz();
+  ciz();
+  profilDegisti();
+  raporla(once, o);
+  eskiMisafirUyar();
+  Cizim.onYukle();
+}
+// Eski sürümde yalnız bu cihazda tutulan misafir kaydı doğrulanamaz
+function eskiMisafirUyar() {
+  try {
+    const e = JSON.parse(localStorage.getItem("fetih5"));
+    if (!e || localStorage.getItem("fetih5-uyari") || !Object.keys(e.kol).length) return;
+    localStorage.setItem("fetih5-uyari", "1");
+    if (Bulut.misafirMi()) bildir(m.eskiMisafir);
+  } catch (e) {}
+}
 
 // ---------- Tek oturum ----------
-// Aynı kayıt iki yerde açılırsa son giren kalır, öteki atılır.
-const oturumNo = Math.random().toString(36).slice(2) + Date.now().toString(36);
+// Aynı hesap iki yerde açılırsa son giren kalır, öteki atılır.
 const BEKLEME_MS = 30000;
-let kanal = null, ilanZamani = 0, devirSaati;
-try { kanal = new BroadcastChannel("fetih"); } catch (e) {}
-function ilanEt() {
-  ilanZamani = Date.now();
-  if (kanal) kanal.postMessage({anahtar, no: oturumNo, zaman: ilanZamani});
-}
-if (kanal) kanal.onmessage = ({data: d}) => {
-  const sonra = d.zaman > ilanZamani || d.zaman === ilanZamani && d.no > oturumNo;
-  if (d.anahtar === anahtar && sonra) at();
-};
+let devirSaati;
 function at() {
   if (atildi) return;
   atildi = true;
+  duraklat(true);
+  document.querySelectorAll("dialog[open]").forEach(d => d.close());
+  beklemeEkrani("");
   duraklat(true);
   try { sessionStorage.setItem("fetihAtildi", Date.now()); } catch (e) {}
   devirGoster(Date.now());
@@ -379,23 +341,12 @@ function devirGoster(bas) {
   devirSaati = setInterval(say, 250);
 }
 al("devir").addEventListener("cancel", e => e.preventDefault());
-al("devirDugme").onclick = async () => {
-  al("devirDugme").disabled = true;
+al("devirDugme").onclick = () => {
   try { sessionStorage.removeItem("fetihAtildi"); } catch (e) {}
-  // Bu sayfadaki eski değerler atılır, kaydın son hali açılır
-  anahtarOku();
   atildi = false;
-  o = yukle();
-  ilanEt();
-  if (window.bulutGir && !await bulutGir()) {
-    bildir(m.baglanamadi);
-    return at();
-  }
-  if (atildi) return;
   al("devir").close();
-  duraklat(false);
-  cantaCiz();
-  kontrol();
+  beklemeEkrani(m.baglaniyor);
+  Bulut.tekrarGir();
 };
 // Atılan sayfayı yenilemek bekleme süresini atlatmaz
 function atilmisMi() {
@@ -403,7 +354,6 @@ function atilmisMi() {
   try { t = Number(sessionStorage.getItem("fetihAtildi")); } catch (e) {}
   if (!t || Date.now() - t >= BEKLEME_MS) return false;
   atildi = true;
-  duraklat(true);
   devirGoster(t);
   return true;
 }
@@ -451,13 +401,31 @@ function dugmeleriYaz(donuyor) {
   al("kapat").textContent = donuyor ? m.gec : m.kapat;
 }
 
-function kasaBaslat() {
-  if (donen) return;
-  const sonuc = kasaAc(o);
+// Sunucu her birkaç kasada bir yeni tohum verir; gerekirse onu bekler
+async function kasaCek() {
+  for (let n = 0; n < 100 && !duruyor; n++) {
+    const s = Kayit.kasaAc();
+    if (s !== "bekle") return s;
+    await Bulut.esitle();
+    await new Promise(r => setTimeout(r, 100));
+  }
+  return null;
+}
+// Şeritteki geçen kartlar yalnız görüntüdür, sonucu etkilemez
+function gorselZar() {
+  const zar = Math.random() * 100000, i = ESIK.findIndex(e => zar < e);
+  return [i, Math.floor(Math.random() * turSayisi(i))];
+}
+
+let cekiyor = false;
+async function kasaBaslat() {
+  if (donen || cekiyor || duruyor) return;
+  cekiyor = true;
+  const sonuc = await kasaCek().finally(() => { cekiyor = false; });
   if (!sonuc) return;
-  onemliKayit(); // eşya hemen kaydedilir; animasyonda sayfa kapansa da kaybolmaz
-  // Şeritteki diğer kartlar da gerçek ihtimallerle seçilir
-  const kartlar = Array.from({length: KAZANAN + 6}, zarAt);
+  o = Kayit.canli();
+  Bulut.iste();
+  const kartlar = Array.from({length: KAZANAN + 6}, gorselZar);
   kartlar[KAZANAN] = [sonuc.i, sonuc.t];
   al("serit").innerHTML = kartlar.map(([i, t]) => kart(i, t)).join("");
   al("cark").hidden = false;
@@ -504,21 +472,34 @@ function kasaBitir() {
   ciz();
 }
 
-function hepsiniAc() {
-  if (donen || !o.kasa) return;
-  const adet = o.kasa, cikan = {};
-  let altin = 0, yeni = 0, ultra = false;
-  while (o.kasa) {
-    const s = kasaAc(o), k = s.i + "-" + s.t;
+async function hepsiniAc() {
+  if (donen || cekiyor || duruyor || !o.kasa) return;
+  cekiyor = true;
+  dur = false;
+  const hedef = o.kasa, cikan = {};
+  let adet = 0, altin = 0, yeni = 0, ultra = false;
+  al("cark").hidden = true;
+  al("tekrar").hidden = true;
+  al("kapat").textContent = m.dur;
+  al("sonuc").innerHTML = `<h3 id="ilerleme"></h3><div class="bar genis"><div id="acilisDolu"></div></div>`;
+  if (!pencere.open) pencere.showModal();
+  while (adet < hedef && !dur) {
+    const s = await kasaCek();
+    if (!s) break;
+    const k = s.i + "-" + s.t;
     cikan[k] = cikan[k] || {i: s.i, t: s.t, adet: 0, yeni: false};
     cikan[k].adet++;
     if (s.n === 1) { cikan[k].yeni = true; yeni++; }
     altin += s.altin;
     ultra = ultra || s.ultra;
+    adet++;
+    al("ilerleme").textContent = m.aciliyor(adet, hedef);
+    al("acilisDolu").style.width = adet / hedef * 100 + "%";
   }
+  cekiyor = false;
   yeniSayisi += yeni;
-  onemliKayit();
-  al("cark").hidden = true;
+  Bulut.iste();
+  o = Kayit.canli();
   al("sonuc").innerHTML = `<h3>${m.acildi(yaz(adet))}</h3>
     ${m.yeniEsya(yeni)}${altin ? " · " + m.ekAltin(yaz(altin)) : ""}${ultraKutla(ultra)}
     <div class="esyalar">${Object.values(cikan)
@@ -526,33 +507,30 @@ function hepsiniAc() {
       .map(c => kart(c.i, c.t, c.adet > 1 ? `<em>${c.adet}x</em>` : "",
         sans(c.i) + (c.yeni ? `<small>${m.yeni}</small>` : ""))).join("")}</div>`;
   dugmeleriYaz(false);
-  if (!pencere.open) pencere.showModal();
   cantaCiz();
   ciz();
 }
+let dur = false; // "Hepsini aç" yarıda kesildi
 
 al("ac").onclick = al("tekrar").onclick = kasaBaslat;
 al("kasalar").onclick = e => { if (e.target.closest(".kasa")) kasaBaslat(); };
 al("hepsiniAc").onclick = hepsiniAc;
-al("kapat").onclick = () => donen ? kasaBitir() : pencere.close();
+al("kapat").onclick = () => cekiyor ? dur = true : donen ? kasaBitir() : pencere.close();
 // Esc: önce animasyonu geçer, sonra pencereyi kapatır
 pencere.addEventListener("cancel", e => {
-  if (donen) { e.preventDefault(); kasaBitir(); }
+  if (cekiyor) { e.preventDefault(); dur = true; }
+  else if (donen) { e.preventDefault(); kasaBitir(); }
 });
-pencere.addEventListener("close", () => { if (donen) kasaBitir(); });
+pencere.addEventListener("close", () => { dur = true; if (donen) kasaBitir(); });
 
-al("sifir").onclick = () => {
-  if (!confirm(m.silinsin)) return;
-  oyunuAc(yeniOyun());
-  if (window.bulutaYaz) bulutaYaz();
+al("sifir").onclick = async () => {
+  if (duruyor || !confirm(m.silinsin)) return;
+  duraklat(true);
+  try { await Bulut.sifirla(); } catch (e) { bildir(m.kayitHata); }
+  duraklat(false);
+  guncelle();
 };
-// Oyun iki sekmede açıksa ikisi de aynı kaydı kullansın
-addEventListener("storage", e => {
-  if (atildi || e.key !== anahtar || !e.newValue) return;
-  o = yukle();
-  cantaCiz();
-  ciz();
-});
+al("yenile").onclick = () => location.reload();
 
 Harita.kur(al("harita"));
 al("raporKapat").onclick = () => al("rapor").close();
@@ -567,7 +545,7 @@ function dilYaz() {
   document.querySelectorAll("[data-etiket]").forEach(e => e.setAttribute("aria-label", m[e.dataset.etiket]));
   pencereCiz();
   cizilenKasa = -1;
-  if (window.hesapCiz) hesapCiz();
+  if (window.Bulut) { profilDegisti(); liderCiz(); }
   sesYaz();
   cantaCiz();
 }
@@ -576,13 +554,3 @@ al("dil").onclick = () => {
   dilYaz();
   ciz();
 };
-dilYaz();
-sekmeAc("dunya");
-if (!atilmisMi()) ilanEt();
-kontrol();
-ciz();
-if (iade) bildir(m.iade(yaz(iade)));
-kaydet();
-setInterval(kontrol, 500);
-// Tarayıcının geri tuşuyla hafızadan dönen sayfada eski değerler kalmasın
-addEventListener("pageshow", e => { if (e.persisted) location.reload(); });

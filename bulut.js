@@ -1,157 +1,335 @@
-// Google ile giriş ve bulut kaydı. Bu dosya yüklenemezse oyun misafir olarak çalışır.
+// Firebase bağlantısı: kimlik, sunucu kaydı, tek oturum ve liderlik sorguları.
+// Kaydı firestore.rules denetler; buradaki hiçbir değer kendiliğinden kabul edilmez.
 import {ayar} from "./firebase-ayar.js";
 
 const SURUM = "https://www.gstatic.com/firebasejs/12.0.0/firebase-";
-const KAYIT_ARASI = 120000; // buluta en geç 2 dakikada bir yazılır
+const HAMLE_ARASI = 25000;  // hamleler en geç bu kadar sonra gönderilir
+const NABIZ = 240000;       // hamle olmasa da bu kadar sürede bir kayıt
+const oturum = Math.random().toString(36).slice(2) + Date.now().toString(36);
+const bekle = ms => new Promise(r => setTimeout(r, ms));
 
-if (ayar) baslat().catch(e => console.warn("Bulut kaydı açılamadı:", e));
+let yetki, db, uyg, auth, depo;
+let kullanici = null, belge = null, dinleme = null, kuyruk = [], calisiyor = null, istek = null;
+let sonNabiz = Date.now(), deneme = 0, baglaniyor = null, tasinacak = null;
 
-async function baslat() {
-  const [uyg, yetki, db] = await Promise.all(
-    ["app", "auth", "firestore"].map(p => import(`${SURUM}${p}.js`)));
-  const app = uyg.initializeApp(ayar);
-  const auth = yetki.getAuth(app), depo = db.getFirestore(app);
-  const oturum = oturumNo;
-  let kullanici = null, bagli = false, mesgul = null, durum = "";
-  let sonSira = 0, dinleme = null, istek = null;
+const oyunBelgesi = (uid = kullanici.uid, d = depo) => db.doc(d, "oyun", uid);
+const misafirMi = () => !kullanici || kullanici.isAnonymous;
+const misafirAdi = () => "Guest" + String(100000 + Math.floor(Math.random() * 900000));
+const durumAl = d => { // sunucu kaydından oyunun durumu
+  const y = {};
+  for (const k of Object.keys(yeniOyun(0))) y[k] = d[k];
+  return y;
+};
 
-  const belge = () => db.doc(depo, "oyuncular", kullanici.uid);
-  const siraAnahtari = () => hesapAnahtari(kullanici.uid) + "-sira";
-  const siraOku = () => Number(localStorage.getItem(siraAnahtari()) ?? -1);
+// ---------- Kayıt kuyruğu ----------
+const veri = (temel, adim, sira) => Object.assign({}, temel, adim.alan, {
+  tohum: adim.yenile ? db.serverTimestamp() : temel.tohum,
+  zaman: db.serverTimestamp(), sira, tur: adim.tur});
 
-  function hesapCiz() {
-    al("hesap").hidden = false;
-    al("hesapYazi").textContent = kullanici
-      ? (kullanici.displayName || kullanici.email || "Google") + (durum ? " · " + m[durum] : "")
-      : m.misafir;
-    al("hesapDugme").textContent = kullanici ? m.cikis : m.giris;
-  }
-  window.hesapCiz = hesapCiz;
-  function durumYaz(d) { durum = d; hesapCiz(); }
+function oku(d) { // sunucudan gelen kayıt
+  belge = d;
+  if (d.zaman) Kayit.saat(d.zaman.toMillis());
+}
+async function sunucudanOku(uid) {
+  const b = await db.getDocFromServer(oyunBelgesi(uid));
+  return b.exists() ? b.data() : null;
+}
 
-  const veri = (kayit, sira) =>
-    ({kayit, oturum, sira, zaman: db.serverTimestamp()});
+async function gonder(adim) {
+  const hedef = belge.sira + 1;
+  const gec = setTimeout(() => durumYaz("cevrimdisi"), 8000);
+  try {
+    await db.setDoc(oyunBelgesi(), veri(belge, adim, hedef));
+  } finally { clearTimeout(gec); }
+  for (let n = 0; n < 20 && belge.sira < hedef; n++) await bekle(50);
+  if (belge.sira < hedef) oku(await sunucudanOku());
+  durumYaz("kayitli");
+}
 
-  // Hesabın kaydını açar; misafir oynanmışsa ilerlemesini hesaba ekler
-  async function baglan() {
-    const misafirdi = !hesaptaMi();
-    durumYaz("baglaniyor");
-    let secilen, sira, aktarildi;
-    await db.runTransaction(depo, async t => {
-      const b = await t.get(belge()), bulut = b.exists() ? b.data() : null;
-      const yerel = misafirdi ? hesapOku(kullanici.uid) : o;
-      // Sıra aynıysa bu cihazdaki kayıt buluttakinin devamıdır
-      secilen = bulut && siraOku() !== bulut.sira ? bulut.kayit : yerel;
-      if (!bulut && !misafirdi) secilen = o;
-      aktarildi = false;
-      if (misafirdi) {
-        aktarildi = misafirIlerledi(o);
-        secilen = secilen ? birlestir(secilen, o) : o;
+// Adımlar sırayla, birer birer gider
+function isle() {
+  if (calisiyor) return calisiyor;
+  calisiyor = (async () => {
+    while (kuyruk.length && !atildi && belge) {
+      const hedef = belge.sira + 1;
+      try {
+        await gonder(kuyruk[0]);
+        deneme = 0;
+      } catch (e) {
+        if (e.code !== "permission-denied") { // ağ ya da kota sorunu: aynı adım yeniden denenir
+          durumYaz(e.code === "resource-exhausted" ? "sunucuDolu" : "cevrimdisi");
+          await bekle(Math.min(60000, 3000 * 2 ** deneme++));
+          const d = await sunucudanOku().catch(() => null);
+          if (d && d.oturum !== oturum) { devret(); break; }
+          if (!d || d.sira < hedef) continue;
+          oku(d);
+        } else {
+          const d = await sunucudanOku().catch(() => null);
+          if (!d) { await bekle(3000); continue; }
+          if (d.oturum !== oturum) { devret(); break; }
+          if (d.sira < hedef) { // sunucu kabul etmedi: sunucudaki kayıt geçerlidir
+            console.warn("Kayıt reddedildi:", kuyruk[0].tur);
+            const adim = kuyruk[0];
+            kuyruk = [];
+            oku(d);
+            Kayit.kur(durumAl(d), d.tohum.toMillis());
+            if (adim.hata) adim.hata(e);
+            bildir(m.esitlendi);
+            guncelle();
+            break;
+          }
+          oku(d);
+        }
       }
-      sira = (bulut ? bulut.sira : 0) + 1;
-      t.set(belge(), veri(JSON.parse(JSON.stringify(secilen)), sira));
-    });
-    // Misafir kaydı ancak buluta yazıldıktan sonra sıfırlanır
-    hesabaGec(kullanici.uid, secilen);
-    localStorage.setItem(siraAnahtari(), sira);
-    sonSira = sira;
-    bagli = true;
-    dinle();
-    durumYaz("kayitli");
-    if (aktarildi) bildir(m.aktarildi);
-  }
+      const biten = kuyruk.shift();
+      if (biten.yenile) Kayit.tohumGeldi(belge.tohum.toMillis());
+      if (biten.tamam) biten.tamam();
+      yedekle();
+    }
+  })().finally(() => { calisiyor = null; });
+  return calisiyor;
+}
+// Sıradaki hamleleri paketleyip gönderir
+async function esitle() {
+  if (atildi || !belge || !Kayit.hazir()) return;
+  clearTimeout(istek);
+  istek = null;
+  sonNabiz = Date.now();
+  if (kuyruk.length) await isle();
+  if (atildi || !belge) return;
+  kuyruk.push(...Kayit.paketle());
+  await isle();
+}
+function iste() {
+  yedekle();
+  if (Kayit.tohumBitti()) esitle();
+  else if (!istek) istek = setTimeout(esitle, HAMLE_ARASI);
+}
+const adimEkle = (tur, alan, ek) => new Promise((tamam, hata) => {
+  kuyruk.push(Object.assign({tur, alan, tamam, hata}, ek));
+  isle();
+});
 
-  async function yaz() {
-    kaydet();
-    const kopya = JSON.parse(JSON.stringify(o));
-    let sira, baskasi = false;
-    await db.runTransaction(depo, async t => {
-      const b = await t.get(belge());
-      baskasi = b.exists() && b.data().oturum !== oturum;
-      if (baskasi) return;
-      sira = (b.exists() ? b.data().sira : 0) + 1;
-      t.set(belge(), veri(kopya, sira));
-    });
-    if (baskasi) return devret();
-    sonSira = sira;
-    localStorage.setItem(siraAnahtari(), sira);
-    durumYaz("kayitli");
-  }
+// ---------- Yedek ----------
+const yedekAnahtari = () => "fetih6-" + kullanici.uid;
+function yedekle() {
+  if (atildi || !belge || kuyruk.length || !Kayit.hazir()) return;
+  try {
+    localStorage.setItem(yedekAnahtari(), JSON.stringify(
+      Object.assign(Kayit.yedek(), {sira: belge.sira, oturum})));
+  } catch (e) {}
+}
+function yedekOku(d) {
+  try {
+    const y = JSON.parse(localStorage.getItem(yedekAnahtari()));
+    if (y && y.sira === d.sira && y.oturum === d.oturum) return y;
+  } catch (e) {}
+  return null;
+}
 
-  // Hesaba başka cihazdan girilince haber anında gelir
-  function dinle() {
-    if (dinleme) dinleme();
-    dinleme = db.onSnapshot(belge(), b => {
-      const d = b.data();
-      if (bagli && d && d.oturum !== oturum && d.sira > sonSira) devret();
-    }, e => console.warn("Dinleme hatası:", e));
+// ---------- Bağlanma ----------
+// Yeni kayıt açarken sunucunun saatini bilmek gerekir
+async function sunucuSaati() {
+  try {
+    const y = await fetch("index.html?saat=" + Date.now(), {method: "HEAD", cache: "no-store"});
+    const t = Date.parse(y.headers.get("date"));
+    if (t) return t;
+  } catch (e) {}
+  return Date.now() - 2000;
+}
+async function yeniKayit(profil) {
+  const simdi = await sunucuSaati();
+  let tur = "s", alan = yeniOyun(simdi);
+  if (!misafirMi()) {
+    const b = await db.getDocFromServer(db.doc(depo, "oyuncular", kullanici.uid));
+    if (b.exists()) { tur = "e"; alan = eskiKayit(b.data().kayit, simdi); }
   }
-  function birak() {
-    bagli = false;
-    if (dinleme) dinleme();
-    dinleme = null;
-  }
-  function devret() {
-    birak();
-    at();
-  }
+  const temel = Object.assign({oturum}, profil);
+  await db.setDoc(oyunBelgesi(), veri(temel, {tur, alan, yenile: true}, 1));
+}
 
-  // Aynı anda tek işlem çalışır
-  function esitle() {
-    if (!kullanici || atildi) return Promise.resolve(false);
-    if (mesgul) return mesgul;
-    mesgul = (bagli ? yaz() : baglan()).then(() => true, e => {
-      console.warn("Bulut hatası:", e);
-      durumYaz("cevrimdisi");
-      return false;
-    }).finally(() => { mesgul = null; });
-    return mesgul;
+async function baglan() {
+  birak();
+  durumYaz("baglaniyor");
+  let d = await sunucudanOku();
+  if (tasinacak && !misafirMi()) d = await misafiriTasi(d);
+  if (!d) {
+    const isim = misafirMi() ? misafirAdi() : await isimSor();
+    await yeniKayit({isim, bio: "", resim: 0});
+    d = await sunucudanOku();
   }
-  window.bulutaYaz = esitle;
-  // Önemli değişiklikten sonra en geç 15 saniyede yaz
-  window.bulutIste = () => {
-    if (kullanici && !istek) istek = setTimeout(() => { istek = null; esitle(); }, 15000);
-  };
-  // Atılan sayfa yeniden giriyor: kaydın son halini al
-  window.bulutGir = async () => {
-    if (!kullanici) return true;
-    birak();
-    if (mesgul) await mesgul;
-    return await esitle() || atildi;
-  };
+  const yedek = yedekOku(d);
+  if (d.oturum !== oturum) {
+    // Bu cihaz oyunu devralır; başka yerde açıksa orası kapanır
+    await db.setDoc(oyunBelgesi(), veri(d, {tur: "g", alan: {oturum}}, d.sira + 1));
+    d = await sunucudanOku();
+  }
+  kuyruk = [];
+  oku(d);
+  Kayit.kur(durumAl(d), d.tohum.toMillis());
+  if (yedek) Kayit.yedektenAl(yedek);
+  dinle();
+  durumYaz("kayitli");
+  await oyunAcildi();
+  if (yedek && Kayit.bekleyen()) iste();
+  if (!misafirMi() && /^guest/i.test(belge.isim)) await adVer();
+}
+// Hesabın adı yoksa oyuna isim yazmadan devam edilmez
+async function adVer() {
+  const isim = await isimSor();
+  await adimEkle("p", {isim});
+  profilDegisti();
+}
 
+function dinle() {
+  dinleme = db.onSnapshot(oyunBelgesi(), {includeMetadataChanges: true}, b => {
+    if (!b.exists() || b.metadata.hasPendingWrites || b.metadata.fromCache) return;
+    const d = b.data();
+    if (d.sira < belge.sira) return;
+    if (d.oturum !== oturum) return devret();
+    oku(d);
+  }, e => console.warn("Dinleme hatası:", e));
+}
+function birak() {
+  if (dinleme) dinleme();
+  dinleme = null;
+  belge = null;
+  kuyruk = [];
+  clearTimeout(istek);
+  istek = null;
+}
+function devret() {
+  birak();
+  at();
+}
+let durum = "";
+function durumYaz(d) {
+  if (durum === d) return;
+  durum = d;
+  hesapCiz();
+}
+
+// Bağlantı kurulana kadar dener; oyun bu sırada bekleme ekranındadır
+function basla() {
+  if (baglaniyor) return baglaniyor;
+  baglaniyor = (async () => {
+    for (let n = 0; !atildi; n++) {
+      try { await baglan(); return true; }
+      catch (e) {
+        console.warn("Bağlantı hatası:", e);
+        beklemeEkrani(e.code === "resource-exhausted" ? m.sunucuDolu : m.baglanamadi);
+        await bekle(Math.min(30000, 2000 * 2 ** n));
+      }
+    }
+    return false;
+  })().finally(() => { baglaniyor = null; });
+  return baglaniyor;
+}
+
+// ---------- Giriş ve çıkış ----------
+async function misafiriTasi(d) {
+  const kaynak = tasinacak;
+  tasinacak = null;
+  const g = await sunucudanOku(kaynak);
+  if (!g) return d;
+  const profil = d ? {isim: d.isim, bio: d.bio, resim: d.resim, oturum: d.oturum}
+    : {isim: await isimSor(), bio: "", resim: 0, oturum};
+  await db.setDoc(oyunBelgesi(), veri(Object.assign({}, g, profil), {tur: "t"}, d ? d.sira + 1 : 1));
+  // Misafir kaydı artık bu hesapta; tabloda iki kez görünmesin
+  await db.deleteDoc(oyunBelgesi(kaynak)).catch(() => {});
+  await db.deleteDoc(db.doc(depo, "aktarim", kullanici.uid)).catch(() => {});
+  bildir(m.aktarildi);
+  return sunucudanOku();
+}
+const ilerledi = d => d.acilan > 0 || d.ham > 10;
+
+// Google hesabı daha önce kullanılmış: hangi oyunla devam edileceği sorulur
+async function varOlanHesap(kimlik) {
+  const ikinci = uyg.initializeApp(ayar, "ikinci");
+  let secim = "hesap", hedef;
+  try {
+    const y2 = yetki.initializeAuth(ikinci, {persistence: yetki.inMemoryPersistence});
+    hedef = (await yetki.signInWithCredential(y2, kimlik)).user.uid;
+    const d2 = db.getFirestore(ikinci);
+    const b = await db.getDocFromServer(oyunBelgesi(hedef, d2));
+    let hesap = b.exists() ? b.data() : null;
+    if (!hesap) {
+      const e = await db.getDocFromServer(db.doc(d2, "oyuncular", hedef));
+      if (e.exists()) hesap = eskiKayit(e.data().kayit, Date.now());
+    }
+    await esitle();
+    if (!hesap) secim = "misafir";
+    else if (ilerledi(belge)) secim = await kayitSec(hesap, belge);
+    if (!secim) return;
+    if (secim === "misafir") {
+      await db.setDoc(db.doc(depo, "aktarim", hedef), {kaynak: kullanici.uid});
+      tasinacak = kullanici.uid;
+    }
+  } finally { uyg.deleteApp(ikinci); }
+  birak();
+  // Bırakılan misafir oyunu liderlik tablosunda kalmasın
+  if (secim === "hesap") await db.deleteDoc(oyunBelgesi()).catch(() => {});
+  await yetki.signInWithCredential(auth, kimlik);
+}
+async function girisYap() {
+  const saglayici = new yetki.GoogleAuthProvider();
+  try {
+    kullanici = (await yetki.linkWithPopup(auth.currentUser, saglayici)).user;
+    await kullanici.getIdToken(true);
+    hesapCiz();
+    await adVer();
+  } catch (e) {
+    if (e.code !== "auth/credential-already-in-use") throw e;
+    await varOlanHesap(yetki.GoogleAuthProvider.credentialFromError(e));
+  }
+}
+async function cikisYap() {
+  await Promise.race([esitle(), bekle(5000)]);
+  if ((kuyruk.length || Kayit.bekleyen()) && !confirm(m.kaydedilemedi)) return;
+  birak();
+  await yetki.signOut(auth);
+}
+
+window.Bulut = {
+  iste, esitle, yedekle, girisYap, cikisYap, misafirMi,
+  kisi: () => belge && kullanici ? Object.assign({uid: kullanici.uid}, belge) : null,
+  durum: () => durum,
+  // Uzun süre hamle yapılmazsa da kaydet
+  nabiz() { if (Date.now() - sonNabiz > NABIZ) esitle(); },
+  async profilYaz(alan) { await adimEkle("p", alan); },
+  async sifirla() {
+    await esitle();
+    await adimEkle("s", yeniOyun(Math.max(belge.son, Kayit.simdi())), {yenile: true});
+    Kayit.kur(durumAl(belge), belge.tohum.toMillis());
+  },
+  tekrarGir: basla,
+  async siralama(alan, adet) {
+    const s = await db.getDocsFromServer(db.query(db.collection(depo, "oyun"),
+      db.orderBy(alan, "desc"), db.limit(adet)));
+    return s.docs.map(b => Object.assign({uid: b.id}, b.data()));
+  }
+};
+
+try {
+  [uyg, yetki, db] = await Promise.all(["app", "auth", "firestore"].map(p => import(`${SURUM}${p}.js`)));
+  const app = uyg.initializeApp(ayar);
+  auth = yetki.getAuth(app);
+  depo = db.getFirestore(app);
   yetki.onAuthStateChanged(auth, async k => {
     birak();
     kullanici = k;
-    durum = "";
-    hesapCiz();
-    if (!k) return misafireGec();
-    if (atildi) return;
-    if (hesaptaMi() && !hesaptaMi(k.uid)) misafireGec();
-    const dondur = !hesaptaMi();
-    if (dondur) duraklat(true);
-    await esitle();
-    if (dondur && !atildi) duraklat(false);
-    if (!bagli && dondur) bildir(m.baglanamadi);
-  });
-
-  al("hesapDugme").onclick = async () => {
-    al("hesapDugme").disabled = true;
-    try {
-      if (!kullanici) {
-        await yetki.signInWithPopup(auth, new yetki.GoogleAuthProvider());
-      } else if (await esitle() && !atildi || confirm(m.kaydedilemedi)) {
-        await yetki.signOut(auth);
-      }
-    } catch (e) {
-      if (!/popup-closed|cancelled-popup/.test(e.code)) {
-        console.warn("Giriş hatası:", e);
-        bildir(m.girisHata);
+    if (!atildi) beklemeEkrani(m.baglaniyor);
+    if (k) return void basla();
+    for (let n = 0; !auth.currentUser; n++) {
+      try { await yetki.signInAnonymously(auth); }
+      catch (e) {
+        console.warn("Misafir girişi hatası:", e);
+        beklemeEkrani(m.baglanamadi);
+        await bekle(Math.min(30000, 2000 * 2 ** n));
       }
     }
-    al("hesapDugme").disabled = false;
-  };
-
-  setInterval(esitle, KAYIT_ARASI);
-  document.addEventListener("visibilitychange", esitle);
+  });
+} catch (e) {
+  console.warn("Firebase yüklenemedi:", e);
+  beklemeEkrani(m.baglanamadi, true);
 }

@@ -1,13 +1,235 @@
 rules_version = '2';
+
+// Oyunun hakemi bu dosyadır. Tarayıcı yalnızca "şunu yaptım" der; altın,
+// asker, fetih, kasa ve eşya hesabını sunucu kendi saatiyle yeniden yapar ve
+// tutmayan kaydı reddeder. Sayılar kurallar.js ile aynı olmak zorundadır.
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Herkes yalnızca kendi kaydını okuyup yazabilir
+
+    // ---------- Kimlik ----------
+    function girisli() { return request.auth != null; }
+    function misafir() { return !('google.com' in request.auth.token.firebase.get('identities', {})); }
+    function isimUygun(isim) {
+      return misafir()
+        ? isim.matches('^Guest[0-9]{6}$')
+        : isim.matches('^[A-Za-z0-9ÇĞİÖŞÜçğıöşü_.-]([A-Za-z0-9ÇĞİÖŞÜçğıöşü _.-]{1,14})[A-Za-z0-9ÇĞİÖŞÜçğıöşü_.-]$')
+          && !isim.matches('^[Gg][Uu][Ee][Ss][Tt].*');
+    }
+    function profilUygun(n) {
+      return n.isim is string && isimUygun(n.isim)
+        && n.bio is string && n.bio.size() <= 120
+        && n.resim is int && n.resim >= 0 && n.resim <= 12;
+    }
+
+    // ---------- Zaman ----------
+    // a: oyun açıkken geçen, b: kapalıyken geçen milisaniye. Toplamı, son
+    // kayıttan beri sunucuda gerçekten geçen süreyi aşamaz.
+    function zamanUygun(n, o) {
+      return n.a is int && n.b is int && n.a >= 0 && n.b >= 0
+        && n.a <= 300000 && n.b <= 28800000
+        && n.son is int && n.son - o.son >= n.a + n.b
+        && n.son <= request.time.toMillis();
+    }
+    function gelir(o) {
+      return o.yuzde >= 100 ? 0.0
+        : (30 + 1.8 * math.pow(o.guc, 0.6)) * (1 + o.ab / 100.0);
+    }
+    function fetih(o) {
+      return (o.guc <= 100000000.0 ? math.pow(o.guc, 0.2)
+        : 39.810717055349734 * math.pow(o.guc / 100000000.0, 0.1))
+        * 0.000000002 * (1 - o.yuzde / 200.0);
+    }
+    // ek: tekrar gelen eşyaların saniye karşılığı, k: açılan kasa
+    function ilerleme(n, o, ek, k) {
+      let kazanc = gelir(o) * ((n.a + n.b / 10.0) / 1000.0 + ek);
+      let ust = (o.para + kazanc) * 1.000000001 + 0.001;
+      let boy = o.yuzde >= 100 ? 150000 : 300000;
+      return zamanUygun(n, o)
+        && n.para >= 0 && n.para <= ust - (n.harc - o.harc)
+        && n.maxPara >= o.maxPara && (n.maxPara == o.maxPara || n.maxPara <= ust)
+        && n.yuzde >= o.yuzde && n.yuzde <= 100
+        && n.yuzde <= (o.yuzde + fetih(o) * (n.a + n.b)) * 1.000000001
+        && n.sayac is int && n.sayac >= 0 && n.sayac < boy
+        && n.kasa is int && n.kasa >= 0
+        && (n.kasa + k - o.kasa) * boy + n.sayac == o.sayac + n.a * 15 + n.b
+        && n.guc >= 0 && n.guc <= n.ham * (1 + n.gb / 100.0) * 1.000000001;
+    }
+
+    // ---------- Kasalar ----------
+    // Çıkacak eşyayı, kasa açılmadan önce sunucunun yazdığı zaman (tohum)
+    // belirler. Oyuncu sonucu seçemez, atlayamaz, tekrar deneyemez.
+    // Dönen sayı: güç bonusu * 10^8 + altın bonusunun iki katı * 10^4 + tekrar
+    // saniyesi. Eşya ya da adedi tutmuyorsa eksi döner ve kayıt reddedilir.
+    function kasa(j, n, o, ms, hepsi, sabit) {
+      let s = o.acilan + j;
+      let x = (ms + s * 16807) % 2147483647;
+      let y = (x * x + s) % 2147483647;
+      let z = (y * y + x) % 2147483647;
+      let p = z % 100000;
+      let i = p < 30000 ? 0 : p < 55000 ? 1 : p < 75000 ? 2 : p < 85000 ? 3 : p < 92000 ? 4
+        : p < 96000 ? 5 : p < 98500 ? 6 : p < 99500 ? 7 : p < 99900 ? 8 : 9;
+      let e = string(i) + '-' + string(int((z - p) / 100000.0) % sabit[0][i]);
+      return n.acik[j] != e
+          || n.kol[e] != o.kol.get(e, 0) + hepsi.split(e + ',').size() - 1 ? -1000000000000
+        : e in o.kol || (j > 0 && e in n.acik[0:j]) ? sabit[2][i] : sabit[1][i];
+    }
+    function kasaAdimi(n, o) {
+      let k = n.acik.size();
+      let ms = o.tohum.toMillis() % 2147483647;
+      let hepsi = n.acik.join(',') + ',';
+      let sabit = [[22, 18, 15, 11, 9, 7, 6, 5, 4, 3],
+        [100010000, 200010000, 300020000, 500030000, 700040000, 1000060000, 1400080000,
+          2000120000, 3000180000, 5000300000],
+        [2, 3, 4, 5, 6, 8, 12, 20, 40, 100]];
+      let v = (k > 0 ? kasa(0, n, o, ms, hepsi, sabit) : 0)
+        + (k > 1 ? kasa(1, n, o, ms, hepsi, sabit) : 0)
+        + (k > 2 ? kasa(2, n, o, ms, hepsi, sabit) : 0);
+      let dolu = o.acilan % 3 + k;
+      let ultra = n.ultra && !o.ultra;
+      return v >= 0 && dolu <= 3
+        && n.tohum == (dolu == 3 ? request.time : o.tohum)
+        && n.acilan == o.acilan + k
+        && n.kol.diff(o.kol).affectedKeys().hasOnly(n.acik)
+        && n.ultra == (n.kol.size() == 100)
+        && n.esya == n.kol.size() + (n.ultra ? 1 : 0)
+        && (n.gb - o.gb - (ultra ? 100 : 0)) * 100000000 == v - v % 100000000
+        && (n.ab - o.ab - (ultra ? 30 : 0)) * 20000 == v % 100000000 - v % 10000
+        && ilerleme(n, o, v % 10000, k);
+    }
+
+    // ---------- Asker alma ----------
+    // n adet birliğin toplam bedeli: fiyat * (1.07^n - 1) / 0.07
+    function bedel(n, o, i, fiyat) {
+      return n[i] >= o[i] ? fiyat * (math.pow(1.07, n[i]) - 1) : 1000000000000000000000000.0;
+    }
+    function toplamBedel(n, o) {
+      return (bedel(n, o, 0, 20) + bedel(n, o, 1, 120) + bedel(n, o, 2, 900) + bedel(n, o, 3, 8000)
+        + bedel(n, o, 4, 75000) + bedel(n, o, 5, 700000) + bedel(n, o, 6, 7000000)
+        + bedel(n, o, 7, 75000000) + bedel(n, o, 8, 25000) + bedel(n, o, 9, 2300000)
+        + bedel(n, o, 10, 900000000) + bedel(n, o, 11, 12000000000)) / 0.07;
+    }
+    function hamGuc(o) {
+      return o[0] + o[1] * 7 + o[2] * 60 + o[3] * 600 + o[4] * 6000 + o[5] * 60000
+        + o[6] * 620000 + o[7] * 6500000 + o[8] * 1950 + o[9] * 200000
+        + o[10] * 77000000 + o[11] * 1000000000;
+    }
+    function bedelTutar(harc, t) {
+      return harc >= t * 0.999999999999 && harc <= t * 1.000000000001;
+    }
+    function askerAdimi(n, o) {
+      return n.ordu.size() == 12
+        && n.ham == hamGuc(n.ordu)
+        && bedelTutar(n.harc, toplamBedel(n.ordu, o.ordu))
+        && ilerleme(n, o, 0, 0);
+    }
+
+    // ---------- Başlangıç ----------
+    function alanlar(n) {
+      return n.keys().hasOnly(['isim', 'bio', 'resim', 'para', 'maxPara', 'ordu', 'ham', 'harc',
+          'guc', 'kol', 'gb', 'ab', 'esya', 'ultra', 'yuzde', 'kasa', 'sayac', 'acilan', 'tohum',
+          'son', 'zaman', 'a', 'b', 'acik', 'sira', 'oturum', 'tur'])
+        && n.keys().size() == 27;
+    }
+    function sifirdan(n) {
+      return alanlar(n)
+        && n.para == 100 && n.maxPara == 100 && n.yuzde == 0.001
+        && n.ordu == [10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        && n.ham == 10 && n.guc == 10 && bedelTutar(n.harc, 20 * (math.pow(1.07, 10) - 1) / 0.07)
+        && n.kol == {} && n.gb == 0 && n.ab == 0 && n.esya == 0 && n.ultra == false
+        && n.kasa == 0 && n.sayac == 0 && n.acilan == 0 && n.acik == [] && n.a == 0 && n.b == 0
+        && n.tohum == request.time && n.son is int
+        && n.son <= request.time.toMillis() && n.son >= request.time.toMillis() - 600000;
+    }
+
+    // Hile koruması gelmeden önceki bulut kaydı (artık değiştirilemez)
+    function eskiYol(uid) { return /databases/$(database)/documents/oyuncular/$(uid); }
+    function adet(s, i) { return s.split(',' + i + '-').size() - 1; }
+    function eskiBonus(n, s) {
+      let c = [adet(s, '0'), adet(s, '1'), adet(s, '2'), adet(s, '3'), adet(s, '4'),
+        adet(s, '5'), adet(s, '6'), adet(s, '7'), adet(s, '8'), adet(s, '9')];
+      return n.gb == c[0] + c[1] * 2 + c[2] * 3 + c[3] * 5 + c[4] * 7 + c[5] * 10 + c[6] * 14
+          + c[7] * 20 + c[8] * 30 + c[9] * 50 + (n.ultra ? 100 : 0)
+        && n.ab == c[0] * 0.5 + c[1] * 0.5 + c[2] + c[3] * 1.5 + c[4] * 2 + c[5] * 3 + c[6] * 4
+          + c[7] * 6 + c[8] * 9 + c[9] * 15 + (n.ultra ? 30 : 0);
+    }
+    function eskiden(n, k) {
+      return alanlar(n)
+        && n.para == k.para && n.maxPara == k.para && n.yuzde == k.yuzde
+        && n.ordu == k.ordu.concat([0, 0, 0, 0])[0:12]
+        && n.ham == hamGuc(n.ordu) && bedelTutar(n.harc, toplamBedel(n.ordu, n.ordu))
+        && n.kol == k.kol && n.ultra == (n.kol.size() == 100)
+        && n.esya == n.kol.size() + (n.ultra ? 1 : 0)
+        && eskiBonus(n, ',' + n.kol.keys().join(','))
+        && n.guc >= 0 && n.guc <= n.ham * (1 + n.gb / 100.0) * 1.000000001
+        && n.kasa == k.kasa && n.sayac == 0 && n.acilan == 0 && n.acik == [] && n.a == 0 && n.b == 0
+        && n.tohum == request.time && n.son is int
+        && n.son <= request.time.toMillis()
+        && (n.son >= k.son || n.son >= request.time.toMillis() - 600000);
+    }
+
+    // Misafir ilerlemesini Google hesabına taşıma: misafir önce kime
+    // taşıyacağını yazar, hesap da misafirin kaydını aynen alır.
+    function misafirKaydi() {
+      let kaynak = get(/databases/$(database)/documents/aktarim/$(request.auth.uid)).data.kaynak;
+      return get(/databases/$(database)/documents/oyun/$(kaynak)).data;
+    }
+    function misafirden(n) {
+      return alanlar(n) && n.diff(misafirKaydi()).affectedKeys()
+        .hasOnly(['isim', 'bio', 'resim', 'zaman', 'sira', 'oturum', 'tur']);
+    }
+
+    function degisen(n, o) { return n.diff(o).affectedKeys(); }
+    function guncelleme(n, o) {
+      return n.tur == 'k' ? n.oturum == o.oturum
+          && degisen(n, o).hasOnly(['para', 'maxPara', 'guc', 'kol', 'gb', 'ab', 'esya', 'ultra', 'yuzde',
+            'kasa', 'sayac', 'acilan', 'tohum', 'son', 'zaman', 'a', 'b', 'acik', 'sira', 'tur'])
+          && kasaAdimi(n, o)
+        : n.tur == 'a' ? n.oturum == o.oturum
+          && degisen(n, o).hasOnly(['para', 'maxPara', 'ordu', 'ham', 'harc', 'guc', 'yuzde',
+            'kasa', 'sayac', 'son', 'zaman', 'a', 'b', 'acik', 'sira', 'tur'])
+          && n.acik == [] && askerAdimi(n, o)
+        : n.tur == 'g' ? n.oturum is string && n.oturum.size() <= 40
+          && degisen(n, o).hasOnly(['oturum', 'zaman', 'sira', 'tur'])
+        : n.tur == 'p' ? n.oturum == o.oturum && profilUygun(n)
+          && degisen(n, o).hasOnly(['isim', 'bio', 'resim', 'zaman', 'sira', 'tur'])
+        : n.tur == 's' ? n.oturum == o.oturum && sifirdan(n)
+          && !degisen(n, o).hasAny(['isim', 'bio', 'resim'])
+        : n.tur == 't' && !misafir() && misafirden(n)
+          && !degisen(n, o).hasAny(['isim', 'bio', 'resim', 'oturum']);
+    }
+    function olusturma(n, uid) {
+      return n.sira == 1 && n.oturum is string && n.oturum.size() <= 40
+        && profilUygun(n)
+        && (n.tur == 's' ? sifirdan(n)
+          : n.tur == 'e' ? eskiden(n, get(eskiYol(uid)).data.kayit)
+          : n.tur == 't' && !misafir() && misafirden(n));
+    }
+
+    // ---------- Yollar ----------
+    match /oyun/{uid} {
+      // Liderlik tablosu ve profiller herkese açık, en çok 100'er kayıt
+      allow get: if girisli();
+      allow list: if girisli() && request.query.limit <= 100;
+      allow create: if girisli() && request.auth.uid == uid
+        && request.resource.data.zaman == request.time
+        && olusturma(request.resource.data, uid);
+      allow update: if girisli() && request.auth.uid == uid
+        && request.resource.data.zaman == request.time
+        && request.resource.data.sira == resource.data.sira + 1
+        && guncelleme(request.resource.data, resource.data);
+      // Oyuncu kendi kaydını, bir hesap da kendisine taşınan misafir kaydını siler
+      allow delete: if girisli() && (request.auth.uid == uid
+        || get(/databases/$(database)/documents/aktarim/$(request.auth.uid)).data.kaynak == uid);
+    }
+    match /aktarim/{hedef} {
+      allow get: if girisli() && request.auth.uid == hedef;
+      allow create, update: if girisli() && misafir()
+        && request.resource.data.keys().hasOnly(['kaynak'])
+        && request.resource.data.kaynak == request.auth.uid;
+      allow delete: if girisli() && request.auth.uid == hedef;
+    }
     match /oyuncular/{uid} {
-      allow read, delete: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['kayit', 'oturum', 'sira', 'zaman'])
-        && request.resource.data.kayit is map
-        && request.resource.data.sira is int;
+      allow get: if girisli() && request.auth.uid == uid;
     }
   }
 }
