@@ -220,24 +220,31 @@ dialog::backdrop{background:#000c}
   .kutu .ik{width:20px;height:20px}
   .kutu b{font-size:15px}.kutu small{font-size:10px;letter-spacing:-.2px}
   #altinBonus{display:none}
-  main{display:flex;flex-direction:column;padding:8px;max-width:760px}
-  .orta{flex:1;gap:8px}
-  #p-ordu,#p-esya,.ayarAcik #p-ayar,#p-ayar{display:none}
-  body[data-sekme=ordu] #p-ordu,body[data-sekme=esya] #p-esya,body[data-sekme=ayar] #p-ayar{display:flex;flex:1;animation:acil .18s ease-out}
-  body:not([data-sekme=dunya]) .orta{display:none}
+  /* Ana menü: harita, kasalar ve ordu alt alta, tek sayfa */
+  main{display:flex;flex-direction:column;gap:8px;padding:8px;max-width:760px;overflow:auto;overscroll-behavior:contain;scrollbar-width:none}
+  .orta{flex:none;gap:8px;overflow:visible}
+  #p-ordu{flex:none}#p-ordu .govde{overflow:visible}
+  #p-esya,.ayarAcik #p-ayar,#p-ayar{display:none}
+  body[data-sekme=esya] #p-esya,body[data-sekme=ayar] #p-ayar{display:flex;flex:1;animation:acil .18s ease-out}
+  body:not([data-sekme=dunya]) :is(.orta,#p-ordu){display:none}
   #p-ayar{position:static;width:auto}
-  #p-kasa{flex:1 0 210px}
-  #p-kasa .katla{display:none}
-  #p-ordu .katla::before,#p-esya .katla::before{content:"✕";font-size:15px}
-  .bas{padding:5px 6px 5px 12px}.bas h2{font-size:17px}
-  .tuval{max-width:calc((100vh - 400px)*2.2)}
-  #market{grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:6px;grid-auto-rows:minmax(clamp(50px,8.8vh,78px),auto)}
+  #p-kasa{flex:none}
+  #p-kasa .govde{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:8px 10px}
+  #p-kasa .sayac{grid-column:1/3;grid-template-columns:auto 1fr;align-items:center;gap:10px;font-size:13px}
+  #kasalar{flex-wrap:nowrap;margin:0;min-height:46px;overflow:hidden;gap:5px}
+  #kasalar p{margin:0;font-size:13px}
+  .kasa{width:44px;height:44px;flex:none;border-radius:10px}.kasa .cizim{width:36px;height:36px}
+  #p-kasa .dugmeler{gap:6px}#p-kasa .dugmeler button{padding:8px 11px;font-size:14px;white-space:nowrap}
+  #p-esya .katla::before{content:"✕";font-size:15px}
+  .bas{padding:3px 5px 3px 12px}.bas h2{font-size:17px}
+  .tuval{max-width:clamp(230px,36vh,420px);min-width:0}
+  #market{grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:6px;grid-auto-rows:minmax(50px,auto)}
   #market button{grid-template-columns:40px minmax(0,1fr) auto;gap:1px 6px;padding:5px 8px 5px 5px}
   #market .cizim{width:40px;height:40px}
   #market b{font-size:13px;line-height:1.1}#market em{font-size:15px}
   #market small{font-size:11px;letter-spacing:-.2px}
   #hesap{flex-wrap:wrap;justify-content:space-between;width:100%;font-size:14px}
-  nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;flex:none;padding:5px 8px calc(5px + env(safe-area-inset-bottom));
+  nav{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;flex:none;padding:5px 8px calc(5px + env(safe-area-inset-bottom));
     background:linear-gradient(#2e1b12,#150c08);border-top:1px solid var(--cizgi)}
   nav button{position:relative;display:grid;justify-items:center;gap:2px;padding:5px 2px;font-size:12px;background:none;color:var(--soluk)}
   nav button svg{width:30px;height:30px;margin:0;opacity:.75}
@@ -259,12 +266,9 @@ dialog::backdrop{background:#000c}
   header{grid-template-columns:auto minmax(0,1fr);padding:4px 10px}
   h1,.kutu .ik,#gelir,#bonus,#durum{display:none}#unvan{display:none}
   .kutu{display:block;text-align:center;padding:2px}
-  main{max-width:none;padding:6px}
-  .orta{flex-direction:row}
   header{padding:4px 10px;grid-template-areas:"ozet ozet"}
-  #p-harita{flex:1.2}#p-kasa{flex:1}
-  #p-harita.kapali{flex:none}
-  .tuval{max-width:calc((100vh - 150px)*2.1);min-width:0}
+  main{max-width:none;padding:6px}
+  body[data-sekme=dunya] main{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto;grid-template-areas:"orta ordu";align-items:start}
   nav button{display:flex;justify-content:center;align-items:center;gap:6px}
   nav button svg{width:22px;height:22px}
   nav i{position:static}

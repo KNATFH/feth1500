@@ -164,13 +164,13 @@ al("grupHepsi").onclick = () => {
 
 function pencereCiz() {
   document.querySelectorAll(".panel").forEach(p => {
-    const ad = p.id.slice(2), yan = ad === "ordu" || ad === "esya";
-    // Telefonda yan pencereler katlanmaz, alttaki menüyle açılıp kapanır
-    const kapali = ad !== "ayar" && !!gorunum.kapali[ad] && !(dar.matches && ad !== "harita");
+    const ad = p.id.slice(2);
+    // Telefonda envanter katlanmaz, alttaki menüyle açılıp kapanır
+    const kapali = ad !== "ayar" && !!gorunum.kapali[ad] && !(dar.matches && ad === "esya");
     p.classList.toggle("kapali", kapali);
     const d = p.querySelector(".katla");
     d.setAttribute("aria-expanded", !kapali);
-    d.setAttribute("aria-label", (kapali ? m.ac : m.kapatPencere) + (yan ? ": " + m[ad === "ordu" ? "ordu" : "esyalar"] : ""));
+    d.setAttribute("aria-label", (kapali ? m.ac : m.kapatPencere) + ": " + m[{harita: "fetih", kasa: "kasalar", ordu: "ordu", esya: "envanter", ayar: "ayarlar"}[ad]]);
   });
   for (const id of ["canta", "koleksiyon"]) {
     al(id).hidden = gorunum.liste !== id;
@@ -180,9 +180,13 @@ function pencereCiz() {
   (dar.matches ? al("hesapYeri") : al("sag")).prepend(al("hesap"));
   al("hesapYeri").hidden = !dar.matches;
 }
+let anaKayma = 0; // ana menüye dönünce kaldığı yerden devam eder
 function sekmeAc(ad) {
+  const ana = document.querySelector("main"), once = document.body.dataset.sekme;
+  if (once === "dunya") anaKayma = ana.scrollTop;
   document.body.dataset.sekme = ad;
   document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-current", b.dataset.ac === ad));
+  if (once !== ad) ana.scrollTop = ad === "dunya" ? anaKayma : 0;
   if (ad === "esya") yeniSayisi = 0;
   rozetCiz();
 }
@@ -192,8 +196,7 @@ function ayarAc(ac) {
 }
 function rozetCiz() {
   if (!dar.matches || document.body.dataset.sekme === "esya") yeniSayisi = 0;
-  al("r-kasa").textContent = o.kasa ? (o.kasa > 99 ? "99+" : o.kasa) : "";
-  al("r-ordu").textContent = birlikler.filter((_, i) => fiyat(o, i) <= o.para).length || "";
+  al("r-kasa").textContent = o.kasa && document.body.dataset.sekme !== "dunya" ? (o.kasa > 99 ? "99+" : o.kasa) : "";
   al("r-esya").textContent = yeniSayisi || "";
   al("r-ayar").textContent = !al("hesap").hidden && !hesaptaMi() ? "!" : "";
 }
@@ -208,7 +211,7 @@ document.querySelectorAll(".panel").forEach(p => {
     const dugme = e.target.closest(".katla");
     if (!dugme && !(p.classList.contains("kapali"))) return;
     if (ad === "ayar") { ayarAc(false); sekmeAc("dunya"); return; }
-    if (dar.matches && ad !== "harita") return sekmeAc("dunya");
+    if (dar.matches && ad === "esya") return sekmeAc("dunya");
     gorunum.kapali[ad] = !p.classList.contains("kapali");
     gorunumKaydet();
     pencereCiz();
