@@ -49,8 +49,8 @@ const turler = [["🗡️", "Kılıç"], ["🛡️", "Kalkan"], ["🏹", "Yay"],
 
 const turSayisi = i => nadir[i][3];
 const TOPLAM_ESYA = nadir.reduce((t, _, i) => t + turSayisi(i), 0);
-// Bir nadirliğin her eşyasından 2 ya da daha çok olunca fazlaları paranın yüzde
-// kaçı kadar altın verir
+// Bir nadirliğin her eşyasından 2 ya da daha çok olunca her birinden 1 tanesi
+// gider, paranın yüzde kaçı kadar altın gelir
 const CEVIR = [5, 8, 12, 19, 23, 30, 40, 80, 199, 999];
 // Günlük görev ödülü: kasa sayısı ve kaç saniyelik altın
 const ODUL_KASA = 15, ODUL_SN = 600;
@@ -96,6 +96,8 @@ const esyaAdlari = i => Array.from({length: turSayisi(i)}, (_, t) => i + "-" + t
 // Kaç eşyadan en az 2 tane var; hepsi tamamsa nadirlik paraya dönüşebilir
 const cevirSayisi = (o, i) => esyaAdlari(i).filter(k => o.kol[k] >= 2).length;
 const cevrilir = (o, i) => cevirSayisi(o, i) === turSayisi(i);
+// Art arda kaç kez dönüştürülebilir (her eşyadan 1 tane hep kalır)
+const cevirHakki = (o, i) => Math.min(...esyaAdlari(i).map(k => o.kol[k] || 0)) - 1;
 const gunNo = ms => Math.floor((ms + 10800000) / 86400000); // Türkiye saatiyle gün
 const fethedildi = o => o.yuzde >= 100;
 const kasaSuresi = o => fethedildi(o) ? KASA_SN_FETIH : KASA_SN;

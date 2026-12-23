@@ -374,10 +374,10 @@ window.Bulut = {
     Kayit.kur(durumAl(belge), belge.tohum.toMillis());
   },
   tekrarGir: basla, otekiOyunda,
-  // Nadirliğin fazlalarını altına çevirir
+  // Nadirliğin her eşyasından 1 tanesini altına çevirir
   cevir: i => ozelGonder("c", y => {
     y.kol = Object.assign({}, y.kol);
-    esyaAdlari(i).forEach(k => { y.kol[k] = 1; });
+    esyaAdlari(i).forEach(k => { y.kol[k]--; });
     y.para = Math.min(1e100, y.para * (1 + CEVIR[i] / 100));
     y.acik = [i];
   }),

@@ -127,23 +127,24 @@ service cloud.firestore {
     }
 
     // ---------- Paraya dönüştürme ----------
-    // Bir nadirliğin her eşyasından en az 2 tane varsa fazlaları altına döner,
-    // her birinden 1 tane kalır. n.acik[0]: hangi nadirlik. Adetler hiç 0 olmaz:
-    // değişip 1'e inen eşyadan önceden en az 2 tane vardı.
+    // Bir nadirliğin her eşyasından en az 2 tane varsa her birinden 1 tane gider,
+    // karşılığında paranın yüzdesi kadar altın gelir. n.acik[0]: hangi nadirlik.
+    // Adetler hiç 0 olmaz; kayıttaki bütün adetler 1 ya da daha büyüktür.
     function cevirAdimi(n, o) {
       let i = n.acik[0];
       let e = string(i) + '-';
       let s = [22, 18, 15, 11, 9, 7, 6, 5, 4, 3][i];
       let y = [5, 8, 12, 19, 23, 30, 40, 80, 199, 999][i];
       let k = n.kol;
-      return n.acik.size() == 1 && k.size() == o.kol.size()
-        && k.diff(o.kol).affectedKeys().size() == s
-        && (s <= 0 || k[e + '0'] == 1) && (s <= 1 || k[e + '1'] == 1) && (s <= 2 || k[e + '2'] == 1) && (s <= 3 || k[e + '3'] == 1)
-        && (s <= 4 || k[e + '4'] == 1) && (s <= 5 || k[e + '5'] == 1) && (s <= 6 || k[e + '6'] == 1) && (s <= 7 || k[e + '7'] == 1)
-        && (s <= 8 || k[e + '8'] == 1) && (s <= 9 || k[e + '9'] == 1) && (s <= 10 || k[e + '10'] == 1) && (s <= 11 || k[e + '11'] == 1)
-        && (s <= 12 || k[e + '12'] == 1) && (s <= 13 || k[e + '13'] == 1) && (s <= 14 || k[e + '14'] == 1) && (s <= 15 || k[e + '15'] == 1)
-        && (s <= 16 || k[e + '16'] == 1) && (s <= 17 || k[e + '17'] == 1) && (s <= 18 || k[e + '18'] == 1) && (s <= 19 || k[e + '19'] == 1)
-        && (s <= 20 || k[e + '20'] == 1) && (s <= 21 || k[e + '21'] == 1)
+      let p = o.kol;
+      return n.acik.size() == 1 && k.size() == p.size() && !k.values().hasAny([0, -1])
+        && k.diff(p).affectedKeys().size() == s
+        && (s <= 0 || k[e + '0'] == p[e + '0'] - 1) && (s <= 1 || k[e + '1'] == p[e + '1'] - 1) && (s <= 2 || k[e + '2'] == p[e + '2'] - 1) && (s <= 3 || k[e + '3'] == p[e + '3'] - 1)
+        && (s <= 4 || k[e + '4'] == p[e + '4'] - 1) && (s <= 5 || k[e + '5'] == p[e + '5'] - 1) && (s <= 6 || k[e + '6'] == p[e + '6'] - 1) && (s <= 7 || k[e + '7'] == p[e + '7'] - 1)
+        && (s <= 8 || k[e + '8'] == p[e + '8'] - 1) && (s <= 9 || k[e + '9'] == p[e + '9'] - 1) && (s <= 10 || k[e + '10'] == p[e + '10'] - 1) && (s <= 11 || k[e + '11'] == p[e + '11'] - 1)
+        && (s <= 12 || k[e + '12'] == p[e + '12'] - 1) && (s <= 13 || k[e + '13'] == p[e + '13'] - 1) && (s <= 14 || k[e + '14'] == p[e + '14'] - 1) && (s <= 15 || k[e + '15'] == p[e + '15'] - 1)
+        && (s <= 16 || k[e + '16'] == p[e + '16'] - 1) && (s <= 17 || k[e + '17'] == p[e + '17'] - 1) && (s <= 18 || k[e + '18'] == p[e + '18'] - 1) && (s <= 19 || k[e + '19'] == p[e + '19'] - 1)
+        && (s <= 20 || k[e + '20'] == p[e + '20'] - 1) && (s <= 21 || k[e + '21'] == p[e + '21'] - 1)
         && ilerleme(n, o, 0, 0, 1.000000001 * (1 + y / 100.0));
     }
 

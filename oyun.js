@@ -84,7 +84,7 @@ function cevirKutu(i) {
   const n = cevirSayisi(o, i), h = turSayisi(i);
   if (n < h) return `<p class="cevirNot" style="--renk:${nadir[i][2]}">${m.cevirKalan(n, h)}</p>`;
   return `<button type="button" class="cevir" data-cevir="${i}" style="--renk:${nadir[i][2]}"${cevriliyor >= 0 ? " disabled" : ""}>
-    <svg class="ik"><use href="#ik-altin"/></svg><b>${m.cevir}</b><span>${m.cevirPay(oran(CEVIR[i]), yaz(o.para * CEVIR[i] / 100))}</span></button>`;
+    <svg class="ik"><use href="#ik-altin"/></svg><b>${m.cevir}<i>${m.cevirHak(cevirHakki(o, i))}</i></b><span>${m.cevirPay(oran(CEVIR[i]), yaz(o.para * CEVIR[i] / 100))}</span></button>`;
 }
 async function cevir(i) {
   if (duruyor || cevriliyor >= 0 || !cevrilir(Kayit.canli(), i)) return;
