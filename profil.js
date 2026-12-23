@@ -62,7 +62,7 @@ function kimlikAc({zorunlu, k}) {
         aria-label="${n ? m.birlik[n - 1] : m.varsayilanResim}">${resim(n)}</button>`;
     }).join("");
   }
-  if (!kimlik.open) kimlik.showModal();
+  if (zorunlu) { if (!kimlik.open) kimlik.showModal(); } else pencereAc(kimlik);
   return new Promise(r => { kimlikTamam = r; });
 }
 // Google hesabıyla giren herkes bir isim seçmek zorunda
@@ -107,7 +107,7 @@ function kayitSec(hesap, misafir) {
     <span>${m.esyalar}: ${d.esya}/${TOPLAM_ESYA + 1}</span><span>${m.dunyaKisa}: ${yuzdeYaz(d.yuzde)}</span></button>`;
   al("secenekler").innerHTML = ozet(hesap, m.hesaptaki, "hesap") + ozet(misafir, m.buradaki, "misafir");
   const d = al("secim");
-  d.showModal();
+  pencereAc(d);
   return new Promise(r => {
     let secilen = null;
     al("secenekler").onclick = e => {
@@ -137,8 +137,14 @@ function profilIc(d, benim) {
     </div>
     <dl class="sayilar">${istatistik(d).map(([ad, n]) => `<div><dt>${ad}</dt><dd>${n}</dd></div>`).join("")}</dl>
     <div class="dunyaPay"><p>${m.dunyaPay(yuzdeYaz(d.yuzde))}</p><div class="bar"><div style="width:${d.yuzde}%"></div></div></div>
-    <h4>${m.envanter}</h4>
-    ${esyalar.length ? `<ul class="esyaIzgara">${esyalar.join("")}</ul>` : `<p class="bosYazi">${benim ? m.bos : m.bosBaska}</p>`}`;
+    ${Devlet.rozet(d.yuzde)}
+    <details class="profilCanta"${benim && gorunum.grup.profil ? " open" : ""}><summary><b>${m.envanter}</b><span>${d.esya}/${TOPLAM_ESYA + 1}</span><i>${enNadir(d)}</i></summary>
+    ${esyalar.length ? `<ul class="esyaIzgara">${esyalar.join("")}</ul>` : `<p class="bosYazi">${benim ? m.bos : m.bosBaska}</p>`}</details>`;
+}
+// Kapalı envanterin başlığında görünen en nadir üç eşya
+function enNadir(d) {
+  const k = Object.keys(d.kol).map(a => a.split("-").map(Number)).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  return k.slice(0, 3).map(([i, t]) => Cizim.kucuk(i, t)).join("");
 }
 const profilAcik = () => al("p-profil").offsetParent !== null;
 function profilDegisti() {
@@ -147,6 +153,7 @@ function profilDegisti() {
   if (!k || !o || !profilAcik()) return;
   al("profil").innerHTML = profilIc(Object.assign({}, k, o), true);
   al("profilDuzenle").onclick = al("resimDegis").onclick = profilDuzenle;
+  al("profil").querySelector(".profilCanta").ontoggle = e => { gorunum.grup.profil = e.target.open; gorunumKaydet(); };
 }
 // Sayılar oyun ilerledikçe canlı değişir
 function profilSay() {
@@ -156,8 +163,7 @@ function profilSay() {
 }
 function oyuncuAc(d) {
   al("oyuncuIc").innerHTML = profilIc(d, false);
-  if (!al("oyuncu").open) al("oyuncu").showModal();
-  al("oyuncuIc").scrollTop = 0;
+  pencereAc(al("oyuncu"), true);
 }
 al("oyuncuKapat").onclick = () => al("oyuncu").close();
 

@@ -26,6 +26,22 @@ function beklemeEkrani(yazi, yenile) {
   al("yenile").hidden = !yenile;
 }
 
+const sureYaz = sn => {
+  const d = Math.max(1, Math.ceil(sn / 60));
+  return m.sure(Math.floor(d / 1440), Math.floor(d / 60) % 24, d % 60);
+};
+// Pencereyi açar; geri tuşu ve (istenirse) boşluğa basmak kapatır
+function pencereAc(d, bosluk) {
+  if (d.open) return;
+  d.showModal();
+  d.scrollTop = 0;
+  d.addEventListener("close", Gecmis.katman(() => d.open ? d.close() : false), {once: true});
+  if (bosluk) d.onclick = e => {
+    const k = d.getBoundingClientRect();
+    if (e.target === d && (e.clientX < k.left || e.clientX > k.right || e.clientY < k.top || e.clientY > k.bottom)) d.close();
+  };
+}
+
 // ---------- Eşya kartları ----------
 const kart = (i, t, ek = "", alt = "") =>
   `<div class="esya" style="--renk:${nadir[i][2]}">${ek}
@@ -44,7 +60,7 @@ const esyaKutu = (i, t, adet, alt = "") => `<li class="n${i}${adet ? " var" : ""
 // ---------- Pencereler ----------
 const dar = matchMedia("(max-width:1000px)"); // telefon düzeni
 // Açık/kapalı pencereler ve gruplar cihazda hatırlanır
-let gorunum = {kapali: {}, grup: {}, liste: "canta"};
+let gorunum = {kapali: {}, grup: {}, liste: "canta", adet: 1};
 try { gorunum = Object.assign(gorunum, JSON.parse(localStorage.getItem("fetihGorunum"))); } catch (e) {}
 function gorunumKaydet() {
   try { localStorage.setItem("fetihGorunum", JSON.stringify(gorunum)); } catch (e) {}
@@ -93,7 +109,7 @@ al("grupHepsi").onclick = () => {
   gorunumKaydet();
 };
 
-const YAN = ["esya", "lider", "profil"]; // bilgisayarda sağ sütunu paylaşırlar
+const YAN = ["esya", "devlet", "lider", "profil"]; // bilgisayarda sağ sütunu paylaşırlar
 function pencereCiz() {
   document.querySelectorAll(".panel").forEach(p => {
     const ad = p.id.slice(2), yan = YAN.includes(ad);
@@ -102,7 +118,7 @@ function pencereCiz() {
     p.classList.toggle("kapali", kapali);
     const d = p.querySelector(".katla");
     d.setAttribute("aria-expanded", !kapali);
-    d.setAttribute("aria-label", (kapali ? m.ac : m.kapatPencere) + ": " + m[{harita: "fetih", kasa: "kasalar", ordu: "ordu", esya: "envanter", lider: "liderlik", profil: "profil", ayar: "ayarlar"}[ad]]);
+    d.setAttribute("aria-label", (kapali ? m.ac : m.kapatPencere) + ": " + m[{harita: "fetih", kasa: "kasalar", ordu: "ordu", esya: "envanter", devlet: "devletYazi", lider: "liderlik", profil: "profil", ayar: "ayarlar"}[ad]]);
   });
   for (const id of ["canta", "koleksiyon"]) {
     al(id).hidden = gorunum.liste !== id;
@@ -113,11 +129,13 @@ function pencereCiz() {
   al("hesapYeri").hidden = !dar.matches;
 }
 let anaKayma = 0; // ana menüye dönünce kaldığı yerden devam eder
-function sekmeAc(ad) {
-  const ana = document.querySelector("main"), once = document.body.dataset.sekme;
+function sekmeAc(ad, geri) {
+  const ana = document.querySelector("main"), veri = document.body.dataset, once = veri.sekme;
+  const yer = () => dar.matches ? veri.sekme : veri.yan, onceYer = yer();
   if (once === "dunya") anaKayma = ana.scrollTop;
   document.body.dataset.sekme = ad;
   if (YAN.includes(ad)) document.body.dataset.yan = ad;
+  if (once && !geri) Gecmis.sekme(onceYer, yer());
   document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-current", b.dataset.ac === ad));
   document.querySelectorAll(".yanSekme button").forEach(b => b.setAttribute("aria-current", b.dataset.ac === document.body.dataset.yan));
   if (window.Bulut) {
@@ -127,8 +145,18 @@ function sekmeAc(ad) {
   if (once !== ad) ana.scrollTop = ad === "dunya" ? anaKayma : 0;
   if (ad === "esya") yeniSayisi = 0;
   rozetCiz();
+  if (o) Devlet.ciz();
+  // Yeni pencere, menüdeki yönünden kayarak gelir
+  if (once && once !== ad && dar.matches && !azHareket.matches) {
+    const s = [...document.querySelectorAll("nav button")].map(b => b.dataset.ac);
+    const yon = Math.sign(s.indexOf(ad) - s.indexOf(once));
+    ana.animate([{transform: `translateX(${yon * 22}%)`, opacity: 0.3}, {transform: "none", opacity: 1}], {duration: 190, easing: "cubic-bezier(.2,.8,.3,1)"});
+  }
 }
+let ayarBirak = null;
 function ayarAc(ac) {
+  if (ac && !ayarBirak) ayarBirak = Gecmis.katman(() => { ayarBirak = null; ayarAc(false); });
+  else if (!ac && ayarBirak) { ayarBirak(); ayarBirak = null; }
   document.body.classList.toggle("ayarAcik", ac);
   al("ayarAc").setAttribute("aria-expanded", ac);
 }
@@ -174,7 +202,7 @@ addEventListener("keydown", e => {
   ayarAc(false);
   sekmeAc("dunya");
 });
-dar.addEventListener("change", () => { ayarAc(false); sekmeAc("dunya"); pencereCiz(); cantaCiz(); });
+dar.addEventListener("change", () => { ayarAc(false); Gecmis.temizle(); delete document.body.dataset.sekme; sekmeAc("dunya"); pencereCiz(); cantaCiz(); });
 
 // ---------- Ana ekran ----------
 Cizim.kur();
@@ -183,7 +211,10 @@ const dugmeler = BIRLIK_SIRASI.map(i => {
   d.type = "button";
   d.innerHTML = `${Cizim.birlik(i)}<b></b><em></em><small><svg class="ik"><use href="#ik-altin"/></svg> <span></span></small><small><svg class="ik"><use href="#ik-guc"/></svg> <span></span></small>`;
   d.onclick = () => {
-    if (duruyor || !Kayit.askerAl(i)) return;
+    if (duruyor || !o) return;
+    const n = gorunum.adet === "max" ? enCok(Kayit.canli(), i) : gorunum.adet;
+    if (!Kayit.askerAl(i, n)) return;
+    d.animate([{filter: "brightness(1.7)"}, {filter: "none"}], 220);
     o = Kayit.canli();
     Bulut.iste();
     ciz();
@@ -191,6 +222,18 @@ const dugmeler = BIRLIK_SIRASI.map(i => {
   al("market").appendChild(d);
   return d;
 });
+
+// Tek seferde 1, 10 ya da paranın yettiği kadar asker
+const adetCiz = () => al("adet").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.adet === String(gorunum.adet)));
+al("adet").onclick = e => {
+  const a = e.target.closest("button")?.dataset.adet;
+  if (!a) return;
+  gorunum.adet = a === "max" ? a : Number(a);
+  gorunumKaydet();
+  adetCiz();
+  ciz();
+};
+adetCiz();
 
 let cizilenKasa = -1;
 function kasalariCiz() {
@@ -209,7 +252,6 @@ function kasalariCiz() {
 function ciz() {
   if (!o) return;
   const g = o.guc, bitti = fethedildi(o), sure = kasaSuresi(o);
-  al("unvan").textContent = m.unvan[unvanlar.filter(u => o.yuzde >= u[0]).length - 1];
   al("dunya").innerHTML = m.dunya(bitti ? oran(100) : yuzdeYaz(o.yuzde));
   al("dolu").style.width = o.yuzde + "%";
   Harita.ciz(o.yuzde);
@@ -224,16 +266,22 @@ function ciz() {
   al("sure").textContent = m.sonraki(Math.max(0, Math.ceil(sure - o.sayac / 15000)));
   al("kasaDolu").style.width = Math.min(100, o.sayac / 150 / sure) + "%";
   dugmeler.forEach((d, s) => {
-    const i = BIRLIK_SIRASI[s], f = fiyat(o, i);
-    d.children[1].textContent = m.birlik[i];
+    const i = BIRLIK_SIRASI[s], n = gorunum.adet === "max" ? Math.max(1, enCok(o, i)) : gorunum.adet, f = topluFiyat(o, i, n);
+    d.children[1].textContent = m.birlik[i] + (n > 1 ? " +" + n : "");
     d.children[2].textContent = yaz(o.ordu[i]);
     d.children[3].lastChild.textContent = yaz(Math.ceil(f));
     d.children[4].lastChild.textContent = yaz(birlikler[i][2]);
-    d.disabled = o.para < f;
+    d.disabled = !alinir(o, i, n);
+    d.style.setProperty("--pay", Math.min(100, o.para / f * 100).toFixed(1) + "%"); // paranın ne kadarı birikti
   });
   kasalariCiz();
   rozetCiz();
   profilSay();
+  Devlet.ciz();
+  if (al("haritaTam").open) {
+    al("tamYuzde").innerHTML = m.dunya(bitti ? oran(100) : yuzdeYaz(o.yuzde));
+    al("tamKalan").textContent = Devlet.kalan();
+  }
 }
 
 let bildirimSaati;
@@ -256,7 +304,7 @@ function raporla(once, sonra) {
     [Cizim.kasa(), m.kasa, yaz(sonra.kasa - once.kasa)],
     ['<svg class="cizim"><use href="#ik-dunya"/></svg>', m.fetih, oran(sonra.yuzde - once.yuzde, 3)]].map(([i, ad, n]) =>
     `<li><span>${i}</span>${ad}<b>+${n}</b></li>`).join("");
-  if (!al("rapor").open) al("rapor").showModal();
+  pencereAc(al("rapor"), true);
 }
 
 function guncelle() {
@@ -293,6 +341,7 @@ addEventListener("pagehide", () => window.Bulut && Bulut.yedekle());
 // Sunucudan kayıt geldi: oyun başlar
 function oyunAcildi() {
   const once = Bulut.kisi();
+  Devlet.yeniHesap();
   o = Kayit.canli();
   beklemeEkrani("");
   duraklat(false);
@@ -431,7 +480,7 @@ async function kasaBaslat() {
   al("cark").hidden = false;
   al("sonuc").innerHTML = "";
   dugmeleriYaz(true);
-  if (!pencere.open) pencere.showModal();
+  pencereAc(pencere);
   kasalariCiz();
   donen = {sonuc, kare: 0};
   if (azHareket.matches) return kasaBitir();
@@ -482,7 +531,7 @@ async function hepsiniAc() {
   al("tekrar").hidden = true;
   al("kapat").textContent = m.dur;
   al("sonuc").innerHTML = `<h3 id="ilerleme"></h3><div class="bar genis"><div id="acilisDolu"></div></div>`;
-  if (!pencere.open) pencere.showModal();
+  pencereAc(pencere);
   while (adet < hedef && !dur) {
     const s = await kasaCek();
     if (!s) break;
@@ -521,7 +570,14 @@ pencere.addEventListener("cancel", e => {
   if (cekiyor) { e.preventDefault(); dur = true; }
   else if (donen) { e.preventDefault(); kasaBitir(); }
 });
-pencere.addEventListener("close", () => { dur = true; if (donen) kasaBitir(); });
+pencere.addEventListener("close", () => {
+  dur = true;
+  if (!donen) return;
+  // Dönerken geri tuşuyla kapandı: çıkan eşya yine de söylensin
+  const {i, t} = donen.sonuc;
+  kasaBitir();
+  bildir(m.kasaCikti(m.nadir[i] + " " + m.tur[t]));
+});
 
 al("sifir").onclick = async () => {
   if (duruyor || !confirm(m.silinsin)) return;
@@ -533,6 +589,18 @@ al("sifir").onclick = async () => {
 al("yenile").onclick = () => location.reload();
 
 Harita.kur(al("harita"));
+const tamHarita = Harita.kur(al("buyukHarita"), true);
+al("haritaAc").onclick = al("harita").onclick = () => {
+  if (!o) return;
+  pencereAc(al("haritaTam"));
+  tamHarita.basa();
+  ciz();
+};
+al("haritaKapat").onclick = () => al("haritaTam").close();
+al("yakin").onclick = () => tamHarita.yakinlas(1.5);
+al("uzak").onclick = () => tamHarita.yakinlas(1 / 1.5);
+al("tumHarita").onclick = () => tamHarita.tumu();
+al("unvan").onclick = () => sekmeAc("devlet");
 al("raporKapat").onclick = () => al("rapor").close();
 al("baskent").style.left = Harita.baskent[0] + "%";
 al("baskent").style.top = Harita.baskent[1] + "%";

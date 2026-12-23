@@ -34,12 +34,12 @@ service cloud.firestore {
     }
     function gelir(o) {
       return o.yuzde >= 100 ? 0.0
-        : (30 + 1.8 * math.pow(o.guc, 0.6)) * (1 + o.ab / 100.0);
+        : (45 + 2.7 * math.pow(o.guc, 0.6)) * (1 + o.ab / 100.0);
     }
     function fetih(o) {
       return (o.guc <= 100000000.0 ? math.pow(o.guc, 0.2)
         : 39.810717055349734 * math.pow(o.guc / 100000000.0, 0.1))
-        * 0.000000002 * (1 - o.yuzde / 200.0);
+        * 0.000000003 * (1 - o.yuzde / 200.0);
     }
     // ek: tekrar gelen eşyaların saniye karşılığı, k: açılan kasa
     function ilerleme(n, o, ek, k) {

@@ -39,10 +39,9 @@ const Kayit = (() => {
       sonTik = t;
       if (gorunur && gecen < 30000) aktif += gecen;
     },
-    askerAl(i) {
-      const c = canli();
-      if (fiyat(c, i) * (1 + 1e-9) + 0.01 > c.para) return false;
-      bekle.alim[i]++;
+    askerAl(i, n = 1) {
+      if (n < 1 || !alinir(canli(), i, n)) return false;
+      bekle.alim[i] += n;
       return true;
     },
     // null: kasa yok, "bekle": sunucudan yeni tohum bekleniyor

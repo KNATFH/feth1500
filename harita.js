@@ -74,44 +74,111 @@ const Harita = (() => {
   }
   noktalar.sort((a, b) => a[2] - b[2]);
 
-  let tuval, cizim, sonYuzde = 0, sonAnahtar = "";
+  const YENI = "#ff6a3d", BIZIM = "#e02a24", KARA = "#b39a62", KARA2 = "#a58c56";
+  const gorunumler = [];
+  let sonYuzde = 0;
 
-  function ciz(yuzde) {
-    sonYuzde = yuzde;
-    const en = tuval.clientWidth;
-    if (!en) return;
-    const oran = Math.min(window.devicePixelRatio || 1, 2);
+  function gorunumCiz(v) {
+    const {el, c} = v, en = el.clientWidth, boy = v.buyuk ? el.clientHeight : en * SATIR / SUTUN;
+    if (!en || !boy) return;
+    const yuzde = sonYuzde, oran = Math.min(window.devicePixelRatio || 1, 2);
     const tam = yuzde / 100 * noktalar.length;
     // En az bir nokta bizim; son nokta ancak %100'de kızarır
     const kirmizi = yuzde >= 100 ? noktalar.length
       : Math.min(noktalar.length - 1, Math.max(1, Math.floor(tam)));
     const kismi = kirmizi === 1 ? Math.min(1, tam) : tam - kirmizi;
-    const anahtar = [en, oran, kirmizi, kismi.toFixed(1)].join();
-    if (anahtar === sonAnahtar) return;
-    sonAnahtar = anahtar;
+    if (v.buyuk) sinirla(v, en, boy);
+    const anahtar = [en, boy, oran, kirmizi, kismi.toFixed(1), v.z, v.x, v.y].join();
+    if (anahtar === v.anahtar) return;
+    v.anahtar = anahtar;
 
-    tuval.width = Math.round(en * oran);
-    tuval.height = Math.round(tuval.width * SATIR / SUTUN);
-    const b = tuval.width / SUTUN, d = b * 0.84;
-    const sinir = yuzde >= 100 ? 0 : Math.ceil(Math.sqrt(kirmizi) * 1.5);
+    el.width = Math.round(en * oran);
+    el.height = Math.round(boy * oran);
+    const b = v.buyuk ? v.z * oran : el.width / SUTUN, ox = v.buyuk ? v.x * oran : 0, oy = v.buyuk ? v.y * oran : 0;
+    const d = b * 0.86, sinir = yuzde >= 100 ? 0 : Math.ceil(Math.sqrt(kirmizi) * 1.5);
     noktalar.forEach(([k, s], i) => {
-      cizim.fillStyle = i < kirmizi - sinir ? "#c81e1e"
-        : i < kirmizi ? "#ff4d2e" : "#6b5a48";
-      cizim.fillRect(k * b, s * b, d, d);
+      const x = ox + k * b, y = oy + s * b;
+      if (x < -b || y < -b || x > el.width || y > el.height) return;
+      c.fillStyle = i < kirmizi - sinir ? BIZIM : i < kirmizi ? YENI : (k + s) % 2 ? KARA : KARA2;
+      c.fillRect(x, y, d, d);
       if (i === kirmizi && kismi > 0) {
-        cizim.globalAlpha = Math.min(1, kismi);
-        cizim.fillStyle = "#ff4d2e";
-        cizim.fillRect(k * b, s * b, d, d);
-        cizim.globalAlpha = 1;
+        c.globalAlpha = Math.min(1, kismi);
+        c.fillStyle = YENI;
+        c.fillRect(x, y, d, d);
+        c.globalAlpha = 1;
       }
     });
+    if (!v.buyuk) return;
+    // Başkent
+    const [bx, by] = baskentHucre;
+    c.lineWidth = 2.5 * oran;
+    c.strokeStyle = "#ffe27a";
+    c.beginPath();
+    c.arc(ox + bx * b, oy + by * b, Math.max(6 * oran, b * 0.9), 0, 7);
+    c.stroke();
+  }
+  const baskentHucre = [(BASKENT[0] + 180) / ADIM, (UST - BASKENT[1]) / ADIM];
+
+  // z: bir noktanın kaç piksel olduğu, x/y: haritanın sol üst köşesi
+  const enKucuk = (en, boy) => Math.min(en / SUTUN, boy / SATIR);
+  function sinirla(v, en, boy) {
+    const az = enKucuk(en, boy);
+    if (!v.z) { // açılış: telefonda da rahat görünsün diye başkentin çevresi
+      v.z = Math.max(az, Math.min(boy * 0.75 / SATIR, az * 3));
+      v.x = en / 2 - baskentHucre[0] * v.z;
+      v.y = boy / 2 - baskentHucre[1] * v.z;
+    }
+    v.z = Math.max(az, Math.min(az * 14, v.z));
+    const kenar = (yer, ekran, uzun) => uzun <= ekran ? (ekran - uzun) / 2 : Math.max(ekran - uzun, Math.min(0, yer));
+    v.x = kenar(v.x, en, SUTUN * v.z);
+    v.y = kenar(v.y, boy, SATIR * v.z);
   }
 
-  function kur(el) {
-    tuval = el;
-    cizim = el.getContext("2d");
-    el.style.aspectRatio = SUTUN + " / " + SATIR;
-    new ResizeObserver(() => ciz(sonYuzde)).observe(el);
+  function ciz(yuzde) {
+    sonYuzde = yuzde;
+    gorunumler.forEach(gorunumCiz);
+  }
+  function kur(el, buyuk) {
+    const v = {el, c: el.getContext("2d"), buyuk, z: 0, x: 0, y: 0, anahtar: ""};
+    gorunumler.push(v);
+    if (!buyuk) el.style.aspectRatio = SUTUN + " / " + SATIR;
+    new ResizeObserver(() => gorunumCiz(v)).observe(el);
+    if (!buyuk) return;
+
+    let bekliyor = false;
+    const yenile = () => {
+      if (bekliyor) return;
+      bekliyor = true;
+      requestAnimationFrame(() => { bekliyor = false; gorunumCiz(v); });
+    };
+    // (px, py) noktası yerinde kalarak yakınlaşır
+    const yakinlas = (kat, px = el.clientWidth / 2, py = el.clientHeight / 2) => {
+      const az = enKucuk(el.clientWidth, el.clientHeight), z = Math.max(az, Math.min(az * 14, v.z * kat));
+      v.x = px - (px - v.x) * z / v.z;
+      v.y = py - (py - v.y) * z / v.z;
+      v.z = z;
+      yenile();
+    };
+    const parmak = new Map();
+    const yer = e => { const k = el.getBoundingClientRect(); return [e.clientX - k.left, e.clientY - k.top]; };
+    el.addEventListener("pointerdown", e => { try { el.setPointerCapture(e.pointerId); } catch (h) {} parmak.set(e.pointerId, yer(e)); });
+    el.addEventListener("pointermove", e => {
+      const once = parmak.get(e.pointerId);
+      if (!once) return;
+      const simdi = yer(e), oteki = [...parmak].find(([id]) => id !== e.pointerId);
+      parmak.set(e.pointerId, simdi);
+      if (oteki) {
+        const [qx, qy] = oteki[1], u = ([a, b]) => Math.max(1, Math.hypot(a - qx, b - qy));
+        yakinlas(u(simdi) / u(once), qx, qy);
+      } else {
+        v.x += simdi[0] - once[0];
+        v.y += simdi[1] - once[1];
+        yenile();
+      }
+    });
+    for (const ad of ["pointerup", "pointercancel"]) el.addEventListener(ad, e => parmak.delete(e.pointerId));
+    el.addEventListener("wheel", e => { e.preventDefault(); yakinlas(Math.exp(-e.deltaY * 0.0015), ...yer(e)); }, {passive: false});
+    return {yakinlas, tumu() { v.z = 0.001; yenile(); }, basa() { v.z = 0; parmak.clear(); yenile(); }};
   }
 
   return {kur, ciz, noktaSayisi: noktalar.length,
