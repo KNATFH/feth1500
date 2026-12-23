@@ -32,8 +32,13 @@ function oku(d) { // sunucudan gelen kayıt
   if (d.zaman) Kayit.saat(d.zaman.toMillis());
 }
 async function sunucudanOku(uid) {
-  const b = await db.getDocFromServer(oyunBelgesi(uid));
-  return b.exists() ? b.data() : null;
+  for (let n = 0; n < 20; n++) {
+    const b = await db.getDocFromServer(oyunBelgesi(uid)), d = b.exists() ? b.data() : null;
+    // Yazma sürerken sunucu saatleri boş gelir: kesinleşmiş kayıt beklenir
+    if (!d || !b.metadata.hasPendingWrites && d.zaman && d.tohum) return d;
+    await bekle(200);
+  }
+  throw Error("kayıt kesinleşmedi");
 }
 
 async function gonder(adim) {
@@ -224,7 +229,7 @@ function dinle() {
   dinleme = db.onSnapshot(oyunBelgesi(), {includeMetadataChanges: true}, b => {
     if (!b.exists() || b.metadata.hasPendingWrites || b.metadata.fromCache) return;
     const d = b.data();
-    if (d.sira < belge.sira) return;
+    if (!d.zaman || !d.tohum || !belge || d.sira < belge.sira) return;
     if (d.oturum !== oturum) return devret();
     oku(d);
   }, e => console.warn("Dinleme hatası:", e));
