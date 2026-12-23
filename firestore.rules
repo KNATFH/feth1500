@@ -156,7 +156,7 @@ service cloud.firestore {
       let k = eski.size();
       return n.acik == [] && n.gun is int && n.gun >= o.get('gun', 0)
         && n.gun <= gunu(request.time.toMillis()) && n.gun >= gunu(request.time.toMillis() - 120000)
-        && n.odul.size() == k + 1 && n.odul[0:k] == eski
+        && n.odul.size() == k + 1 && (k == 0 || n.odul[0:k] == eski)
         && n.odul[k] in [0, 1, 2] && !(n.odul[k] in eski)
         && ilerleme(n, o, 600, -15, 1.000000001);
     }
