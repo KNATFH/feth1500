@@ -34,18 +34,18 @@ service cloud.firestore {
     }
     function gelir(o) {
       return o.yuzde >= 100 ? 0.0
-        : (60 + 3.6 * math.pow(o.guc, 0.6)) * (1 + o.ab / 100.0);
+        : (120 + 7.2 * math.pow(o.guc, 0.6)) * (1 + o.ab / 100.0);
     }
     function fetih(o) {
       return (o.guc <= 100000000.0 ? math.pow(o.guc, 0.2)
         : 39.810717055349734 * math.pow(o.guc / 100000000.0, 0.1))
-        * 0.000000004 * (1 - o.yuzde / 200.0);
+        * 0.000000008 * (1 - o.yuzde / 200.0);
     }
-    // ek: tekrar gelen eşyaların saniye karşılığı, k: açılan kasa (eksi: ödül
-    // kasası), kat: paraya dönüştürmede altının kaç katına çıktığı
-    function ilerleme(n, o, ek, k, kat) {
+    // ek: tekrar gelen eşyaların, ödülün ya da dönüştürmenin saniye karşılığı,
+    // k: açılan kasa (eksi: ödül kasası)
+    function ilerleme(n, o, ek, k) {
       let kazanc = gelir(o) * ((n.a + n.b / 10.0) / 1000.0 + ek);
-      let ust = (o.para + kazanc) * kat + 0.001;
+      let ust = (o.para + kazanc) * 1.000000001 + 0.001;
       let boy = o.yuzde >= 100 ? 150000 : 300000;
       return zamanUygun(n, o)
         && n.para >= 0 && n.para <= ust - (n.harc - o.harc)
@@ -97,7 +97,7 @@ service cloud.firestore {
         && n.esya == n.kol.size() + (n.ultra ? 1 : 0)
         && (n.gb - o.gb - (ultra ? 100 : 0)) * 100000000 == v - v % 100000000
         && (n.ab - o.ab - (ultra ? 30 : 0)) * 20000 == v % 100000000 - v % 10000
-        && ilerleme(n, o, v % 10000, k, 1.000000001);
+        && ilerleme(n, o, v % 10000, k);
     }
 
     // ---------- Asker alma ----------
@@ -123,18 +123,18 @@ service cloud.firestore {
       return n.ordu.size() == 12
         && n.ham == hamGuc(n.ordu)
         && bedelTutar(n.harc, toplamBedel(n.ordu, o.ordu))
-        && ilerleme(n, o, 0, 0, 1.000000001);
+        && ilerleme(n, o, 0, 0);
     }
 
     // ---------- Paraya dönüştürme ----------
     // Bir nadirliğin her eşyasından en az 2 tane varsa her birinden 1 tane gider,
-    // karşılığında paranın yüzdesi kadar altın gelir. n.acik[0]: hangi nadirlik.
+    // karşılığında y dakikalık altın kazancı gelir. n.acik[0]: hangi nadirlik.
     // Adetler hiç 0 olmaz; kayıttaki bütün adetler 1 ya da daha büyüktür.
     function cevirAdimi(n, o) {
       let i = n.acik[0];
       let e = string(i) + '-';
       let s = [22, 18, 15, 11, 9, 7, 6, 5, 4, 3][i];
-      let y = [5, 8, 12, 19, 23, 30, 40, 80, 199, 999][i];
+      let y = [3, 5, 7, 11, 14, 18, 24, 48, 120, 300][i]; // dakika
       let k = n.kol;
       let p = o.kol;
       return n.acik.size() == 1 && k.size() == p.size() && !k.values().hasAny([0, -1])
@@ -145,7 +145,7 @@ service cloud.firestore {
         && (s <= 12 || k[e + '12'] == p[e + '12'] - 1) && (s <= 13 || k[e + '13'] == p[e + '13'] - 1) && (s <= 14 || k[e + '14'] == p[e + '14'] - 1) && (s <= 15 || k[e + '15'] == p[e + '15'] - 1)
         && (s <= 16 || k[e + '16'] == p[e + '16'] - 1) && (s <= 17 || k[e + '17'] == p[e + '17'] - 1) && (s <= 18 || k[e + '18'] == p[e + '18'] - 1) && (s <= 19 || k[e + '19'] == p[e + '19'] - 1)
         && (s <= 20 || k[e + '20'] == p[e + '20'] - 1) && (s <= 21 || k[e + '21'] == p[e + '21'] - 1)
-        && ilerleme(n, o, 0, 0, 1.000000001 * (1 + y / 100.0));
+        && ilerleme(n, o, y * 60, 0);
     }
 
     // ---------- Günlük görev ödülü ----------
@@ -159,7 +159,7 @@ service cloud.firestore {
         && n.gun <= gunu(request.time.toMillis()) && n.gun >= gunu(request.time.toMillis() - 120000)
         && n.odul.size() == k + 1 && (k == 0 || n.odul[0:k] == eski)
         && n.odul[k] in [0, 1, 2] && !(n.odul[k] in eski)
-        && ilerleme(n, o, 600, -15, 1.000000001);
+        && ilerleme(n, o, 600, -15);
     }
 
     // ---------- Başlangıç ----------

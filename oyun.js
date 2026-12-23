@@ -81,13 +81,14 @@ const grupKutu = (g, i, sahip, ic) => `<details class="grup" data-g="${g + i}" s
 // Bir nadirliğin her eşyasından en az 2 tane olunca açılan düğme; biriktikçe kaç tane kaldığını yazar
 let cevriliyor = -1;
 function cevirKutu(i) {
+  if (fethedildi(o)) return ""; // dünya bitince altın üretimi yok, eşyalar boşa gitmesin
   const n = cevirSayisi(o, i), h = turSayisi(i);
   if (n < h) return `<p class="cevirNot" style="--renk:${nadir[i][2]}">${m.cevirKalan(n, h)}</p>`;
   return `<button type="button" class="cevir" data-cevir="${i}" style="--renk:${nadir[i][2]}"${cevriliyor >= 0 ? " disabled" : ""}>
-    <svg class="ik"><use href="#ik-altin"/></svg><b>${m.cevir}<i>${m.cevirHak(cevirHakki(o, i))}</i></b><span>${m.cevirPay(oran(CEVIR[i]), yaz(o.para * CEVIR[i] / 100))}</span></button>`;
+    <svg class="ik"><use href="#ik-altin"/></svg><b>${m.cevir}<i>${m.cevirHak(cevirHakki(o, i))}</i></b><span>${m.cevirPay(sureYaz(CEVIR[i] * 60), yaz(cevirAltin(o, i)))}</span></button>`;
 }
 async function cevir(i) {
-  if (duruyor || cevriliyor >= 0 || !cevrilir(Kayit.canli(), i)) return;
+  if (duruyor || cevriliyor >= 0 || fethedildi(o) || !cevrilir(Kayit.canli(), i)) return;
   cevriliyor = i;
   cantaCiz();
   const resimler = esyaAdlari(i).map(k => Cizim.kucuk(...k.split("-")));
@@ -95,7 +96,7 @@ async function cevir(i) {
     const altin = await Bulut.cevir(i);
     cevriliyor = -1;
     guncelle();
-    kutla({baslik: m.cevrildi(m.nadir[i], oran(CEVIR[i])), alt: m.ekAltin(yaz(altin)), resimler, renk: nadir[i][2]});
+    kutla({baslik: m.cevrildi(m.nadir[i], sureYaz(CEVIR[i] * 60)), alt: m.ekAltin(yaz(altin)), resimler, renk: nadir[i][2]});
   } catch (e) {
     cevriliyor = -1;
     if (!atildi) bildir(m.kayitHata);
@@ -316,7 +317,7 @@ function ciz() {
   Gorev.ciz();
   document.querySelectorAll("[data-cevir] span").forEach(s => {
     const i = Number(s.parentElement.dataset.cevir);
-    s.textContent = m.cevirPay(oran(CEVIR[i]), yaz(o.para * CEVIR[i] / 100));
+    s.textContent = m.cevirPay(sureYaz(CEVIR[i] * 60), yaz(cevirAltin(o, i)));
   });
   if (al("haritaTam").open) {
     al("tamYuzde").innerHTML = m.dunya(bitti ? oran(100) : yuzdeYaz(o.yuzde));

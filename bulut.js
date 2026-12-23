@@ -378,7 +378,7 @@ window.Bulut = {
   cevir: i => ozelGonder("c", y => {
     y.kol = Object.assign({}, y.kol);
     esyaAdlari(i).forEach(k => { y.kol[k]--; });
-    y.para = Math.min(1e100, y.para * (1 + CEVIR[i] / 100));
+    y.para += cevirAltin(y, i);
     y.acik = [i];
   }),
   // Bugün ödülü alınan görevlerin yerleri
