@@ -142,21 +142,32 @@ service cloud.firestore {
     }
 
     // Hile koruması gelmeden önceki bulut kaydı (artık değiştirilemez)
-    function eskiYol(uid) { return /databases/$(database)/documents/oyuncular/$(uid); }
-    function adet(s, i) { return s.split(',' + i + '-').size() - 1; }
+    // İstek başına 1000 işlem sınırı var: iki bonus tek sayıda toplanır
+    // (güç * 1000 + altın * 2; altının iki katı hiçbir zaman 1000'e ulaşmaz)
     function eskiBonus(n, s) {
-      let c = [adet(s, '0'), adet(s, '1'), adet(s, '2'), adet(s, '3'), adet(s, '4'),
-        adet(s, '5'), adet(s, '6'), adet(s, '7'), adet(s, '8'), adet(s, '9')];
-      return n.gb == c[0] + c[1] * 2 + c[2] * 3 + c[3] * 5 + c[4] * 7 + c[5] * 10 + c[6] * 14
-          + c[7] * 20 + c[8] * 30 + c[9] * 50 + (n.ultra ? 100 : 0)
-        && n.ab == c[0] * 0.5 + c[1] * 0.5 + c[2] + c[3] * 1.5 + c[4] * 2 + c[5] * 3 + c[6] * 4
-          + c[7] * 6 + c[8] * 9 + c[9] * 15 + (n.ultra ? 30 : 0);
+      return n.gb is int && n.ab >= 0 && n.ab < 500
+        && n.gb * 1000 + n.ab * 2 == s.split(',0-').size() * 1001 + s.split(',1-').size() * 2001
+          + s.split(',2-').size() * 3002 + s.split(',3-').size() * 5003 + s.split(',4-').size() * 7004
+          + s.split(',5-').size() * 10006 + s.split(',6-').size() * 14008 + s.split(',7-').size() * 20012
+          + s.split(',8-').size() * 30018 + s.split(',9-').size() * 50030 - 142085
+          + (n.ultra ? 100060 : 0);
+    }
+    function eskiBedel(o) {
+      return (20 * math.pow(1.07, o[0]) + 120 * math.pow(1.07, o[1]) + 900 * math.pow(1.07, o[2])
+        + 8000 * math.pow(1.07, o[3]) + 75000 * math.pow(1.07, o[4]) + 700000 * math.pow(1.07, o[5])
+        + 7000000 * math.pow(1.07, o[6]) + 75000000 * math.pow(1.07, o[7]) + 25000 * math.pow(1.07, o[8])
+        + 2300000 * math.pow(1.07, o[9]) + 900000000 * math.pow(1.07, o[10])
+        + 12000000000 * math.pow(1.07, o[11]) - 12985109040) / 0.07;
+    }
+    // Büyük sayılar birbirini götürürken oluşan yuvarlama payı: binde bir altın
+    function eskiBedelTutar(harc, t) {
+      return harc >= 0 && harc >= t * 0.999999999999 - 0.001 && harc <= t * 1.000000000001 + 0.001;
     }
     function eskiden(n, k) {
       return alanlar(n)
         && n.para == k.para && n.maxPara == k.para && n.yuzde == k.yuzde
         && n.ordu == k.ordu.concat([0, 0, 0, 0])[0:12]
-        && n.ham == hamGuc(n.ordu) && bedelTutar(n.harc, toplamBedel(n.ordu, n.ordu))
+        && n.ham == hamGuc(n.ordu) && eskiBedelTutar(n.harc, eskiBedel(n.ordu))
         && n.kol == k.kol && n.ultra == (n.kol.size() == 100)
         && n.esya == n.kol.size() + (n.ultra ? 1 : 0)
         && eskiBonus(n, ',' + n.kol.keys().join(','))
@@ -201,7 +212,7 @@ service cloud.firestore {
       return n.sira == 1 && n.oturum is string && n.oturum.size() <= 40
         && profilUygun(n)
         && (n.tur == 's' ? sifirdan(n)
-          : n.tur == 'e' ? eskiden(n, get(eskiYol(uid)).data.kayit)
+          : n.tur == 'e' ? eskiden(n, get(/databases/$(database)/documents/oyuncular/$(uid)).data.kayit)
           : n.tur == 't' && !misafir() && misafirden(n));
     }
 

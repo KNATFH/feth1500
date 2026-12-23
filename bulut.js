@@ -137,6 +137,13 @@ async function sunucuSaati() {
   } catch (e) {}
   return Date.now() - 2000;
 }
+// Yeniden denerken aynı isim bir daha sorulmaz
+let yazilanIsim = {};
+async function isimAl() {
+  const uid = kullanici.uid;
+  if (yazilanIsim.uid !== uid) yazilanIsim = {uid, isim: await isimSor()};
+  return yazilanIsim.isim;
+}
 async function yeniKayit(profil) {
   const simdi = await sunucuSaati();
   let tur = "s", alan = yeniOyun(simdi);
@@ -154,7 +161,7 @@ async function baglan() {
   let d = await sunucudanOku();
   if (tasinacak && !misafirMi()) d = await misafiriTasi(d);
   if (!d) {
-    const isim = misafirMi() ? misafirAdi() : await isimSor();
+    const isim = misafirMi() ? misafirAdi() : await isimAl();
     await yeniKayit({isim, bio: "", resim: 0});
     d = await sunucudanOku();
   }
@@ -217,7 +224,8 @@ function basla() {
       try { await baglan(); return true; }
       catch (e) {
         console.warn("Bağlantı hatası:", e);
-        beklemeEkrani(e.code === "resource-exhausted" ? m.sunucuDolu : m.baglanamadi);
+        beklemeEkrani(e.code === "resource-exhausted" ? m.sunucuDolu
+          : e.code === "permission-denied" ? m.reddedildi : m.baglanamadi);
         await bekle(Math.min(30000, 2000 * 2 ** n));
       }
     }
@@ -233,7 +241,7 @@ async function misafiriTasi(d) {
   const g = await sunucudanOku(kaynak);
   if (!g) return d;
   const profil = d ? {isim: d.isim, bio: d.bio, resim: d.resim, oturum: d.oturum}
-    : {isim: await isimSor(), bio: "", resim: 0, oturum};
+    : {isim: await isimAl(), bio: "", resim: 0, oturum};
   await db.setDoc(oyunBelgesi(), veri(Object.assign({}, g, profil), {tur: "t"}, d ? d.sira + 1 : 1));
   // Misafir kaydı artık bu hesapta; tabloda iki kez görünmesin
   await db.deleteDoc(oyunBelgesi(kaynak)).catch(() => {});
