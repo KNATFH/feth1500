@@ -133,9 +133,9 @@ const fetihHizi = o => fethedildi(o) ? 0
 // Kasadan çıkacak eşya: sunucunun önceden yazdığı tohum (ms) ve kasanın sırası
 // belirler. Math.random yok, çünkü sonucu sunucu da aynı hesapla denetler.
 const ESIK = [30000, 55000, 75000, 85000, 92000, 96000, 98500, 99500, 99900, 100000];
-// Golden Case: Efsanevi, Mitik ve Sonsuz tam 2 kat; yukarı çıktıkça artış azalır
-// (Gölge 1,8, Kadim 1,6, Altın 1,4, Gümüş 1,2), ilk üçü aynı oranda düşer
-const ESIK_ALTIN = [25700, 47100, 64300, 76300, 86100, 92500, 97000, 99000, 99800, 100000];
+// Golden Case: Sonsuz 5 kat, Mitik 4, Efsanevi 3,5; aşağı indikçe artış azalır,
+// ilk üç nadirlik aynı oranda düşer. Aynı eşikler firestore.rules altinAdimi içinde.
+const ESIK_ALTIN = [20900, 38400, 52400, 66400, 78400, 87400, 94400, 97900, 99500, 100000];
 const sansi = (i, altinMi) => {
   const e = altinMi ? ESIK_ALTIN : ESIK;
   return (e[i] - (i ? e[i - 1] : 0)) / 1000;
