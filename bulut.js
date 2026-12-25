@@ -99,7 +99,11 @@ function isle() {
       if (biten.tamam) biten.tamam();
       yedekle();
     }
-  })().finally(() => { calisiyor = null; });
+  })().finally(() => {
+    calisiyor = null;
+    // Döngü biterken eklenen adım kuyrukta beklemesin
+    if (kuyruk.length && belge && !atildi) isle();
+  });
   return calisiyor;
 }
 // Sıradaki hamleleri paketleyip gönderir
