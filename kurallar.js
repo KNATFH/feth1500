@@ -9,6 +9,8 @@ const EN_FAZLA_MS = 8 * 3600000; // oyun kapalıyken en fazla 8 saat işler
 const AKTIF_MS = 300000;       // tek kayıtta en fazla bu kadar açık süre sayılır
 const ARKA_KASA = 2;           // oyun arka plandayken/kapalıyken kasalar 2 kat yavaş
 const EN_COK_KASA = 99;        // envanterde açılmadan durabilen kasa
+const BIRLESTIR = 10;          // kaç kasa 1 Golden Case olur
+const EN_COK_ALTIN_KASA = 99;  // envanterde durabilen Golden Case
 const ARKA_ALTIN = 10;         // altın ise 10 kat yavaş gelir
 const TOHUM_KASA = 3;          // sunucu her 3 kasada bir yeni şans tohumu verir
 const FETIH_HIZI = 0.000008;  // harita kızarma hızı
@@ -62,7 +64,8 @@ const ULTRA_GUC = 100, ULTRA_ALTIN = 30;
 
 // ---------- Oyunun durumu ----------
 // Sunucudaki kaydın aynısı. ham: bonussuz güç, harc: orduya verilen toplam altın,
-// gb/ab: eşyaların güç/altın bonusu, sayac: kasa sayacı (ARKA_KASA birim = 1 ms)
+// gb/ab: eşyaların güç/altın bonusu, sayac: kasa sayacı (ARKA_KASA birim = 1 ms),
+// gk: açılmamış Golden Case
 const bedel = (i, n) => birlikler[i][1] * (Math.pow(1.07, n) - 1) / 0.07;
 const hamGuc = ordu => birlikler.reduce((t, b, i) => t + b[2] * ordu[i], 0);
 const toplamBedel = ordu => ordu.reduce((t, n, i) => t + bedel(i, n), 0);
@@ -71,7 +74,7 @@ function yeniOyun(son) {
   const ordu = birlikler.map((_, i) => i ? 0 : 10);
   return {para: 100, maxPara: 100, ordu, ham: 10, harc: toplamBedel(ordu), guc: 10,
     kol: {}, gb: 0, ab: 0, esya: 0, ultra: false, yuzde: 0.001,
-    kasa: 0, sayac: 0, acilan: 0, son, a: 0, b: 0, acik: []};
+    kasa: 0, gk: 0, sayac: 0, acilan: 0, son, a: 0, b: 0, acik: []};
 }
 
 // Hile koruması gelmeden önceki bulut kaydını yeni biçime çevirir
@@ -130,11 +133,41 @@ const fetihHizi = o => fethedildi(o) ? 0
 // Kasadan çıkacak eşya: sunucunun önceden yazdığı tohum (ms) ve kasanın sırası
 // belirler. Math.random yok, çünkü sonucu sunucu da aynı hesapla denetler.
 const ESIK = [30000, 55000, 75000, 85000, 92000, 96000, 98500, 99500, 99900, 100000];
-function cikan(ms, sira) {
+// Golden Case: Efsanevi, Mitik ve Sonsuz tam 2 kat; yukarı çıktıkça artış azalır
+// (Gölge 1,8, Kadim 1,6, Altın 1,4, Gümüş 1,2), ilk üçü aynı oranda düşer
+const ESIK_ALTIN = [25700, 47100, 64300, 76300, 86100, 92500, 97000, 99000, 99800, 100000];
+const sansi = (i, altinMi) => {
+  const e = altinMi ? ESIK_ALTIN : ESIK;
+  return (e[i] - (i ? e[i - 1] : 0)) / 1000;
+};
+function cikan(ms, sira, esik = ESIK) {
   const M = 2147483647n, n = BigInt(sira);
   const x = (BigInt(ms) % M + n * 16807n) % M, y = (x * x + n) % M, z = (y * y + x) % M;
-  const p = Number(z % 100000n), i = ESIK.findIndex(e => p < e);
+  const p = Number(z % 100000n), i = esik.findIndex(e => p < e);
   return [i, Number(z / 100000n) % turSayisi(i)];
+}
+
+// Golden Case sonucu yalnız kendi tohumuna bağlıdır. Tohum her açılışta yenilenir;
+// başka kasa açmak ya da birleştirmek sonucu değiştirmez.
+const altinCikan = ms => cikan(ms, 7, ESIK_ALTIN);
+
+// Çıkan eşyaları duruma işler, tekrar gelenlerin kaç saniyelik altın verdiğini döndürür
+function esyaEkle(y, acik) {
+  let ek = 0;
+  y.kol = Object.assign({}, y.kol);
+  for (const k of acik) {
+    const i = parseInt(k);
+    if (y.kol[k]) { y.kol[k]++; ek += nadir[i][6]; }
+    else { y.kol[k] = 1; y.gb += nadir[i][4]; y.ab += nadir[i][5]; y.esya++; }
+  }
+  if (!y.ultra && y.esya === TOPLAM_ESYA) {
+    y.ultra = true;
+    y.esya++;
+    y.gb += ULTRA_GUC;
+    y.ab += ULTRA_ALTIN;
+  }
+  y.guc = y.ham * (1 + y.gb / 100);
+  return ek;
 }
 
 // Durumu ilerletir: a ms açık, b ms kapalı süre, ardından acik eşyalarının
@@ -143,20 +176,8 @@ function ilerlet(o, a, b, acik = [], son = o.son + a + b) {
   const y = Object.assign({}, o, {a, b, acik, son}), hiz = gelir(o);
   let ek = 0;
   if (acik.length) {
-    y.kol = Object.assign({}, o.kol);
-    for (const k of acik) {
-      const i = parseInt(k);
-      if (y.kol[k]) { y.kol[k]++; ek += nadir[i][6]; }
-      else { y.kol[k] = 1; y.gb += nadir[i][4]; y.ab += nadir[i][5]; y.esya++; }
-    }
-    if (!o.ultra && y.esya === TOPLAM_ESYA) {
-      y.ultra = true;
-      y.esya++;
-      y.gb += ULTRA_GUC;
-      y.ab += ULTRA_ALTIN;
-    }
+    ek = esyaEkle(y, acik);
     y.acilan += acik.length;
-    y.guc = y.ham * (1 + y.gb / 100);
   }
   y.para = o.para + hiz * ((a + b / ARKA_ALTIN) / 1000 + ek);
   y.maxPara = Math.max(o.maxPara, y.para);

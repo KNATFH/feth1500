@@ -124,7 +124,7 @@ function ayrintiAc(d) {
     ${satirlar([["Para", tam(d.para)], ["En yüksek para", tam(d.maxPara)], ["Saniyelik kazanç", tam(gelir(d))],
       ["Güç", tam(d.guc)], ["Dünya", yuzde(d.yuzde)], ["Eşya", `${d.esya}/${TOPLAM_ESYA + 1}${d.ultra ? " (Ultra Item var)" : ""}`],
       ["Eşya bonusu", `+%${tam(d.gb)} güç, +%${d.ab.toLocaleString("tr-TR")} altın`],
-      ["Bekleyen kasa", tam(d.kasa)], ["Açılan kasa", tam(d.acilan)]])}
+      ["Bekleyen kasa", tam(d.kasa)], ["Bekleyen Golden Case", tam(d.gk || 0)], ["Açılan kasa", tam(d.acilan)]])}
     <h3>Ordu</h3>${ordu ? `<ul>${ordu}</ul>` : `<p class="soluk">Askeri yok</p>`}
     <h3>Eşyalar</h3>${esyalar || `<p class="soluk">Eşyası yok</p>`}`;
   al("ayrinti").showModal();

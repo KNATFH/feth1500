@@ -25,7 +25,7 @@ const Cizim = (() => {
     // Çark dönerken boş kart görünmesin diye resimler boş zamanda indirilir
     onYukle() {
       if (navigator.connection && navigator.connection.saveData) return;
-      const adlar = ["kasa", "ultra"];
+      const adlar = ["kasa", "altin-kasa", "ultra"];
       nadir.forEach((_, i) => { for (let t = 0; t < turSayisi(i); t++) adlar.push(i + "-" + t); });
       const sonraki = () => {
         const ad = adlar.shift();
@@ -41,6 +41,7 @@ const Cizim = (() => {
     buyuk: (i, t) => sahne(i + "-" + t, "n" + i + " dev", ""),
     ultra: () => sahne("ultra", "n9 ulu", ""),
     kasa: () => img("kasa"),
+    altinKasa: () => img("altin-kasa"),
     birlik: i => img("b" + i)
   };
 })();

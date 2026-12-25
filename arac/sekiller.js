@@ -118,6 +118,7 @@ const M = {
 };
 import {BIRLIKLER} from "./birlikler.js";
 export const SEKILLER = K => {
+  if (K === 24) K = 22; // Golden Case: aynı sandık, altın kaplama (atolye.js)
   const [g, y] = BIRLIKLER[K] ? [BIRLIKLER[K].g, BIRLIKLER[K].y] : [M[K], YON[K]];
   return ORTAK + DON(...y) + `\nvec2 map(vec3 P){ vec2 r=vec2(9.,0.); vec3 p=yerel(P); ${g}\n ${BIRLIKLER[K] ? "" : "hale(r,P/OL);"} r.x*=OL; return r; }`;
 };

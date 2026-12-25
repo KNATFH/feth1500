@@ -51,7 +51,7 @@ struct Mal{ vec3 r; float m; float p; vec3 i; float cam; vec3 em; };
 float rune(vec2 p){ vec2 c=floor(p),f=fract(p)-.5; float h=h1(c.x*7.+c.y*31.),d=abs(f.x); d=min(d,abs(f.y*.8+f.x*(h>.5?1.:-1.)*.9+(h-.5)*.5)); d=max(d,max(abs(f.x)-.3,abs(f.y)-.38)); return d; }
 Mal mal(int id,vec3 p,inout vec3 n,vec3 v){
  Mal m=Mal(vec3(.5),0.,.5,vec3(0.),0.,vec3(0.)); float f=fbm(p*5.); float bump=0.; vec3 bs=vec3(30.);
- int S=T; if(id==16){S=1;id=1;} if(id==17){m=Mal(vec3(.2,.21,.23),1.,.32,vec3(0),0.,vec3(0));bump=.06;}
+ int S=T; if(K==24){ if(id==7) id=18; else if(id==17){ m=Mal(vec3(.42,.012,.03),1.,.22,vec3(0),0.,vec3(0)); id=99; bump=.03; } } if(id==16){S=1;id=1;} if(id==17){m=Mal(vec3(.2,.21,.23),1.,.32,vec3(0),0.,vec3(0));bump=.06;}
  if(id==18||(id==2&&(T==4||T==5||T==7))){ m=Mal(vec3(1.,.7,.28),1.,T==5?.3:.16,vec3(0),0.,vec3(0)); m.r*=mix(.45,1.,smoothstep(.3,.5,f)); bump=.05; }
  else if(id==1||id==2){
   if(S==0){ float r=smoothstep(.36,.52,f+.12*ns(p*22.)); if(id==2) r=max(r,.55); m.r=mix(vec3(.36,.35,.34),mix(vec3(.33,.12,.04),vec3(.14,.06,.035),ns(p*9.)),r); m.m=1.-r; m.p=mix(.42,.95,r); bump=.35*r+.1; bs=vec3(24.); }

@@ -105,6 +105,36 @@ service cloud.firestore {
         && ilerleme(n, o, v % 10000, k, 0);
     }
 
+    // ---------- Golden Case ----------
+    // gk: açılmamış Golden Case, gt: sıradakinin tohumu. 10 kasa 1 Golden Case olur.
+    // Tohumu ilk birleştirme ve her açılış yeniler; başka hiçbir hamle değiştiremez,
+    // yoksa oyuncu iyi bir sonuç gelene kadar yeniden deneyebilirdi.
+    function birlestirAdimi(n, o) {
+      let j = n.gk - o.get('gk', 0);
+      return n.gk is int && j >= 1 && n.gk <= 99
+        && n.gt == ('gt' in o ? o.gt : request.time)
+        && n.acik == [] && ilerleme(n, o, 0, 10 * j, 0);
+    }
+    function altinAdimi(n, o) {
+      let x = (o.gt.toMillis() + 117649) % 2147483647;
+      let y = (x * x + 7) % 2147483647;
+      let z = (y * y + x) % 2147483647;
+      let p = z % 100000;
+      let i = p < 76300 ? (p < 25700 ? 0 : p < 47100 ? 1 : p < 64300 ? 2 : 3)
+        : p < 92500 ? (p < 86100 ? 4 : 5) : p < 97000 ? 6 : p < 99000 ? 7 : p < 99800 ? 8 : 9;
+      let e = string(i) + '-' + string(int((z - p) / 100000.0) % [22, 18, 15, 11, 9, 7, 6, 5, 4, 3][i]);
+      let yeni = !(e in o.kol);
+      let ultra = n.ultra && !o.ultra;
+      return o.gk >= 1 && n.gk == o.gk - 1 && n.gt == request.time
+        && n.acik == [e] && n.kol[e] == o.kol.get(e, 0) + 1
+        && n.kol.diff(o.kol).affectedKeys().hasOnly([e])
+        && n.ultra == (n.kol.size() == 100)
+        && n.esya == n.kol.size() + (n.ultra ? 1 : 0)
+        && n.gb == o.gb + (ultra ? 100 : 0) + (yeni ? [1, 2, 3, 5, 7, 10, 14, 20, 30, 50][i] : 0)
+        && n.ab == o.ab + (ultra ? 30 : 0) + (yeni ? [0.5, 0.5, 1, 1.5, 2, 3, 4, 6, 9, 15][i] : 0)
+        && ilerleme(n, o, yeni ? 0 : [2, 3, 4, 5, 6, 8, 12, 20, 40, 100][i], 0, 0);
+    }
+
     // ---------- Asker alma ----------
     // n adet birliğin toplam bedeli: fiyat * (1.07^n - 1) / 0.07
     function bedel(n, o, i, fiyat) {
@@ -177,8 +207,8 @@ service cloud.firestore {
     function alanlar(n) {
       return n.keys().hasOnly(['isim', 'bio', 'resim', 'para', 'maxPara', 'ordu', 'ham', 'harc',
           'guc', 'kol', 'gb', 'ab', 'esya', 'ultra', 'yuzde', 'kasa', 'sayac', 'acilan', 'tohum',
-          'son', 'zaman', 'a', 'b', 'acik', 'sira', 'oturum', 'tur', 'gun', 'odul'])
-        && n.keys().size() == ('gun' in n ? 29 : 27);
+          'son', 'zaman', 'a', 'b', 'acik', 'sira', 'oturum', 'tur', 'gun', 'odul', 'gk', 'gt'])
+        && n.keys().size() == 27 + ('gun' in n ? 2 : 0) + ('gk' in n ? 2 : 0);
     }
     function sifirdan(n) {
       return alanlar(n)
@@ -186,7 +216,7 @@ service cloud.firestore {
         && n.ordu == [10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
         && n.ham == 10 && n.guc == 10 && bedelTutar(n.harc, 20 * (math.pow(1.07, 10) - 1) / 0.07)
         && n.kol == {} && n.gb == 0 && n.ab == 0 && n.esya == 0 && n.ultra == false
-        && n.kasa == 0 && n.sayac == 0 && n.acilan == 0 && n.acik == [] && n.a == 0 && n.b == 0
+        && n.kasa == 0 && n.get('gk', 0) == 0 && n.sayac == 0 && n.acilan == 0 && n.acik == [] && n.a == 0 && n.b == 0
         && n.tohum == request.time && n.son is int
         && n.son <= request.time.toMillis() && n.son >= request.time.toMillis() - 600000;
     }
@@ -215,7 +245,7 @@ service cloud.firestore {
       return harc >= 0 && harc >= t * 0.999999999999 - 0.001 && harc <= t * 1.000000000001 + 0.001;
     }
     function eskiden(n, k) {
-      return alanlar(n)
+      return alanlar(n) && !('gk' in n)
         && n.para == k.para && n.maxPara == k.para && n.yuzde == k.yuzde
         && n.ordu == k.ordu.concat([0, 0, 0, 0, 0, 0])[0:14]
         && n.ham == hamGuc(n.ordu) && eskiBedelTutar(n.harc, eskiBedel(n.ordu))
@@ -244,7 +274,7 @@ service cloud.firestore {
     function guncelleme(n, o) {
       return n.tur == 'k' ? n.oturum == o.oturum
           && n.size() == o.size()
-          && !degisen(n, o).hasAny(['isim', 'bio', 'resim', 'ordu', 'ham', 'harc', 'gun', 'odul'])
+          && !degisen(n, o).hasAny(['isim', 'bio', 'resim', 'ordu', 'ham', 'harc', 'gun', 'odul', 'gk', 'gt'])
           && kasaAdimi(n, o)
         : n.tur == 'a' ? n.oturum == o.oturum
           && degisen(n, o).hasOnly(['para', 'maxPara', 'ordu', 'ham', 'harc', 'guc', 'yuzde',
@@ -255,7 +285,7 @@ service cloud.firestore {
         : n.tur == 'p' ? n.oturum == o.oturum && profilUygun(n)
           && degisen(n, o).hasOnly(['isim', 'bio', 'resim', 'zaman', 'sira', 'tur'])
         : n.tur == 's' ? n.oturum == o.oturum && sifirdan(n)
-          && !degisen(n, o).hasAny(['isim', 'bio', 'resim', 'gun', 'odul'])
+          && !degisen(n, o).hasAny(['isim', 'bio', 'resim', 'gun', 'odul', 'gt'])
         : n.tur == 'c' ? n.oturum == o.oturum
           && degisen(n, o).hasOnly(['para', 'maxPara', 'kol', 'yuzde', 'kasa', 'sayac', 'son',
             'zaman', 'a', 'b', 'acik', 'sira', 'tur'])
@@ -264,13 +294,21 @@ service cloud.firestore {
           && degisen(n, o).hasOnly(['para', 'maxPara', 'yuzde', 'kasa', 'sayac', 'son',
             'zaman', 'a', 'b', 'acik', 'sira', 'tur', 'gun', 'odul'])
           && odulAdimi(n, o)
+        : n.tur == 'm' ? n.oturum == o.oturum
+          && degisen(n, o).hasOnly(['para', 'maxPara', 'yuzde', 'kasa', 'sayac', 'son',
+            'zaman', 'a', 'b', 'acik', 'sira', 'tur', 'gk', 'gt'])
+          && birlestirAdimi(n, o)
+        : n.tur == 'x' ? n.oturum == o.oturum
+          && degisen(n, o).hasOnly(['para', 'maxPara', 'kol', 'gb', 'ab', 'esya', 'ultra', 'guc',
+            'yuzde', 'kasa', 'sayac', 'son', 'zaman', 'a', 'b', 'acik', 'sira', 'tur', 'gk', 'gt'])
+          && altinAdimi(n, o)
         : n.tur == 't' && !misafir() && misafirden(n)
           && !degisen(n, o).hasAny(['isim', 'bio', 'resim', 'oturum']);
     }
     function olusturma(n, uid) {
       return n.sira == 1 && n.oturum is string && n.oturum.size() <= 40
         && profilUygun(n)
-        && (n.tur == 's' ? sifirdan(n)
+        && (n.tur == 's' ? sifirdan(n) && !('gk' in n)
           : n.tur == 'e' ? eskiden(n, get(/databases/$(database)/documents/oyuncular/$(uid)).data.kayit)
           : n.tur == 't' && !misafir() && misafirden(n));
     }

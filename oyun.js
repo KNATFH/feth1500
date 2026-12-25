@@ -271,8 +271,12 @@ al("adet").onclick = e => {
 };
 adetCiz();
 
-let cizilenKasa = -1;
+let cizilenKasa = -1, birlesiyor = false;
 function kasalariCiz() {
+  al("altinKasa").classList.toggle("var", o.gk > 0);
+  al("altinSayi").textContent = "x" + o.gk;
+  al("altinAc").disabled = !o.gk;
+  al("birlestir").disabled = birlesiyor || o.kasa < BIRLESTIR || o.gk >= EN_COK_ALTIN_KASA;
   if (cizilenKasa === o.kasa) return;
   const goster = Math.min(o.kasa, 14);
   const yeni = cizilenKasa >= 0 && o.kasa > cizilenKasa;
@@ -549,21 +553,24 @@ let donen = null; // {sonuc, kare}
 const ultraKutla = u => u ? `<div class="ultra">${Cizim.ultra()}<b>ULTRA ITEM</b><br>
   ${m.ultra(TOPLAM_ESYA)}</div>` : "";
 
+let altinMi = false; // penceredeki Golden Case mi
 function dugmeleriYaz(donuyor) {
-  al("tekrar").hidden = donuyor || !o.kasa;
-  al("tekrar").textContent = m.tekrar(yaz(o.kasa));
+  const kalan = altinMi ? o.gk : o.kasa;
+  al("tekrar").hidden = donuyor || !kalan;
+  al("tekrar").textContent = m.tekrar(yaz(kalan));
   al("kapat").textContent = donuyor ? m.gec : m.kapat;
 }
 
+function kasaOlayi(s) {
+  Gorev.olay("ac");
+  if (s.i === 5) Gorev.olay("kadim");
+  if (s.i === 6) Gorev.olay("golge");
+}
 // Sunucu her birkaç kasada bir yeni tohum verir; gerekirse onu bekler
 async function kasaCek() {
   for (let n = 0; n < 100 && !duruyor; n++) {
     const s = Kayit.kasaAc();
-    if (s && s !== "bekle") {
-      Gorev.olay("ac");
-      if (s.i === 5) Gorev.olay("kadim");
-      if (s.i === 6) Gorev.olay("golge");
-    }
+    if (s && s !== "bekle") kasaOlayi(s);
     if (s !== "bekle") return s;
     await Bulut.esitle();
     await new Promise(r => setTimeout(r, 100));
@@ -572,16 +579,28 @@ async function kasaCek() {
 }
 // Şeritteki geçen kartlar yalnız görüntüdür, sonucu etkilemez
 function gorselZar() {
-  const zar = Math.random() * 100000, i = ESIK.findIndex(e => zar < e);
+  const zar = Math.random() * 100000, i = (altinMi ? ESIK_ALTIN : ESIK).findIndex(e => zar < e);
   return [i, Math.floor(Math.random() * turSayisi(i))];
 }
 
 let cekiyor = false;
-async function kasaBaslat() {
-  if (donen || cekiyor || duruyor) return;
+async function altinCek() {
+  try {
+    const s = await Bulut.altinAc();
+    if (s) kasaOlayi(s);
+    return s;
+  } catch (e) {
+    if (!atildi) bildir(m.kayitHata);
+    return null;
+  }
+}
+async function kasaBaslat(altin = false) {
+  if (donen || cekiyor || duruyor || !o || altin && !o.gk) return;
   cekiyor = true;
-  const sonuc = await kasaCek().finally(() => { cekiyor = false; });
+  const sonuc = await (altin ? altinCek() : kasaCek()).finally(() => { cekiyor = false; });
   if (!sonuc) return;
+  altinMi = altin;
+  pencere.classList.toggle("altinPencere", altin);
   o = Kayit.canli();
   Bulut.iste();
   const kartlar = Array.from({length: KAZANAN + 6}, gorselZar);
@@ -620,7 +639,7 @@ function kasaBitir() {
   al("sonuc").innerHTML = `<div class="buyuk" style="--renk:${nadir[s.i][2]}">
     ${Cizim.buyuk(s.i, s.t)}
     <b>${m.nadir[s.i]} ${m.tur[s.t]}</b>
-    ${m.sans(oran(nadir[s.i][1]))} · ${s.n === 1 ? m.yeni
+    ${m.sans(oran(sansi(s.i, altinMi)))} · ${s.n === 1 ? m.yeni
       : yaz(s.n) + "x" + (s.altin ? " · " + m.ekAltin(yaz(s.altin)) : "")}<br><span class="etki">${etki(s.i)}</span></div>${ultraKutla(s.ultra)}`;
   // Nadir eşyada daha uzun ezgi
   const nota = [523, 659, 784, 1047, 1319, 1568];
@@ -634,7 +653,8 @@ function kasaBitir() {
 async function hepsiniAc() {
   if (donen || cekiyor || duruyor || !o.kasa) return;
   cekiyor = true;
-  dur = false;
+  dur = altinMi = false;
+  pencere.classList.remove("altinPencere");
   const hedef = o.kasa, cikan = {};
   let adet = 0, altin = 0, yeni = 0, ultra = false;
   al("cark").hidden = true;
@@ -672,7 +692,28 @@ async function hepsiniAc() {
 }
 let dur = false; // "Hepsini aç" yarıda kesildi
 
-al("ac").onclick = al("tekrar").onclick = kasaBaslat;
+al("ac").onclick = () => kasaBaslat();
+al("tekrar").onclick = () => kasaBaslat(altinMi);
+al("altinAc").onclick = () => kasaBaslat(true);
+
+// 10 kasa 1 Golden Case olur; sunucu onaylayınca görünür
+al("birlestir").onclick = async () => {
+  if (birlesiyor || cekiyor || donen || duruyor || Kayit.canli().kasa < BIRLESTIR) return;
+  birlesiyor = true;
+  al("birlestir").disabled = true;
+  try {
+    await Bulut.birlestir(1);
+    kutla({baslik: m.birlesti, alt: "+1 Golden Case", resimler: [Cizim.altinKasa(), Cizim.altinKasa(), Cizim.altinKasa()]});
+  } catch (e) { if (!atildi) bildir(m.kayitHata); }
+  birlesiyor = false;
+  if (Kayit.hazir()) guncelle();
+};
+function sansCiz() {
+  al("sansTablo").innerHTML = `<tr><th>${m.nadirlik}</th><th>${m.normalKasa}</th><th>Golden Case</th></tr>` + nadir.map((n, i) =>
+    `<tr style="--renk:${n[2]}"><td>${m.nadir[i]}</td><td>${oran(n[1])}</td><td>${oran(sansi(i, true))}</td></tr>`).join("");
+}
+al("sansAc").onclick = () => { sansCiz(); pencereAc(al("sanslar")); };
+al("sansKapat").onclick = () => al("sanslar").close();
 al("kasalar").onclick = e => { if (e.target.closest(".kasa")) kasaBaslat(); };
 al("hepsiniAc").onclick = hepsiniAc;
 al("kapat").onclick = () => cekiyor ? dur = true : donen ? kasaBitir() : pencere.close();
@@ -723,6 +764,7 @@ function dilYaz() {
   document.querySelectorAll("[data-etiket]").forEach(e => e.setAttribute("aria-label", m[e.dataset.etiket]));
   pencereCiz();
   cizilenKasa = -1;
+  sansCiz();
   if (window.Bulut) { profilDegisti(); liderCiz(); }
   sesYaz();
   cantaCiz();

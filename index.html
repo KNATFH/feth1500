@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fetih 1500</title>
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 </head>
 <body data-yan="esya">
 <header>
@@ -44,6 +44,12 @@
         <div class="dugmeler">
           <button id="ac" type="button" data-m="kasaAc"></button>
           <button id="hepsiniAc" class="ikincil" type="button" data-m="hepsiniAc"></button>
+        </div>
+        <div id="altinKasa">
+          <img class="cizim" src="resim/altin-kasa.webp?v=11" alt="" width="360" height="360">
+          <div><b>Golden Case <span id="altinSayi"></span></b><button id="sansAc" type="button" data-m="sanslar"></button></div>
+          <button id="birlestir" class="ikincil" type="button" data-m="birlestir"></button>
+          <button id="altinAc" type="button" data-m="altinAc"></button>
         </div>
       </div>
     </section>
@@ -112,6 +118,7 @@
     <button id="kapat" class="ikincil" type="button"></button>
   </div>
 </dialog>
+<dialog id="sanslar"><button id="sansKapat" class="carpiDugme" type="button" data-etiket="kapat">✕</button><h2 data-m="sanslar"></h2><p class="not" data-m="birlestirNot"></p><table id="sansTablo"></table></dialog>
 <dialog id="devir"><h2 data-m="devirBaslik"></h2><p data-m="devirYazi"></p><p id="devirDurum" class="not" role="status"></p><button id="devirDugme" type="button" ></button></dialog>
 <dialog id="rapor"><h2 data-m="raporBaslik"></h2><p id="raporSure"></p><ul id="raporListe"></ul><small data-m="raporNot"></small><button id="raporKapat" type="button" data-m="raporTamam"></button></dialog>
 <dialog id="kimlik"><form id="kimlikForm" method="dialog">
@@ -138,17 +145,17 @@
 <div id="kutlama" role="status"></div>
 <div id="bildirim" role="status"></div>
 
-<script src="kurallar.js?v=22"></script>
-<script src="dil.js?v=22"></script>
-<script src="cizim.js?v=22"></script>
-<script src="harita.js?v=22"></script>
-<script src="kayit.js?v=22"></script>
-<script src="oyun.js?v=22"></script>
-<script src="devlet.js?v=22"></script>
-<script src="profil.js?v=22"></script>
-<script src="gorev.js?v=22"></script>
-<script src="gezinme.js?v=22"></script>
-<script src="basla.js?v=22"></script>
-<script type="module" src="bulut.js?v=22"></script>
+<script src="kurallar.js?v=23"></script>
+<script src="dil.js?v=23"></script>
+<script src="cizim.js?v=23"></script>
+<script src="harita.js?v=23"></script>
+<script src="kayit.js?v=23"></script>
+<script src="oyun.js?v=23"></script>
+<script src="devlet.js?v=23"></script>
+<script src="profil.js?v=23"></script>
+<script src="gorev.js?v=23"></script>
+<script src="gezinme.js?v=23"></script>
+<script src="basla.js?v=23"></script>
+<script type="module" src="bulut.js?v=23"></script>
 </body>
 </html>

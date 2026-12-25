@@ -19,13 +19,20 @@ const misafirAdi = () => "Guest" + String(100000 + Math.floor(Math.random() * 90
 const durumAl = d => { // sunucu kaydından oyunun durumu
   const y = {};
   for (const k of Object.keys(yeniOyun(0))) y[k] = d[k];
+  y.gk = d.gk || 0; // hiç birleştirmemiş oyuncunun kaydında yoktur
   return y;
 };
 
 // ---------- Kayıt kuyruğu ----------
-const veri = (temel, adim, sira) => Object.assign({}, temel, adim.alan, {
-  tohum: adim.yenile ? db.serverTimestamp() : temel.tohum,
-  zaman: db.serverTimestamp(), sira, tur: adim.tur});
+// gk ve gt (Golden Case sayısı ve tohumu) kayda ilk birleştirmede girer
+function veri(temel, adim, sira) {
+  const y = Object.assign({}, temel, adim.alan, {
+    tohum: adim.yenile ? db.serverTimestamp() : temel.tohum,
+    zaman: db.serverTimestamp(), sira, tur: adim.tur});
+  if (adim.tur === "x" || adim.tur === "m" && !temel.gt) y.gt = db.serverTimestamp();
+  if (!y.gt) delete y.gk;
+  return y;
+}
 
 function oku(d) { // sunucudan gelen kayıt
   belge = d;
@@ -35,7 +42,7 @@ async function sunucudanOku(uid) {
   for (let n = 0; n < 20; n++) {
     const b = await db.getDocFromServer(oyunBelgesi(uid)), d = b.exists() ? b.data() : null;
     // Yazma sürerken sunucu saatleri boş gelir: kesinleşmiş kayıt beklenir
-    if (!d || !b.metadata.hasPendingWrites && d.zaman && d.tohum) return d;
+    if (!d || !b.metadata.hasPendingWrites && d.zaman && d.tohum && d.gt !== null) return d;
     await bekle(200);
   }
   throw Error("kayıt kesinleşmedi");
@@ -233,7 +240,7 @@ function dinle() {
   dinleme = db.onSnapshot(oyunBelgesi(), {includeMetadataChanges: true}, b => {
     if (!b.exists() || b.metadata.hasPendingWrites || b.metadata.fromCache) return;
     const d = b.data();
-    if (!d.zaman || !d.tohum || !belge || d.sira < belge.sira) return;
+    if (!d.zaman || !d.tohum || d.gt === null || !belge || d.sira < belge.sira) return;
     if (d.oturum !== oturum) return devret();
     oku(d);
   }, e => console.warn("Dinleme hatası:", e));
@@ -385,6 +392,27 @@ window.Bulut = {
     y.para += cevirAltin(y, i);
     y.acik = [i];
   }),
+  // n kez BIRLESTIR kasa verip n Golden Case alır
+  birlestir: n => ozelGonder("m", y => {
+    y.kasa -= n * BIRLESTIR;
+    y.gk += n;
+  }),
+  // Golden Case açar; sonucu sunucu onayladıktan sonra verir
+  async altinAc() {
+    await esitle();
+    if (atildi || !belge || !belge.gt || !(belge.gk > 0)) return null;
+    const [i, t] = altinCikan(Math.floor(belge.gt.toMillis())), k = i + "-" + t;
+    const vardi = !!belge.kol[k], ultra = belge.ultra;
+    let altin = 0;
+    await ozelGonder("x", y => {
+      const hiz = gelir(y);
+      altin = hiz * esyaEkle(y, [k]);
+      y.para += altin;
+      y.gk--;
+      y.acik = [k];
+    });
+    return {i, t, n: belge.kol[k], altin: vardi ? Math.floor(altin) : 0, ultra: belge.ultra && !ultra};
+  },
   // Bu dönemde ödülü alınan görevlerin yerleri
   alinan: gun => belge && belge.gun === gun ? belge.odul : [],
   odulAl(gun, yer) {
