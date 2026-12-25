@@ -1,5 +1,5 @@
-// Günlük görev panosu: her gün 9 görevden rasgele 3 tanesi.
-// Ödülü ve günde 3 sınırını sunucu denetler; ilerleme bu cihazda sayılır.
+// Görev panosu: her 3 saatte bir 9 görevden rasgele 3 tanesi.
+// Ödülü ve dönem başına 3 sınırını sunucu denetler; ilerleme bu cihazda sayılır.
 "use strict";
 
 const Gorev = (() => {
@@ -18,7 +18,7 @@ const Gorev = (() => {
   const simge = id => `<svg class="cizim" viewBox="0 0 24 24"><use href="#${id}"/></svg>`;
   let kayit = null, gorevler = [], alan = -1, sonTik = 0, cizilen = [];
 
-  // Aynı oyuncuya aynı gün her cihazda aynı üç görev çıkar
+  // Aynı oyuncuya aynı dönemde her cihazda aynı üç görev çıkar
   function sec(uid, gun) {
     let h = 2166136261;
     const zar = () => { // FNV + xorshift
@@ -31,11 +31,11 @@ const Gorev = (() => {
     const adlar = Object.keys(LISTE);
     return Array.from({length: 3}, () => adlar.splice(Math.floor(zar() * adlar.length), 1)[0]);
   }
-  // Gün ya da hesap değiştiyse yeni görevler
+  // Dönem ya da hesap değiştiyse yeni görevler
   function hazirla() {
     const k = window.Bulut && Bulut.kisi();
     if (!k || !Kayit.hazir()) return false;
-    const gun = gunNo(Kayit.simdi());
+    const gun = gorevNo(Kayit.simdi());
     if (kayit && kayit.uid === k.uid && kayit.gun === gun) return true;
     kayit = null;
     try { kayit = JSON.parse(localStorage.getItem("fetihGorev")); } catch (e) {}
@@ -70,7 +70,7 @@ const Gorev = (() => {
     if (!hazirla()) return;
     const alinan = Bulut.alinan(kayit.gun);
     al("gorevSayi").textContent = `${alinan.length}/3`;
-    const kalan = sureYaz(((kayit.gun + 1) * 86400000 - 10800000 - Kayit.simdi()) / 1000);
+    const kalan = sureYaz(((kayit.gun + 1) * GOREV_MS - Kayit.simdi()) / 1000);
     al("gorevSure").textContent = dar.matches ? "⏳ " + kalan : m.gorevKalan(kalan);
     al("gorevOdul").textContent = m.gorevHer(m.gorevOdul(ODUL_KASA, fethedildi(o) ? "" : yaz(gelir(o) * ODUL_SN)));
     if (kayit.duyur && kayit.duyur.length) {
@@ -95,6 +95,8 @@ const Gorev = (() => {
     if (!d || duruyor || !o) return;
     if (d.dataset.git) return LISTE[d.dataset.git][2]();
     if (alan >= 0) return;
+    // Ödül kasaları envantere sığmıyorsa boşa gitmesin
+    if (Kayit.canli().kasa + ODUL_KASA > EN_COK_KASA) return bildir(m.gorevYer(ODUL_KASA));
     alan = Number(d.dataset.al);
     ciz();
     try {

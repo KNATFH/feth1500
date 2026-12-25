@@ -87,6 +87,8 @@ Mal mal(int id,vec3 p,inout vec3 n,vec3 v){
  if(id==26){ m.r=vec3(.16,.075,.035)*(.6+.8*f); m.p=.5; bump=.12; bs=vec3(50.,14.,50.); }
  if(id==27){ m.r=vec3(0); m.em=vec3(1.4,.65,.15)*6.; m.p=1.; }
  if(id==28){ m.r=vec3(.05,.23,.1)*(.7+.6*f); m.p=.7; bump=.12; }
+ if(id==29){ m.r=mix(vec3(.1,.25,.42),vec3(.42,.68,.85),smoothstep(.25,.7,f)); m.p=.28; bump=.22; bs=vec3(17.); }
+ if(id==30){ m.r=vec3(0); m.em=vec3(.35,1.1,1.6)*5.; m.p=1.; }
  if(bump>0.){ vec3 q=p*bs; float a=ns(q); n=normalize(n-bump*vec3(ns(q+vec3(.35,0,0))-a,ns(q+vec3(0,.35,0))-a,ns(q+vec3(0,0,.35))-a)*2.6); }
  m.p=max(m.p,.02); return m; }
 vec3 yari(vec3 n){ float a=6.2831853*rnd(),z=2.*rnd()-1.; return normalize(n+vec3(sqrt(1.-z*z)*vec2(cos(a),sin(a)),z)*.999); }

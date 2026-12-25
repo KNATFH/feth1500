@@ -57,6 +57,8 @@ const Kayit = (() => {
         ultra: y.ultra && !c.ultra};
     },
     tohumBitti: () => uc.acilan % TOHUM_KASA + bekle.acik.length >= TOHUM_KASA,
+    // Envanter dolu: açılan kasa hemen bildirilir ki yenisi düşebilsin
+    dolu: () => canli().kasa + bekle.acik.length >= EN_COK_KASA,
     // Bekleyen hamleleri en çok iki kayda çevirir: önce süre ve kasalar, sonra askerler
     paketle() {
       const {a, b, son} = sure(), {acik, alim} = bekle, asker = alimVar(), adimlar = [];

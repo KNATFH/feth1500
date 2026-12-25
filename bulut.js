@@ -108,7 +108,7 @@ async function esitle() {
 }
 function iste() {
   yedekle();
-  if (Kayit.tohumBitti()) esitle();
+  if (Kayit.tohumBitti() || Kayit.dolu()) esitle();
   else if (!istek) istek = setTimeout(esitle, HAMLE_ARASI);
 }
 const adimEkle = (tur, alan, ek) => new Promise((tamam, hata) => {
@@ -188,6 +188,10 @@ async function baglan() {
   if (d.oturum !== oturum) {
     // Bu cihaz oyunu devralır; başka yerde açıksa orası kapanır
     await db.setDoc(oyunBelgesi(), veri(d, {tur: "g", alan: {oturum}}, d.sira + 1));
+    d = await sunucudanOku();
+  }
+  if (d.ordu.length < birlikler.length) { // yeni birliklerden önceki kayıt
+    await db.setDoc(oyunBelgesi(), veri(d, {tur: "a", alan: birlikEkle(durumAl(d))}, d.sira + 1));
     d = await sunucudanOku();
   }
   kuyruk = [];
@@ -381,13 +385,13 @@ window.Bulut = {
     y.para += cevirAltin(y, i);
     y.acik = [i];
   }),
-  // Bugün ödülü alınan görevlerin yerleri
+  // Bu dönemde ödülü alınan görevlerin yerleri
   alinan: gun => belge && belge.gun === gun ? belge.odul : [],
   odulAl(gun, yer) {
     const odul = this.alinan(gun).concat(yer);
     return ozelGonder("h", y => {
       y.para += gelir(y) * ODUL_SN;
-      y.kasa += ODUL_KASA;
+      y.kasa = Math.min(EN_COK_KASA, y.kasa + ODUL_KASA);
       return {gun, odul};
     });
   },

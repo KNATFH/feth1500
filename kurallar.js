@@ -7,8 +7,9 @@ const KASA_SN = 20;            // kaç saniyede bir kasa düşer
 const KASA_SN_FETIH = 10;      // dünya %100 olduktan sonra
 const EN_FAZLA_MS = 8 * 3600000; // oyun kapalıyken en fazla 8 saat işler
 const AKTIF_MS = 300000;       // tek kayıtta en fazla bu kadar açık süre sayılır
-const ARKA_KASA = 15;          // oyun arka plandayken/kapalıyken kasalar 15 kat yavaş
-const ARKA_ALTIN = 10;         // ve altın 10 kat yavaş gelir
+const ARKA_KASA = 2;           // oyun arka plandayken/kapalıyken kasalar 2 kat yavaş
+const EN_COK_KASA = 99;        // envanterde açılmadan durabilen kasa
+const ARKA_ALTIN = 10;         // altın ise 10 kat yavaş gelir
 const TOHUM_KASA = 3;          // sunucu her 3 kasada bir yeni şans tohumu verir
 const FETIH_HIZI = 0.000008;  // harita kızarma hızı
 const FETIH_USSU = 0.2;
@@ -23,7 +24,8 @@ const birlikler = [
   ["Şövalye", 75000, 6000], ["Savaş Fili", 700000, 60000],
   ["Donanma", 7000000, 620000], ["Ejderha", 75000000, 6500000],
   ["Yeniçeri", 25000, 1950], ["Şahi Topu", 2300000, 200000],
-  ["Zümrüdüanka", 900000000, 77000000], ["Cihan Titanı", 12000000000, 1000000000]];
+  ["Zümrüdüanka", 900000000, 77000000], ["Cihan Titanı", 16000000000, 1400000000],
+  ["Buz Devi", 3500000000, 300000000], ["Güneş Hükümdarı", 200000000000, 18000000000]];
 const BIRLIK_SIRASI = birlikler.map((_, i) => i)
   .sort((a, b) => birlikler[a][1] - birlikler[b][1]);
 
@@ -53,13 +55,14 @@ const TOPLAM_ESYA = nadir.reduce((t, _, i) => t + turSayisi(i), 0);
 // gider, karşılığında kaç dakikalık altın kazancı gelir
 const CEVIR = [3, 5, 7, 11, 14, 18, 24, 48, 120, 300];
 const cevirAltin = (o, i) => gelir(o) * CEVIR[i] * 60;
-// Günlük görev ödülü: kasa sayısı ve kaç saniyelik altın
+// Görevler 3 saatte bir yenilenir. Ödül: kasa sayısı ve kaç saniyelik altın
+const GOREV_MS = 3 * 3600000;
 const ODUL_KASA = 15, ODUL_SN = 600;
 const ULTRA_GUC = 100, ULTRA_ALTIN = 30;
 
 // ---------- Oyunun durumu ----------
 // Sunucudaki kaydın aynısı. ham: bonussuz güç, harc: orduya verilen toplam altın,
-// gb/ab: eşyaların güç/altın bonusu, sayac: kasa sayacı (15 birim = 1 ms)
+// gb/ab: eşyaların güç/altın bonusu, sayac: kasa sayacı (ARKA_KASA birim = 1 ms)
 const bedel = (i, n) => birlikler[i][1] * (Math.pow(1.07, n) - 1) / 0.07;
 const hamGuc = ordu => birlikler.reduce((t, b, i) => t + b[2] * ordu[i], 0);
 const toplamBedel = ordu => ordu.reduce((t, n, i) => t + bedel(i, n), 0);
@@ -83,6 +86,17 @@ function eskiKayit(k, simdi) {
     esya: esyalar.length + (ultra ? 1 : 0), ultra, yuzde: k.yuzde, kasa: k.kasa});
 }
 
+// Yeni birlikler gelmeden önceki kaydın ordusu tamamlanır. Fiyatı ve gücü
+// değişen birlikler yeni değeriyle sayılır, oyuncudan fark alınmaz.
+function birlikEkle(o) {
+  const y = ilerlet(o, 0, 0, [], o.son);
+  y.ordu = birlikler.map((_, i) => o.ordu[i] || 0);
+  y.ham = hamGuc(y.ordu);
+  y.harc = toplamBedel(y.ordu);
+  y.guc = y.ham * (1 + y.gb / 100);
+  return y;
+}
+
 // ---------- Hesaplar ----------
 const fiyat = (o, i) => birlikler[i][1] * Math.pow(1.07, o.ordu[i]);
 // n tanesinin toplam fiyatı ve paranın en çok kaç tanesine yettiği
@@ -99,12 +113,15 @@ const cevirSayisi = (o, i) => esyaAdlari(i).filter(k => o.kol[k] >= 2).length;
 const cevrilir = (o, i) => cevirSayisi(o, i) === turSayisi(i);
 // Art arda kaç kez dönüştürülebilir (her eşyadan 1 tane hep kalır)
 const cevirHakki = (o, i) => Math.min(...esyaAdlari(i).map(k => o.kol[k] || 0)) - 1;
-const gunNo = ms => Math.floor((ms + 10800000) / 86400000); // Türkiye saatiyle gün
+const gorevNo = ms => Math.floor(ms / GOREV_MS); // kaçıncı 3 saatlik dönem
 const fethedildi = o => o.yuzde >= 100;
 const kasaSuresi = o => fethedildi(o) ? KASA_SN_FETIH : KASA_SN;
 const kasaBoyu = o => kasaSuresi(o) * 1000 * ARKA_KASA;
-const gelir = o => fethedildi(o) ? 0
-  : (120 + 7.2 * Math.pow(o.guc, 0.6)) * (1 + o.ab / 100);
+// Eşikten sonra kazanç daha dik artar, yoksa pahalı birliklere para yetişmiyor
+const GELIR_ESIK = 1e8, GELIR_USSU_SON = 0.69;
+const gucGeliri = g => g <= GELIR_ESIK ? 7.2 * Math.pow(g, 0.6)
+  : 7.2 * Math.pow(GELIR_ESIK, 0.6) * Math.pow(g / GELIR_ESIK, GELIR_USSU_SON);
+const gelir = o => fethedildi(o) ? 0 : (120 + gucGeliri(o.guc)) * (1 + o.ab / 100);
 const fetihGucu = g => g <= FETIH_ESIK ? Math.pow(g, FETIH_USSU)
   : Math.pow(FETIH_ESIK, FETIH_USSU) * Math.pow(g / FETIH_ESIK, FETIH_USSU_SON);
 const fetihHizi = o => fethedildi(o) ? 0
@@ -145,8 +162,10 @@ function ilerlet(o, a, b, acik = [], son = o.son + a + b) {
   y.maxPara = Math.max(o.maxPara, y.para);
   y.yuzde = Math.min(100, o.yuzde + fetihHizi(o) * (a + b) / 1000);
   const sayac = o.sayac + a * ARKA_KASA + b, boy = kasaBoyu(o);
-  y.kasa += Math.floor(sayac / boy) - acik.length;
-  y.sayac = sayac % boy;
+  // Envanter doluysa yeni kasa düşmez (eskiden kalan fazlalar durur)
+  const toplam = o.kasa + Math.floor(sayac / boy), tavan = Math.max(EN_COK_KASA, o.kasa);
+  y.kasa = Math.min(toplam, tavan) - acik.length;
+  y.sayac = toplam >= tavan ? 0 : sayac % boy;
   return y;
 }
 

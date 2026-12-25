@@ -299,8 +299,9 @@ function ciz() {
   al("hiz").textContent = bitti ? m.tamam
     : "+" + oran(fetihHizi(o) * 3600, 3);
   al("durum").textContent = bitti ? m.araniyor : m.saatte;
-  al("sure").textContent = m.sonraki(Math.max(0, Math.ceil(sure - o.sayac / 15000)));
-  al("kasaDolu").style.width = Math.min(100, o.sayac / 150 / sure) + "%";
+  const dolu = o.kasa >= EN_COK_KASA;
+  al("sure").textContent = dolu ? m.kasaDolu(EN_COK_KASA) : m.sonraki(Math.max(0, Math.ceil(sure - o.sayac / 1000 / ARKA_KASA)));
+  al("kasaDolu").style.width = (dolu ? 100 : Math.min(100, o.sayac / kasaBoyu(o) * 100)) + "%";
   dugmeler.forEach((d, s) => {
     const i = BIRLIK_SIRASI[s], n = gorunum.adet === "max" ? Math.max(1, enCok(o, i)) : gorunum.adet, f = topluFiyat(o, i, n);
     d.children[1].textContent = m.birlik[i] + (n > 1 ? " +" + n : "");

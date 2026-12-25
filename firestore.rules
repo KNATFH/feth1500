@@ -20,7 +20,7 @@ service cloud.firestore {
     function profilUygun(n) {
       return n.isim is string && isimUygun(n.isim)
         && n.bio is string && n.bio.size() <= 120
-        && n.resim is int && n.resim >= 0 && n.resim <= 12;
+        && n.resim is int && n.resim >= 0 && n.resim <= 14;
     }
 
     // ---------- Zaman ----------
@@ -34,7 +34,8 @@ service cloud.firestore {
     }
     function gelir(o) {
       return o.yuzde >= 100 ? 0.0
-        : (120 + 7.2 * math.pow(o.guc, 0.6)) * (1 + o.ab / 100.0);
+        : (120 + (o.guc <= 100000000.0 ? 7.2 * math.pow(o.guc, 0.6)
+          : 454289.2880257399 * math.pow(o.guc / 100000000.0, 0.69))) * (1 + o.ab / 100.0);
     }
     function fetih(o) {
       return (o.guc <= 100000000.0 ? math.pow(o.guc, 0.2)
@@ -42,19 +43,21 @@ service cloud.firestore {
         * 0.000000008 * (1 - o.yuzde / 200.0);
     }
     // ek: tekrar gelen eşyaların, ödülün ya da dönüştürmenin saniye karşılığı,
-    // k: açılan kasa (eksi: ödül kasası)
-    function ilerleme(n, o, ek, k) {
+    // k: açılan kasa (eksi: ödül kasası), harcanan: askere verilen altın
+    // Envanterde en çok 99 kasa durur; önceden fazlası olan yalnız açabilir
+    function ilerleme(n, o, ek, k, harcanan) {
       let kazanc = gelir(o) * ((n.a + n.b / 10.0) / 1000.0 + ek);
       let ust = (o.para + kazanc) * 1.000000001 + 0.001;
-      let boy = o.yuzde >= 100 ? 150000 : 300000;
+      let boy = o.yuzde >= 100 ? 20000 : 40000;
       return zamanUygun(n, o)
-        && n.para >= 0 && n.para <= ust - (n.harc - o.harc)
+        && n.para >= 0 && n.para <= ust - harcanan
         && n.maxPara >= o.maxPara && (n.maxPara == o.maxPara || n.maxPara <= ust)
         && n.yuzde >= o.yuzde && n.yuzde <= 100
         && n.yuzde <= (o.yuzde + fetih(o) * (n.a + n.b)) * 1.000000001
         && n.sayac is int && n.sayac >= 0 && n.sayac < boy
         && n.kasa is int && n.kasa >= 0
-        && (n.kasa + k - o.kasa) * boy + n.sayac == o.sayac + n.a * 15 + n.b
+        && (n.kasa <= 99 || n.kasa + k <= o.kasa)
+        && (n.kasa + k - o.kasa) * boy + n.sayac <= o.sayac + n.a * 2 + n.b
         && n.guc >= 0 && n.guc <= n.ham * (1 + n.gb / 100.0) * 1.000000001;
     }
 
@@ -97,7 +100,7 @@ service cloud.firestore {
         && n.esya == n.kol.size() + (n.ultra ? 1 : 0)
         && (n.gb - o.gb - (ultra ? 100 : 0)) * 100000000 == v - v % 100000000
         && (n.ab - o.ab - (ultra ? 30 : 0)) * 20000 == v % 100000000 - v % 10000
-        && ilerleme(n, o, v % 10000, k);
+        && ilerleme(n, o, v % 10000, k, 0);
     }
 
     // ---------- Asker alma ----------
@@ -109,21 +112,27 @@ service cloud.firestore {
       return (bedel(n, o, 0, 20) + bedel(n, o, 1, 120) + bedel(n, o, 2, 900) + bedel(n, o, 3, 8000)
         + bedel(n, o, 4, 75000) + bedel(n, o, 5, 700000) + bedel(n, o, 6, 7000000)
         + bedel(n, o, 7, 75000000) + bedel(n, o, 8, 25000) + bedel(n, o, 9, 2300000)
-        + bedel(n, o, 10, 900000000) + bedel(n, o, 11, 12000000000)) / 0.07;
+        + bedel(n, o, 10, 900000000) + bedel(n, o, 11, 16000000000)
+        + bedel(n, o, 12, 3500000000) + bedel(n, o, 13, 200000000000)) / 0.07;
     }
     function hamGuc(o) {
       return o[0] + o[1] * 7 + o[2] * 60 + o[3] * 600 + o[4] * 6000 + o[5] * 60000
         + o[6] * 620000 + o[7] * 6500000 + o[8] * 1950 + o[9] * 200000
-        + o[10] * 77000000 + o[11] * 1000000000;
+        + o[10] * 77000000 + o[11] * 1400000000 + o[12] * 300000000 + o[13] * 18000000000;
     }
     function bedelTutar(harc, t) {
       return harc >= t * 0.999999999999 && harc <= t * 1.000000000001;
     }
+    // Eski kayıtta 12 birlik var. Fiyatı 12 milyardan 16 milyara çıkan Cihan
+    // Titanı için, önceden alınanların farkı oyuncudan istenmez.
     function askerAdimi(n, o) {
-      return n.ordu.size() == 12
+      let eski = o.ordu.concat([0, 0]);
+      let fark = o.ordu.size() > 12 ? 0
+        : 4000000000 * (math.pow(1.07, o.ordu[11]) - 1) / 0.07 * 1.000000001;
+      return n.ordu.size() == 14
         && n.ham == hamGuc(n.ordu)
-        && bedelTutar(n.harc, toplamBedel(n.ordu, o.ordu))
-        && ilerleme(n, o, 0, 0);
+        && bedelTutar(n.harc, toplamBedel(n.ordu, eski))
+        && ilerleme(n, o, 0, 0, n.harc - o.harc - fark);
     }
 
     // ---------- Paraya dönüştürme ----------
@@ -145,21 +154,21 @@ service cloud.firestore {
         && (s <= 12 || k[e + '12'] == p[e + '12'] - 1) && (s <= 13 || k[e + '13'] == p[e + '13'] - 1) && (s <= 14 || k[e + '14'] == p[e + '14'] - 1) && (s <= 15 || k[e + '15'] == p[e + '15'] - 1)
         && (s <= 16 || k[e + '16'] == p[e + '16'] - 1) && (s <= 17 || k[e + '17'] == p[e + '17'] - 1) && (s <= 18 || k[e + '18'] == p[e + '18'] - 1) && (s <= 19 || k[e + '19'] == p[e + '19'] - 1)
         && (s <= 20 || k[e + '20'] == p[e + '20'] - 1) && (s <= 21 || k[e + '21'] == p[e + '21'] - 1)
-        && ilerleme(n, o, y * 60, 0);
+        && ilerleme(n, o, y * 60, 0, 0);
     }
 
-    // ---------- Günlük görev ödülü ----------
-    // Günde en çok 3 ödül: 15 kasa ve 10 dakikalık altın. Gün Türkiye saatiyle
-    // gece yarısı değişir. odul: bugün ödülü alınan görevlerin yeri (0, 1, 2)
-    function gunu(ms) { return int(math.floor((ms + 10800000) / 86400000.0)); }
+    // ---------- Görev ödülü ----------
+    // Görevler 3 saatte bir yenilenir, her dönemde en çok 3 ödül: 15 kasa ve 10
+    // dakikalık altın. gun: dönemin numarası, odul: alınan görevlerin yeri (0, 1, 2)
+    function donem(ms) { return int(math.floor(ms / 10800000.0)); }
     function odulAdimi(n, o) {
       let eski = n.gun == o.get('gun', 0) ? o.odul : [];
       let k = eski.size();
       return n.acik == [] && n.gun is int && n.gun >= o.get('gun', 0)
-        && n.gun <= gunu(request.time.toMillis()) && n.gun >= gunu(request.time.toMillis() - 120000)
+        && n.gun <= donem(request.time.toMillis()) && n.gun >= donem(request.time.toMillis() - 120000)
         && n.odul.size() == k + 1 && (k == 0 || n.odul[0:k] == eski)
         && n.odul[k] in [0, 1, 2] && !(n.odul[k] in eski)
-        && ilerleme(n, o, 600, -15);
+        && n.kasa <= 99 && ilerleme(n, o, 600, -15, 0);
     }
 
     // ---------- Başlangıç ----------
@@ -172,7 +181,7 @@ service cloud.firestore {
     function sifirdan(n) {
       return alanlar(n)
         && n.para == 100 && n.maxPara == 100 && n.yuzde == 0.001
-        && n.ordu == [10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        && n.ordu == [10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
         && n.ham == 10 && n.guc == 10 && bedelTutar(n.harc, 20 * (math.pow(1.07, 10) - 1) / 0.07)
         && n.kol == {} && n.gb == 0 && n.ab == 0 && n.esya == 0 && n.ultra == false
         && n.kasa == 0 && n.sayac == 0 && n.acilan == 0 && n.acik == [] && n.a == 0 && n.b == 0
@@ -196,7 +205,8 @@ service cloud.firestore {
         + 8000 * math.pow(1.07, o[3]) + 75000 * math.pow(1.07, o[4]) + 700000 * math.pow(1.07, o[5])
         + 7000000 * math.pow(1.07, o[6]) + 75000000 * math.pow(1.07, o[7]) + 25000 * math.pow(1.07, o[8])
         + 2300000 * math.pow(1.07, o[9]) + 900000000 * math.pow(1.07, o[10])
-        + 12000000000 * math.pow(1.07, o[11]) - 12985109040) / 0.07;
+        + 16000000000 * math.pow(1.07, o[11]) + 3500000000 * math.pow(1.07, o[12])
+        + 200000000000 * math.pow(1.07, o[13]) - 220485109040) / 0.07;
     }
     // Büyük sayılar birbirini götürürken oluşan yuvarlama payı: binde bir altın
     function eskiBedelTutar(harc, t) {
@@ -205,7 +215,7 @@ service cloud.firestore {
     function eskiden(n, k) {
       return alanlar(n)
         && n.para == k.para && n.maxPara == k.para && n.yuzde == k.yuzde
-        && n.ordu == k.ordu.concat([0, 0, 0, 0])[0:12]
+        && n.ordu == k.ordu.concat([0, 0, 0, 0, 0, 0])[0:14]
         && n.ham == hamGuc(n.ordu) && eskiBedelTutar(n.harc, eskiBedel(n.ordu))
         && n.kol == k.kol && n.ultra == (n.kol.size() == 100)
         && n.esya == n.kol.size() + (n.ultra ? 1 : 0)
