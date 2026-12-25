@@ -27,19 +27,20 @@ service cloud.firestore {
     // a: oyun açıkken geçen, b: kapalıyken geçen milisaniye. Toplamı, son
     // kayıttan beri sunucuda gerçekten geçen süreyi aşamaz.
     function zamanUygun(n, o) {
-      return n.a is int && n.b is int && n.a >= 0 && n.b >= 0
+      return n.a >= 0 && n.b >= 0
         && n.a <= 300000 && n.b <= 28800000
-        && n.son is int && n.son - o.son >= n.a + n.b
+        && n.son - o.son >= n.a + n.b
         && n.son <= request.time.toMillis();
     }
+    // Çarpanlar eşiğin payını da içerir; az işlem için böyle yazıldı
     function gelir(o) {
       return o.yuzde >= 100 ? 0.0
         : (120 + (o.guc <= 100000000.0 ? 7.2 * math.pow(o.guc, 0.6)
-          : 454289.2880257399 * math.pow(o.guc / 100000000.0, 0.69))) * (1 + o.ab / 100.0);
+          : 1.3719317169335388 * math.pow(o.guc, 0.69))) * (1 + o.ab / 100.0);
     }
     function fetih(o) {
       return (o.guc <= 100000000.0 ? math.pow(o.guc, 0.2)
-        : 39.810717055349734 * math.pow(o.guc / 100000000.0, 0.1))
+        : 6.3095734448019334 * math.pow(o.guc, 0.1))
         * 0.000000008 * (1 - o.yuzde / 200.0);
     }
     // ek: tekrar gelen eşyaların, ödülün ya da dönüştürmenin saniye karşılığı,
@@ -54,8 +55,8 @@ service cloud.firestore {
         && n.maxPara >= o.maxPara && (n.maxPara == o.maxPara || n.maxPara <= ust)
         && n.yuzde >= o.yuzde && n.yuzde <= 100
         && n.yuzde <= (o.yuzde + fetih(o) * (n.a + n.b)) * 1.000000001
-        && n.sayac is int && n.sayac >= 0 && n.sayac < boy
-        && n.kasa is int && n.kasa >= 0
+        && n.sayac >= 0 && n.sayac < boy
+        && n.kasa >= 0
         && (n.kasa <= 99 || n.kasa + k <= o.kasa)
         && (n.kasa + k - o.kasa) * boy + n.sayac <= o.sayac + n.a * 2 + n.b
         && n.guc >= 0 && n.guc <= n.ham * (1 + n.gb / 100.0) * 1.000000001;
@@ -81,7 +82,7 @@ service cloud.firestore {
     }
     function kasaAdimi(n, o) {
       let k = n.acik.size();
-      let ms = o.tohum.toMillis() % 2147483647;
+      let ms = o.tohum.toMillis();
       let hepsi = n.acik.join(',') + ',.'; // nokta: split sondaki boş parçayı atıyor
       let sabit = [[22, 18, 15, 11, 9, 7, 6, 5, 4, 3],
         [100010000, 200010000, 300020000, 500030000, 700040000, 1000060000, 1400080000,
@@ -92,14 +93,15 @@ service cloud.firestore {
         + (k > 2 ? kasa(2, n, o, ms, hepsi, sabit) : 0);
       let dolu = o.acilan % 3 + k;
       let ultra = n.ultra && !o.ultra;
+      let w = v % 100000000;
       return v >= 0 && dolu <= 3
         && n.tohum == (dolu == 3 ? request.time : o.tohum)
         && n.acilan == o.acilan + k
         && n.kol.diff(o.kol).affectedKeys().hasOnly(n.acik)
         && n.ultra == (n.kol.size() == 100)
         && n.esya == n.kol.size() + (n.ultra ? 1 : 0)
-        && (n.gb - o.gb - (ultra ? 100 : 0)) * 100000000 == v - v % 100000000
-        && (n.ab - o.ab - (ultra ? 30 : 0)) * 20000 == v % 100000000 - v % 10000
+        && (n.gb - o.gb - (ultra ? 100 : 0)) * 100000000 == v - w
+        && (n.ab - o.ab - (ultra ? 30 : 0)) * 20000 == w - v % 10000
         && ilerleme(n, o, v % 10000, k, 0);
     }
 
@@ -241,8 +243,8 @@ service cloud.firestore {
     function degisen(n, o) { return n.diff(o).affectedKeys(); }
     function guncelleme(n, o) {
       return n.tur == 'k' ? n.oturum == o.oturum
-          && degisen(n, o).hasOnly(['para', 'maxPara', 'guc', 'kol', 'gb', 'ab', 'esya', 'ultra', 'yuzde',
-            'kasa', 'sayac', 'acilan', 'tohum', 'son', 'zaman', 'a', 'b', 'acik', 'sira', 'tur'])
+          && n.size() == o.size()
+          && !degisen(n, o).hasAny(['isim', 'bio', 'resim', 'ordu', 'ham', 'harc', 'gun', 'odul'])
           && kasaAdimi(n, o)
         : n.tur == 'a' ? n.oturum == o.oturum
           && degisen(n, o).hasOnly(['para', 'maxPara', 'ordu', 'ham', 'harc', 'guc', 'yuzde',
