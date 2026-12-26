@@ -53,17 +53,17 @@ service cloud.firestore {
     function ilerleme(n, o, ek, k, harcanan) {
       let kazanc = gelir(o) * ((n.a + n.b / 10.0) / 1000.0 + ek);
       let ust = (o.para + kazanc) * 1.000000001 + 0.001;
-      let boy = o.yuzde >= 100 ? 20000 : 40000;
+      let boy = o.yuzde >= 100 || 'cag' in o ? 20000 : 40000;
       return zamanUygun(n, o)
         && n.para >= 0 && n.para <= ust - harcanan
         && n.maxPara >= o.maxPara && (n.maxPara == o.maxPara || n.maxPara <= ust)
         && n.yuzde >= o.yuzde && n.yuzde <= 100
         && n.yuzde <= (o.yuzde + fetih(o) * (n.a + n.b)) * 1.000000001
-        && n.sayac >= 0 && n.sayac < boy
+        && n.sayac >= 0 && n.sayac < 40000
         && n.kasa >= 0
         && (n.kasa <= 99 || n.kasa + k <= o.kasa)
         && (n.kasa + k - o.kasa) * boy + n.sayac <= o.sayac + n.a * 2 + n.b
-        && n.guc >= 0 && n.guc <= n.ham * (1 + n.gb / 100.0) * 1.000000001;
+        && n.guc <= n.ham * (1 + n.gb / 100.0) * 1.000000001;
     }
 
     // ---------- Kasalar ----------

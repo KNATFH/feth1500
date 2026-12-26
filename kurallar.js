@@ -138,7 +138,8 @@ const cevrilir = (o, i) => cevirSayisi(o, i) === turSayisi(i);
 const cevirHakki = (o, i) => Math.min(...esyaAdlari(i).map(k => o.kol[k] || 0)) - 1;
 const gorevNo = ms => Math.floor(ms / GOREV_MS); // kaçıncı 3 saatlik dönem
 const fethedildi = o => o.yuzde >= 100;
-const kasaSuresi = o => fethedildi(o) ? KASA_SN_FETIH : KASA_SN;
+// Dünya fethedilince ve Age 2'den sonra kasalar daha hızlı düşer
+const kasaSuresi = o => fethedildi(o) || cagi(o) > 1 ? KASA_SN_FETIH : KASA_SN;
 const kasaBoyu = o => kasaSuresi(o) * 1000 * ARKA_KASA;
 // Eşikten sonra kazanç daha dik artar, yoksa pahalı birliklere para yetişmiyor
 const GELIR_ESIK = 1e8, GELIR_USSU_SON = 0.69;
