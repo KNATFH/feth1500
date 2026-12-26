@@ -1,6 +1,6 @@
 // Firebase bağlantısı: kimlik, sunucu kaydı, tek oturum ve liderlik sorguları.
 // Kaydı firestore.rules denetler; buradaki hiçbir değer kendiliğinden kabul edilmez.
-import {ayar, AD_ALANI} from "./firebase-ayar.js";
+import {ayar, AD_ALANI} from "./firebase-ayar.js?v=26";
 
 const SURUM = "https://www.gstatic.com/firebasejs/12.0.0/firebase-";
 const HAMLE_ARASI = 25000;  // hamleler en geç bu kadar sonra gönderilir
