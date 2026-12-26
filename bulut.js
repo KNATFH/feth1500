@@ -1,6 +1,6 @@
 // Firebase bağlantısı: kimlik, sunucu kaydı, tek oturum ve liderlik sorguları.
 // Kaydı firestore.rules denetler; buradaki hiçbir değer kendiliğinden kabul edilmez.
-import {ayar, AD_ALANI} from "./firebase-ayar.js?v=28";
+import {ayar, AD_ALANI} from "./firebase-ayar.js?v=29";
 
 const SURUM = "https://www.gstatic.com/firebasejs/12.0.0/firebase-";
 const HAMLE_ARASI = 25000;  // hamleler en geç bu kadar sonra gönderilir
@@ -12,7 +12,7 @@ const ASKI = "ASKI"; // sahibin askıya aldığı hesabın oturumu
 const askidaMi = d => !!d && d.oturum === ASKI;
 
 let yetki, db, uyg, auth, depo;
-let kullanici = null, belge = null, dinleme = null, varlikDinleme = null, uyariDinleme = null, kuyruk = [], calisiyor = null, istek = null;
+let kullanici = null, belge = null, dinleme = null, varlikDinleme = null, uyariDinleme = null, kilitDinleme = null, dostDinleme = null, isimKilitli = false, kuyruk = [], calisiyor = null, istek = null;
 let sonNabiz = Date.now(), deneme = 0, baglaniyor = null, tasinacak = null;
 
 const oyunBelgesi = (uid = kullanici.uid, d = depo) => db.doc(d, "oyun", uid);
@@ -285,6 +285,13 @@ function dinle() {
     if (!d || d.okundu || b.metadata.hasPendingWrites) return uyariGoster(null);
     uyariGoster(d, () => db.setDoc(yol, Object.assign({}, d, {okundu: db.serverTimestamp()})));
   }, e => console.warn("Uyarı hatası:", e));
+  // Sahip isim değiştirme hakkını kapattıysa isim kutusu kilitlenir
+  kilitDinleme = db.onSnapshot(db.doc(depo, "kilit", kullanici.uid), b => { isimKilitli = b.exists(); },
+    e => console.warn("Kilit hatası:", e));
+  // Arkadaşlar, istekler ve okunmamış mesajlar tek sorguyla canlı gelir
+  dostDinleme = db.onSnapshot(db.query(db.collection(depo, "dost"), db.where("uyeler", "array-contains", kullanici.uid)),
+    s => Sosyal.geldi(s.docs.map(b => Object.assign({id: b.id}, b.data({serverTimestamps: "estimate"})))),
+    e => console.warn("Arkadaş listesi okunamadı:", e));
 }
 // Askıdaki hesap oynayamaz; askı kalkınca oyun kendiliğinden açılır
 function askida() {
@@ -317,7 +324,11 @@ function birak() {
   if (dinleme) dinleme();
   if (varlikDinleme) varlikDinleme();
   if (uyariDinleme) uyariDinleme();
-  dinleme = varlikDinleme = uyariDinleme = null;
+  if (kilitDinleme) kilitDinleme();
+  if (dostDinleme) dostDinleme();
+  dinleme = varlikDinleme = uyariDinleme = kilitDinleme = dostDinleme = null;
+  Sosyal.temizle();
+  isimKilitli = false;
   uyariGoster(null);
   belge = null;
   const atilan = kuyruk;
@@ -466,6 +477,7 @@ window.Bulut = {
   iste, esitle, yedekle, hesapAc, adlaGir, googleGir, cikisYap, misafirMi, girisEkrani,
   // Ad ve şifreyle açılan hesabın giriş adı; Google hesabında boş
   girisAdi: () => kullanici && (kullanici.email || "").endsWith(AD_ALANI) ? kullanici.email.slice(2, -AD_ALANI.length) : "",
+  isimKilitli: () => isimKilitli,
   kisi: () => belge && kullanici ? Object.assign({uid: kullanici.uid}, belge) : null,
   durum: () => durum,
   // Uzun süre hamle yapılmazsa da kaydet
@@ -524,6 +536,35 @@ window.Bulut = {
       return {gun, odul};
     });
   },
+  // ---------- Arkadaşlık ve mesajlar ----------
+  async oyuncuOku(uid) {
+    const b = await db.getDocFromServer(oyunBelgesi(uid));
+    return b.exists() ? Object.assign({uid}, b.data()) : null;
+  },
+  async oyuncuAra(ad) {
+    const s = await db.getDocsFromServer(db.query(db.collection(depo, "oyun"),
+      db.where("isim", ">=", ad), db.where("isim", "<", ad + "\uf8ff"), db.orderBy("isim"), db.limit(10)));
+    return s.docs.map(b => Object.assign({uid: b.id}, b.data()));
+  },
+  istekGonder(uid) {
+    const uyeler = [kullanici.uid, uid].sort();
+    return db.setDoc(db.doc(depo, "dost", uyeler.join("_")), {uyeler, isteyen: kullanici.uid, kabul: false,
+      zaman: db.serverTimestamp(), okundu: {}, son: null});
+  },
+  istekKabul: id => db.updateDoc(db.doc(depo, "dost", id), {kabul: true}),
+  dostSil: id => db.deleteDoc(db.doc(depo, "dost", id)),
+  mesajOkundu: id => db.updateDoc(db.doc(depo, "dost", id), {["okundu." + kullanici.uid]: db.serverTimestamp()}),
+  mesajGonder(id, metin) {
+    const mesaj = db.doc(db.collection(depo, "dost", id, "mesaj")), kim = kullanici.uid, zaman = db.serverTimestamp();
+    const b = db.writeBatch(depo);
+    b.set(mesaj, {kim, metin, zaman});
+    b.update(db.doc(depo, "dost", id), {son: {id: mesaj.id, kim, metin, zaman}});
+    return b.commit();
+  },
+  // Son 50 mesaj, eskiden yeniye
+  mesajDinle: (id, geldi, hata) => db.onSnapshot(db.query(db.collection(depo, "dost", id, "mesaj"),
+    db.orderBy("zaman", "desc"), db.limit(50)), s => geldi(s.docs.map(b => Object.assign({id: b.id,
+    bekliyor: b.metadata.hasPendingWrites}, b.data({serverTimestamps: "estimate"}))).reverse()), hata),
   async siralama(alan, adet) {
     const s = await db.getDocsFromServer(db.query(db.collection(depo, "oyun"),
       db.orderBy(alan, "desc"), db.limit(adet)));

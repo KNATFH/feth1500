@@ -116,7 +116,8 @@ let kimlikTamam = null, kimlikZorunlu = false, secilenResim = 0;
 function kimlikAc({zorunlu, k}) {
   kimlikZorunlu = zorunlu;
   al("kimlikBaslik").textContent = zorunlu ? m.isimSec : m.profilDuzenle;
-  al("kimlikNot").textContent = zorunlu ? m.isimNeden : "";
+  al("kimlikNot").textContent = zorunlu ? m.isimNeden : Bulut.isimKilitli() ? m.isimKilitli : "";
+  al("isimGir").disabled = !zorunlu && Bulut.isimKilitli();
   al("isimGir").value = k && !(zorunlu && /^guest/i.test(k.isim)) ? k.isim : "";
   al("isimHata").textContent = "";
   al("kimlikEk").hidden = zorunlu;
@@ -143,7 +144,7 @@ al("resimler").onclick = e => {
 };
 al("kimlikForm").onsubmit = e => {
   e.preventDefault();
-  const isim = al("isimGir").value.trim().replace(/ +/g, " "), hata = isimHatasi(isim);
+  const isim = al("isimGir").value.trim().replace(/ +/g, " "), hata = al("isimGir").disabled ? "" : isimHatasi(isim);
   al("isimHata").textContent = hata;
   if (hata) return al("isimGir").focus();
   kimlik.close();
@@ -160,11 +161,13 @@ async function profilDuzenle() {
   const k = Bulut.kisi();
   if (!k || duruyor) return;
   const y = await kimlikAc({k});
-  const alan = {isim: y.isim, bio: y.bio, resim: y.resim};
-  const degisti = Object.keys(alan).some(a => alan[a] !== k[a]);
+  // Yalnız değişenler gider: pencere açıkken ismi sahip değiştirdiyse geri alınmaz
+  const alan = {};
+  for (const a of ["isim", "bio", "resim"]) if (y[a] !== k[a]) alan[a] = y[a];
+  if (!Object.keys(alan).length) return;
   try {
     await Bulut.profilYaz(alan);
-    if (degisti) Gorev.olay("profil");
+    Gorev.olay("profil");
   } catch (e) { bildir(m.kayitHata); }
   liderBellek = {};
   profilDegisti();
@@ -236,6 +239,7 @@ function profilSay() {
 function oyuncuAc(d) {
   if (d.uid !== Bulut.kisi().uid) Gorev.olay("bak");
   al("oyuncuIc").innerHTML = profilIc(d, false);
+  Sosyal.profileEkle(d);
   pencereAc(al("oyuncu"), true);
 }
 al("oyuncuKapat").onclick = () => al("oyuncu").close();

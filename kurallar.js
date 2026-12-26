@@ -66,7 +66,10 @@ const TOPLAM_ESYA = nadir.reduce((t, _, i) => t + turSayisi(i), 0);
 // Bir nadirliğin her eşyasından 2 ya da daha çok olunca her birinden 1 tanesi
 // gider, karşılığında kaç dakikalık altın kazancı gelir
 const CEVIR = [3, 5, 7, 11, 14, 18, 24, 48, 120, 300];
-const cevirAltin = (o, i) => gelir(o) * CEVIR[i] * 60;
+// Age çarpanı sayılmaz: aynı güçte her Age'de aynı altın gelir, yoksa Age 1'den
+// kalan eşyalar Age 2'nin başında aşırı para verirdi
+const cevirSn = (o, i) => CEVIR[i] * 60 / CAG_GELIR[cagi(o) - 1];
+const cevirAltin = (o, i) => gelir(o) * cevirSn(o, i);
 // Görevler 3 saatte bir yenilenir. Ödül: kasa sayısı ve kaç saniyelik altın
 const GOREV_MS = 3 * 3600000;
 const ODUL_KASA = 15, ODUL_SN = 600;

@@ -2,7 +2,7 @@
 // hesabı askıya alır ya da açar ve uyarı gönderir.
 // Kimin açabileceğine bu dosya değil firestore.rules karar verir: yetkisiz bir
 // hesap bu sayfayı açsa da sunucu ona oyuncu kimliklerini vermez.
-import {ayar, AD_ALANI} from "./firebase-ayar.js?v=28";
+import {ayar, AD_ALANI} from "./firebase-ayar.js?v=29";
 
 const SURUM = "https://www.gstatic.com/firebasejs/12.0.0/firebase-";
 const SAYFA = 100;
@@ -32,6 +32,7 @@ let ortak = false; // oyunun girişi mi kullanılıyor
 let oyuncular = [], son = null, bitti = false, istek = 0;
 let uyarilar = new Map(), uyariDinleme = null; // uid -> oyuncuya gönderilen son uyarı
 const ASKI = "ASKI";
+let kilitliler = new Set(), kilitDinleme = null; // ismini değiştiremeyen oyuncular
 const askida = d => d.oturum === ASKI;
 const kimlikler = new Map(); // uid -> {eposta, ad, giris} ya da null
 
@@ -138,6 +139,7 @@ function ayrintiAc(d) {
     <h3>Ordu</h3>${ordu ? `<ul>${ordu}</ul>` : `<p class="soluk">Askeri yok</p>`}
     <h3>Eşyalar</h3>${esyalar || `<p class="soluk">Eşyası yok</p>`}`;
   acikUid = d.uid;
+  kilitYaz();
   if (!al("ayrinti").open) { al("ayrinti").showModal(); al("ayrintiIc").scrollTop = 0; }
 }
 
@@ -151,10 +153,18 @@ function yonetKutu(d) {
     ${ben ? "" : `<div class="yonetSatir"><span>${askida(d) ? "<b>Hesap askıda.</b> Oyuncu giremiyor, gelişmesi durdu." : "Hesap açık."}</span>
       <button type="button" data-is="aski" class="${askida(d) ? "" : "tehlike"}">${askida(d) ? "Askıyı kaldır" : "Askıya al"}</button></div>`}
     <form data-is="isim" class="yonetSatir"><label>Kullanıcı adı<input name="isim" maxlength="16" value="${kacis(d.isim)}" autocomplete="off" spellcheck="false"></label><button>Değiştir</button></form>
+    ${misafir(d) ? "" : `<div class="yonetSatir"><span id="kilitYazi"></span><button type="button" data-is="kilit"></button></div>`}
     <form data-is="uyari"><label>Uyarı başlığı<input name="baslik" maxlength="60" autocomplete="off"></label>
       <label>Mesaj<textarea name="metin" maxlength="500" rows="3"></textarea></label>
       <div class="yonetSatir"><small id="uyariSon">${u ? `Son uyarı: <b>${kacis(u.baslik)}</b><br>${uyariDurumu(u)}` : "Henüz uyarı gönderilmedi."}</small><button>Uyarı gönder</button></div></form>
     <p id="yonetHata" role="alert"></p></div>`;
+}
+function kilitYaz() {
+  const y = al("kilitYazi"), b = al("ayrintiIc").querySelector("button[data-is=kilit]"), k = kilitliler.has(acikUid);
+  if (!y) return;
+  y.innerHTML = k ? "<b>İsim değiştirmesi kapalı.</b> İsmini yalnız sen değiştirebilirsin." : "Oyuncu ismini kendisi değiştirebilir.";
+  b.textContent = k ? "İzin ver" : "Hakkını kapat";
+  b.className = k ? "" : "tehlike";
 }
 // Oyuncu o sırada oynuyorsa kaydı değişmiş olabilir: güncel kayıtla birkaç kez denenir
 async function kayitYaz(uid, degis) {
@@ -199,6 +209,11 @@ async function yap(is, f) {
       kilit(true);
       await kayitYaz(d.uid, async g => al_ ? {oturum: ASKI} : {oturum: "ACIK", son: Math.max(g.son, await sunucuSaati())});
       bildir(al_ ? `${d.isim} askıya alındı.` : `${d.isim} yeniden oynayabilir.`);
+    } else if (is === "kilit") {
+      const kapat = !kilitliler.has(d.uid), yol = db.doc(depo, "kilit", d.uid);
+      kilit(true);
+      await (kapat ? db.setDoc(yol, {zaman: db.serverTimestamp()}) : db.deleteDoc(yol));
+      bildir(kapat ? `${d.isim} artık ismini değiştiremez.` : `${d.isim} ismini yeniden değiştirebilir.`);
     } else if (is === "isim") {
       const isim = f.isim.value.trim().replace(/ +/g, " ");
       if (/^guest/i.test(isim) || !ISIM.test(isim)) return hata("İsim 3-16 karakter olmalı: harf, rakam ya da . _ - kullan. Guest ile başlayamaz.");
@@ -221,12 +236,17 @@ async function yap(is, f) {
     hata(e.code === "resource-exhausted" ? "Firebase'in bugünkü sınırı doldu. Yarın yeniden dene." : e.code ? "Yapılamadı. Yeniden dene." : e.message);
   } finally { kilit(false); }
 }
-al("ayrintiIc").addEventListener("click", e => { if (e.target.closest("button[data-is=aski]")) yap("aski"); });
+al("ayrintiIc").addEventListener("click", e => { const b = e.target.closest("button[data-is]"); if (b) yap(b.dataset.is); });
 al("ayrintiIc").addEventListener("submit", e => { e.preventDefault(); yap(e.target.dataset.is, e.target); });
 
 // Gönderilen uyarılar canlı izlenir: oyuncu Tamam deyince burada görünür
 const GORULEN = "fetihPanelUyari";
 function uyariIzle() {
+  if (kilitDinleme) kilitDinleme();
+  kilitDinleme = db.onSnapshot(db.collection(depo, "kilit"), s => {
+    kilitliler = new Set(s.docs.map(b => b.id));
+    kilitYaz();
+  }, e => console.warn("Kilitler izlenemedi:", e));
   if (uyariDinleme) uyariDinleme();
   let ilk = true;
   uyariDinleme = db.onSnapshot(db.query(db.collection(depo, "uyari"), db.orderBy("zaman", "desc"), db.limit(100)), s => {
@@ -263,7 +283,9 @@ function kapi(yazi, dugme) {
   istek++;
   kimlikler.clear();
   if (uyariDinleme) uyariDinleme();
-  uyariDinleme = null;
+  if (kilitDinleme) kilitDinleme();
+  uyariDinleme = kilitDinleme = null;
+  kilitliler = new Set();
   uyarilar = new Map();
   al("uyariListe").innerHTML = "";
   al("uyarilar").hidden = true;

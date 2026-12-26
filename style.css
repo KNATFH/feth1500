@@ -354,6 +354,46 @@ li:nth-child(3n+1) .parilti::after{animation-delay:-2.2s}li:nth-child(3n+2) .par
 .benAlt{display:flex;justify-content:space-between;margin:0;padding:9px 10px;background:#d9b5661f;border-top:1px dashed #d9b56666}
 .tablo .dugmeler{margin-top:8px}.tablo .dugmeler button{padding:8px;font-size:14px}
 
+/* Sosyal bölümü: üç sekme, arkadaş listesi ve sohbet */
+.sosyalBar{display:none;flex:none;background:#0f1f1b;border:1px solid var(--cizgi);border-width:0 1px}
+.sosyalBar button{flex:1;position:relative;padding:8px 4px;font-size:13.5px;border-radius:0;background:none;box-shadow:none;color:var(--soluk)}
+.sosyalBar button[aria-current=true]{color:var(--altin);font-weight:bold;box-shadow:inset 0 -2px var(--altin)}
+.r-sosyal,.mesajDugme i{display:inline-block;min-width:18px;margin-left:5px;padding:1px 5px;border-radius:9px;font:bold 11px/16px system-ui,sans-serif;background:#e0402e;color:#fff;text-align:center}
+.r-sosyal:empty{display:none!important}
+#ekleAc{width:100%}
+#arkadas h3{margin:18px 2px 4px;font-size:17px}#arkadas h3 small{font:13px system-ui,sans-serif;color:var(--soluk)}
+.dostlar{list-style:none;margin:0;padding:0}
+.dostlar li{display:flex;align-items:center;gap:7px;padding:3px 0;border-top:1px solid #ffffff12}
+.dostlar li>button:not(.kim){flex:none;padding:9px 11px;font-size:14px}
+.kim,#sohbetKim{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:6px 4px;text-align:left;background:none;box-shadow:none;color:inherit}
+.kim:hover{background:#ffffff0a}
+.kucukResim{position:relative;flex:none}
+.kucukResim.acik::after{content:"";position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border-radius:50%;background:#5fd07a;border:2px solid #14281f}
+.kimAd{display:grid;min-width:0}
+.kimAd>span{display:flex;align-items:center;gap:6px;min-width:0}
+.kimAd b,.kimAd>small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kimAd>small{color:var(--soluk);font-size:12.5px}.kimAd em{font-style:normal;color:#ffe2a0;font-weight:600}
+.durumYazi{flex:none;padding:0 6px;font-size:13px;color:var(--soluk)}
+.dostlar .mesajDugme.mesajDugme{position:relative;width:46px;height:42px;padding:0}.mesajDugme .ik{width:21px;height:21px;vertical-align:middle}
+.mesajDugme i{position:absolute;top:-3px;right:-3px;min-width:13px;height:13px;padding:0;margin:0}
+.profilDost{margin:0 0 12px}.profilDost button{padding:10px 8px;font-size:15px}
+#ekle{width:min(460px,94vw)}#ekle h2{margin:0 0 4px}#ekleKapat{float:right}
+#ekleForm{display:flex;gap:8px;margin:12px 0}#ekleForm input{flex:1}#ekleForm button{flex:none}
+#ekleForm input,#mesajGir{min-width:0;font:inherit;font-size:17px;color:var(--yazi);background:#0a100f;border:1px solid #c9a45c66;border-radius:6px;padding:10px 11px;resize:none}
+:is(#ekleForm input,#mesajGir):focus{outline:2px solid var(--altin);outline-offset:1px}
+#sohbet{width:min(500px,94vw);height:min(660px,88vh);padding:0;overflow:hidden}
+#sohbet[open]{display:flex;flex-direction:column}
+.sohbetUst{display:flex;align-items:center;gap:8px;flex:none;padding:7px 10px;background:#1b342d;border-bottom:1px solid var(--cizgi)}
+#mesajlar{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:5px;padding:12px;scrollbar-width:thin;scrollbar-color:#4d5a50 transparent}
+#mesajlar>:first-child{margin-top:auto}#mesajlar .bosYazi{margin:auto}
+.gun{align-self:center;margin:8px 0 3px;font-size:12px;color:var(--soluk)}
+.balon{align-self:flex-start;max-width:82%;padding:7px 11px;border-radius:4px 13px 13px 13px;background:#264239}
+.balon.benim{align-self:flex-end;border-radius:13px 4px 13px 13px;background:#7c5c1f}
+.balon span{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.balon small{float:right;margin:6px 0 -2px 10px;font-size:11px;color:#ffffffa8}.bekliyor{opacity:.6}
+#mesajForm{display:flex;gap:8px;align-items:flex-end;flex:none;padding:9px 10px;border-top:1px solid var(--cizgi)}
+#mesajGir{flex:1;line-height:1.35;max-height:110px}#mesajForm button{flex:none;padding:11px 15px}
+
 /* Profil */
 .profilUst{display:flex;align-items:center;gap:16px;padding:6px 2px 14px}
 .profilUst>div:last-child{min-width:0;flex:1}
@@ -454,12 +494,13 @@ dialog::backdrop{background:#000c}
 #bildirim.acik{transform:translate(-50%,0)}
 
 @media (min-width:1001px){
-  body[data-yan=esya] #p-esya,body[data-yan=lider] #p-lider,body[data-yan=profil] #p-profil{display:flex}
+  body[data-yan=esya] #p-esya,body[data-yan=lider] #p-lider,body[data-yan=arkadas] #p-arkadas,body[data-yan=profil] #p-profil{display:flex}
+  body:not([data-yan=esya]) .yan .sosyalBar{display:flex}
   /* Yan pencereler kapanınca ince bir şeride iner */
   :is(#p-ordu,.yan .panel).kapali .bas{flex-direction:column;flex:1;padding:8px;cursor:pointer}
   :is(#p-ordu,.yan .panel).kapali .katla{order:-1}
   :is(#p-ordu,.yan .panel).kapali h2{writing-mode:vertical-rl}
-  .yan:has(.kapali) .yanSekme{display:none}
+  .yan:has(.kapali) :is(.yanSekme,.sosyalBar.sosyalBar){display:none}
 }
 /* Dar yerde kâğıtlar dikey durur */
 @media (max-width:1300px){
@@ -512,7 +553,7 @@ dialog::backdrop{background:#000c}
   #p-ordu{flex:none}#p-ordu .govde{overflow:visible}
   .yan{display:contents}.yanSekme{display:none}
   .yan .panel.panel,.ayarAcik #p-ayar,#p-ayar{display:none;border-radius:8px}
-  body[data-sekme=esya] #p-esya.panel,body[data-sekme=lider] #p-lider.panel,body[data-sekme=profil] #p-profil.panel,body[data-sekme=ayar] #p-ayar{display:flex;flex:1}
+  body[data-sekme=esya] #p-esya.panel,body[data-sekme=lider] #p-lider.panel,body[data-sekme=arkadas] #p-arkadas.panel,body[data-sekme=profil] #p-profil.panel,body[data-sekme=ayar] #p-ayar{display:flex;flex:1}
   body:not([data-sekme=dunya]) :is(.orta,#p-ordu){display:none}
   #p-ayar{position:static;width:auto;box-shadow:none}
   #p-kasa{flex:none}
@@ -535,8 +576,16 @@ dialog::backdrop{background:#000c}
   #market b{font-size:13px;line-height:1.1}#market em{font-size:15px}
   #market small{font-size:11px;letter-spacing:-.2px}
   #hesap{flex-wrap:wrap;justify-content:space-between;width:100%;font-size:14px}
-  nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;flex:none;padding:0 4px calc(5px + env(safe-area-inset-bottom));
+  nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;flex:none;padding:0 4px calc(5px + env(safe-area-inset-bottom));
     background:linear-gradient(#1a3730,#0f1f1b);border-top:1px solid #e0b45a80;box-shadow:0 -3px 14px #0007;z-index:2}
+  /* Sosyal açıkken alt menünün üstünde ikinci bir sıra çıkar */
+  body:is([data-sekme=lider],[data-sekme=arkadas],[data-sekme=profil]) .altta{display:flex;border-width:1px 0 0;z-index:2;background:#142a24}
+  .altta button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px}.altta svg{width:19px;height:19px}
+  .altta button[aria-current=true]{box-shadow:inset 0 2px var(--altin)}
+  body:is([data-sekme=lider],[data-sekme=arkadas],[data-sekme=profil]) #bildirim{bottom:126px}
+  nav .r-sosyal{margin:0}
+  /* Sohbet ekranı kaplar; klavye açılınca kalan yere sığar */
+  #sohbet{width:100vw;max-width:none;height:var(--boy,100dvh);max-height:none;margin:var(--ust,0) 0 0;border:0;border-radius:0}
   nav button{position:relative;display:grid;justify-items:center;gap:2px;padding:7px 1px 5px;font-size:11px;letter-spacing:-.1px;background:none;box-shadow:none;border-radius:0;color:var(--soluk)}
   nav button svg{width:26px;height:26px;margin:0;opacity:.75}
   nav button[aria-current=true]{color:var(--altin);font-weight:bold;box-shadow:inset 0 2px var(--altin)}

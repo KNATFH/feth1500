@@ -47,7 +47,7 @@ const Gecmis = (() => {
 // ---------- Kaydırma ----------
 (() => {
   const ana = document.querySelector("main");
-  const sira = [...document.querySelectorAll("nav button")].map(b => b.dataset.ac);
+  const sira = SEKMELER;
   let p = null; // {id, x, y, t, kilit, dx}
 
   ana.addEventListener("pointerdown", e => {

@@ -98,6 +98,7 @@ const sureYaz = sn => {
   const d = Math.max(1, Math.ceil(sn / 60));
   return m.sure(Math.floor(d / 1440), Math.floor(d / 60) % 24, d % 60);
 };
+const kisaSure = sn => sn % 60 ? m.saniye(Math.round(sn)) : sureYaz(sn);
 // Pencereyi açar; geri tuşu ve (istenirse) boşluğa basmak kapatır
 function pencereAc(d, bosluk) {
   if (d.open) return;
@@ -146,7 +147,7 @@ function cevirKutu(i) {
   const n = cevirSayisi(o, i), h = turSayisi(i);
   if (n < h) return `<p class="cevirNot" style="--renk:${nadir[i][2]}">${m.cevirKalan(n, h)}</p>`;
   return `<button type="button" class="cevir" data-cevir="${i}" style="--renk:${nadir[i][2]}"${cevriliyor >= 0 ? " disabled" : ""}>
-    <svg class="ik"><use href="#ik-altin"/></svg><b>${m.cevir}<i>${m.cevirHak(cevirHakki(o, i))}</i></b><span>${m.cevirPay(sureYaz(CEVIR[i] * 60), paraYaz(cevirAltin(o, i)))}</span></button>`;
+    <svg class="ik"><use href="#ik-altin"/></svg><b>${m.cevir}<i>${m.cevirHak(cevirHakki(o, i))}</i></b><span>${m.cevirPay(kisaSure(cevirSn(o, i)), paraYaz(cevirAltin(o, i)))}</span></button>`;
 }
 async function cevir(i) {
   if (duruyor || cevriliyor >= 0 || !cevrilir(Kayit.canli(), i)) return;
@@ -157,7 +158,7 @@ async function cevir(i) {
     const altin = await Bulut.cevir(i);
     cevriliyor = -1;
     guncelle();
-    kutla({baslik: m.cevrildi(m.nadir[i], sureYaz(CEVIR[i] * 60)), alt: m.ekAltin(paraYaz(altin)), resimler, renk: nadir[i][2]});
+    kutla({baslik: m.cevrildi(m.nadir[i], kisaSure(cevirSn(o, i))), alt: m.ekAltin(paraYaz(altin)), resimler, renk: nadir[i][2]});
   } catch (e) {
     cevriliyor = -1;
     if (!atildi) bildir(m.kayitHata);
@@ -205,7 +206,10 @@ al("grupHepsi").onclick = () => {
   gorunumKaydet();
 };
 
-const YAN = ["esya", "lider", "profil"]; // bilgisayarda sağ sütunu paylaşırlar
+const SOSYAL = ["lider", "arkadas", "profil"]; // Sosyal bölümünün sekmeleri
+const SEKMELER = ["dunya", "esya", ...SOSYAL, "ayar"]; // yana kaydırma sırası
+let sonSosyal = "lider";
+const YAN = ["esya", ...SOSYAL]; // bilgisayarda sağ sütunu paylaşırlar
 function pencereCiz() {
   document.querySelectorAll(".panel").forEach(p => {
     const ad = p.id.slice(2), yan = YAN.includes(ad);
@@ -214,7 +218,7 @@ function pencereCiz() {
     p.classList.toggle("kapali", kapali);
     const d = p.querySelector(".katla");
     d.setAttribute("aria-expanded", !kapali);
-    d.setAttribute("aria-label", (kapali ? m.ac : m.kapatPencere) + ": " + m[{gorev: "gorevler", harita: "fetih", kasa: "kasalar", ordu: "ordu", esya: "envanter", devlet: "devletBoyutu", lider: "liderlik", profil: "profil", ayar: "ayarlar"}[ad]]);
+    d.setAttribute("aria-label", (kapali ? m.ac : m.kapatPencere) + ": " + m[{gorev: "gorevler", harita: "fetih", kasa: "kasalar", ordu: "ordu", esya: "envanter", devlet: "devletBoyutu", lider: "liderlik", arkadas: "arkadaslar", profil: "profil", ayar: "ayarlar"}[ad]]);
   });
   for (const id of ["canta", "koleksiyon"]) {
     al(id).hidden = gorunum.liste !== id;
@@ -226,17 +230,23 @@ function pencereCiz() {
 }
 let anaKayma = 0; // ana menüye dönünce kaldığı yerden devam eder
 function sekmeAc(ad, geri) {
+  if (ad === "sosyal") ad = sonSosyal;
+  if (SOSYAL.includes(ad)) sonSosyal = ad;
   const ana = document.querySelector("main"), veri = document.body.dataset, once = veri.sekme;
   const yer = () => dar.matches ? veri.sekme : veri.yan, onceYer = yer();
   if (once === "dunya") anaKayma = ana.scrollTop;
   document.body.dataset.sekme = ad;
   if (YAN.includes(ad)) document.body.dataset.yan = ad;
   if (once && !geri) Gecmis.sekme(onceYer, yer());
-  document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-current", b.dataset.ac === ad));
-  document.querySelectorAll(".yanSekme button").forEach(b => b.setAttribute("aria-current", b.dataset.ac === document.body.dataset.yan));
+  const isaretle = (secici, acik) => document.querySelectorAll(secici).forEach(b =>
+    b.setAttribute("aria-current", b.dataset.ac === acik || b.dataset.ac === "sosyal" && SOSYAL.includes(acik)));
+  isaretle("nav button", ad);
+  isaretle(".yanSekme button", veri.yan);
+  isaretle(".sosyalBar button", sonSosyal);
   if (window.Bulut) {
     profilDegisti();
     liderYukle();
+    Sosyal.ac();
   }
   if (once !== ad) ana.scrollTop = ad === "dunya" ? anaKayma : 0;
   if (ad === "esya") yeniSayisi = 0;
@@ -244,7 +254,7 @@ function sekmeAc(ad, geri) {
   if (o) Devlet.ciz();
   // Yeni pencere, menüdeki yönünden kayarak gelir
   if (once && once !== ad && dar.matches && !azHareket.matches) {
-    const s = [...document.querySelectorAll("nav button")].map(b => b.dataset.ac);
+    const s = SEKMELER;
     const yon = Math.sign(s.indexOf(ad) - s.indexOf(once));
     ana.animate([{transform: `translateX(${yon * 22}%)`, opacity: 0.3}, {transform: "none", opacity: 1}], {duration: 190, easing: "cubic-bezier(.2,.8,.3,1)"});
   }
@@ -261,16 +271,17 @@ function rozetCiz() {
   if (!dar.matches || document.body.dataset.sekme === "esya") yeniSayisi = 0;
   al("r-kasa").textContent = o.kasa && document.body.dataset.sekme !== "dunya" ? (o.kasa > 99 ? "99+" : o.kasa) : "";
   al("r-esya").textContent = yeniSayisi || "";
-  al("r-profil").textContent = Bulut.misafirMi() ? "!" : "";
+  Sosyal.rozet();
 }
-document.querySelector(".yanSekme").onclick = e => {
+document.querySelectorAll(".yanSekme,.sosyalBar").forEach(b => b.onclick = e => {
   const ad = e.target.closest("button")?.dataset.ac;
   if (ad) sekmeAc(ad);
-};
+});
 document.querySelector("nav").onclick = e => {
   const ad = e.target.closest("button")?.dataset.ac;
   // Açık pencerenin düğmesine yeniden basmak onu kapatır
-  if (ad) sekmeAc(document.body.dataset.sekme === ad ? "dunya" : ad);
+  const simdi = document.body.dataset.sekme;
+  if (ad) sekmeAc(simdi === ad || ad === "sosyal" && SOSYAL.includes(simdi) ? "dunya" : ad);
 };
 document.querySelectorAll(".panel").forEach(p => {
   const ad = p.id.slice(2);
@@ -384,7 +395,7 @@ function ciz() {
   Gorev.ciz();
   document.querySelectorAll("[data-cevir] span").forEach(s => {
     const i = Number(s.parentElement.dataset.cevir);
-    s.textContent = m.cevirPay(sureYaz(CEVIR[i] * 60), paraYaz(cevirAltin(o, i)));
+    s.textContent = m.cevirPay(kisaSure(cevirSn(o, i)), paraYaz(cevirAltin(o, i)));
   });
   if (al("haritaTam").open) {
     al("tamYuzde").innerHTML = m.dunya(bitti ? oran(100) : yuzdeYaz(o.yuzde));

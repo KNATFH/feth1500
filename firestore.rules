@@ -228,7 +228,8 @@ service cloud.firestore {
         && (s <= 12 || k[e + '12'] == p[e + '12'] - 1) && (s <= 13 || k[e + '13'] == p[e + '13'] - 1) && (s <= 14 || k[e + '14'] == p[e + '14'] - 1) && (s <= 15 || k[e + '15'] == p[e + '15'] - 1)
         && (s <= 16 || k[e + '16'] == p[e + '16'] - 1) && (s <= 17 || k[e + '17'] == p[e + '17'] - 1) && (s <= 18 || k[e + '18'] == p[e + '18'] - 1) && (s <= 19 || k[e + '19'] == p[e + '19'] - 1)
         && (s <= 20 || k[e + '20'] == p[e + '20'] - 1) && (s <= 21 || k[e + '21'] == p[e + '21'] - 1)
-        && ilerleme(n, o, y * 60, 0, 0);
+        // Age çarpanı sayılmaz: 60 saniye / 20 kat = 3
+        && ilerleme(n, o, y * ('cag' in o ? 3 : 60), 0, 0);
     }
 
     // ---------- Görev ödülü ----------
@@ -328,6 +329,7 @@ service cloud.firestore {
           && degisen(n, o).hasOnly(['oturum', 'zaman', 'sira', 'tur'])
         : n.tur == 'p' ? n.oturum == o.oturum && profilUygun(n)
           && degisen(n, o).hasOnly(['isim', 'bio', 'resim', 'zaman', 'sira', 'tur'])
+          && (n.isim == o.isim || !isimKilitli())
         : n.tur == 's' ? n.oturum == o.oturum && sifirdan(n)
           && !degisen(n, o).hasAny(['isim', 'bio', 'resim', 'gun', 'odul', 'gt'])
         : n.tur == 'c' ? n.oturum == o.oturum
@@ -361,6 +363,11 @@ service cloud.firestore {
           : n.tur == 't' && misafirden(n));
     }
 
+    // Sahip bu oyuncunun isim değiştirme hakkını kapatmış mı?
+    function isimKilitli() {
+      return exists(/databases/$(database)/documents/kilit/$(request.auth.uid));
+    }
+
     // ---------- Oyunun sahibi ----------
     // Kontrol panelinden: isim değiştirme, askıya alma (oturum 'ASKI' olur ve o
     // kayda oyuncu hiçbir şey yazamaz) ve askıyı kaldırma. Askıda geçen süre
@@ -390,8 +397,9 @@ service cloud.firestore {
         && guncelleme(request.resource.data, resource.data);
       allow update: if yonetici() && yonetimAdimi(request.resource.data, resource.data);
       // Oyuncu kendi kaydını, bir hesap da kendisine taşınan misafir kaydını siler
-      // Askıdaki kayıt silinemez, yoksa silip baştan başlayarak askıdan çıkılırdı
-      allow delete: if girisli() && resource.data.oturum != 'ASKI' && (request.auth.uid == uid
+      // Askıdaki kayıt silinemez, yoksa silip baştan başlayarak askıdan
+      // çıkılırdı. İsmi kilitli kayıt da silinemez, yoksa yeni isimle açılırdı
+      allow delete: if girisli() && resource.data.oturum != 'ASKI' && ((request.auth.uid == uid && !isimKilitli())
         || get(/databases/$(database)/documents/aktarim/$(request.auth.uid)).data.kaynak == uid);
     }
     // Oyuncunun hesap adı ve e-postası: kendisi yazar, yalnızca yönetici okur.
@@ -422,6 +430,69 @@ service cloud.firestore {
         && n.metin is string && n.metin.size() > 0 && n.metin.size() <= 500
         && n.zaman == request.time && n.okundu == null;
     }
+    // Belgesi olan oyuncu ismini değiştiremez; yalnız sahip koyar ve kaldırır
+    match /kilit/{uid} {
+      allow get: if girisli() && (request.auth.uid == uid || yonetici());
+      allow list, delete: if yonetici();
+      allow create, update: if yonetici() && request.resource.data.keys().hasOnly(['zaman'])
+        && request.resource.data.zaman == request.time;
+    }
+    // ---------- Arkadaşlık ----------
+    // Belge adı iki oyuncunun kimliğidir (küçük olan önce), böylece bir çiftin tek
+    // kaydı olur. kabul: karşı taraf onayladı mı, okundu: kim en son ne zaman okudu,
+    // son: son mesajın özeti
+    function oynar() {
+      return girisli() && !misafir()
+        && get(/databases/$(database)/documents/oyun/$(request.auth.uid)).data.oturum != 'ASKI';
+    }
+    function istekUygun(n, cift) {
+      let ben = request.auth.uid;
+      let oteki = n.uyeler[0] == ben ? n.uyeler[1] : n.uyeler[0];
+      return n.keys().hasOnly(['uyeler', 'isteyen', 'kabul', 'zaman', 'okundu', 'son']) && n.keys().size() == 6
+        && n.uyeler.size() == 2 && n.uyeler[0] < n.uyeler[1] && cift == n.uyeler[0] + '_' + n.uyeler[1]
+        && ben in n.uyeler && n.isteyen == ben && n.kabul == false
+        && n.zaman == request.time && n.okundu is map && n.okundu.size() == 0 && n.son == null
+        && exists(/databases/$(database)/documents/oyun/$(oteki));
+    }
+    // İsteği yalnız karşı taraf kabul eder; okundu bilgisini herkes kendisi için yazar
+    function dostAdimi(n, o, cift) {
+      let ben = request.auth.uid;
+      let d = n.diff(o).affectedKeys();
+      return d.hasOnly(['kabul']) ? n.kabul == true && o.isteyen != ben
+        : o.kabul == true && (d.hasOnly(['okundu'])
+          ? n.okundu.diff(o.okundu).affectedKeys().hasOnly([ben]) && n.okundu[ben] == request.time
+          : d.hasOnly(['son']) && oynar() && sonUygun(n.son, o.son, cift));
+    }
+    // Özet, aynı anda yazılan mesajla aynı olmalı; art arda mesaj arası en az 0,7 saniye
+    function sonUygun(n, o, cift) {
+      return n.keys().hasOnly(['id', 'kim', 'metin', 'zaman']) && n.kim == request.auth.uid
+        && n.zaman == request.time && n.id is string
+        && getAfter(/databases/$(database)/documents/dost/$(cift)/mesaj/$(n.id)).data.metin == n.metin
+        && getAfter(/databases/$(database)/documents/dost/$(cift)/mesaj/$(n.id)).data.zaman == request.time
+        && (o == null || o.kim != n.kim || request.time.toMillis() - o.zaman.toMillis() > 700);
+    }
+    match /dost/{cift} {
+      allow get, list: if girisli() && request.auth.uid in resource.data.uyeler;
+      allow create: if oynar() && istekUygun(request.resource.data, cift);
+      allow update: if girisli() && request.auth.uid in resource.data.uyeler
+        && dostAdimi(request.resource.data, resource.data, cift);
+      allow delete: if girisli() && request.auth.uid in resource.data.uyeler;
+    }
+    // Mesajları yalnız iki arkadaş okur; yazılan mesaj değiştirilemez
+    match /dost/{cift}/mesaj/{id} {
+      allow get, list: if girisli()
+        && request.auth.uid in get(/databases/$(database)/documents/dost/$(cift)).data.uyeler;
+      allow create: if oynar() && mesajUygun(request.resource.data,
+        getAfter(/databases/$(database)/documents/dost/$(cift)).data, id);
+    }
+    function mesajUygun(n, c, id) {
+      return request.auth.uid in c.uyeler && c.kabul == true
+        && n.keys().hasOnly(['kim', 'metin', 'zaman']) && n.keys().size() == 3
+        && n.kim == request.auth.uid && n.zaman == request.time
+        && n.metin is string && n.metin.size() > 0 && n.metin.size() <= 300
+        && c.son.id == id && c.son.zaman == request.time;
+    }
+
     match /aktarim/{hedef} {
       allow get: if girisli() && request.auth.uid == hedef;
       allow create, update: if girisli() && misafir()
