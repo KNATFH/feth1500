@@ -7,3 +7,7 @@ export const ayar = {
   messagingSenderId: "386426574498",
   appId: "1:386426574498:web:722f6c3577c36a43b9e9fb"
 };
+
+// Ad ve şifreyle açılan hesaplar Firebase'de bu uydurma adresle durur.
+// .invalid gerçek bir alan adı olamaz, bu adreslere posta gitmez.
+export const AD_ALANI = "@oyuncu.fetih1500.invalid";

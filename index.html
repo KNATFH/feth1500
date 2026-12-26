@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fetih 1500</title>
-<link rel="stylesheet" href="style.css?v=24">
+<link rel="stylesheet" href="style.css?v=25">
 </head>
 <body data-yan="esya">
 <header>
@@ -91,7 +91,7 @@
     <div class="govde">
       <h3 class="ayarBaslik" data-m="hesapAyar"></h3>
       <div class="satir"><span><small data-m="isim"></small><b id="isimYazi"></b></span><button id="isimDegis" type="button"></button></div>
-      <p id="misafirNot" class="not" data-m="misafirNot" hidden></p>
+      <p id="girisAdi" class="not"></p>
       <div class="satir" id="hesapYeri"></div>
       <a id="panelYolu" class="dugme" href="yonetim.html" data-m="panelAc" hidden></a>
       <h3 class="ayarBaslik" data-m="oyunAyar"></h3>
@@ -132,6 +132,21 @@
   </div>
   <div class="dugmeler"><button type="submit" data-m="kaydet"></button><button id="kimlikVazgec" class="ikincil" type="button" data-m="vazgec"></button></div>
 </form></dialog>
+<dialog id="giris"><form id="girisForm" method="dialog">
+  <h2 id="girisBaslik"></h2><p id="girisNot" class="not"></p>
+  <dl id="girisOzet" class="sayilar" hidden></dl>
+  <label for="adGir" data-m="isim"></label>
+  <input id="adGir" name="username" type="text" maxlength="16" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="girisHata">
+  <label for="sifreGir" data-m="sifre"></label>
+  <input id="sifreGir" name="password" type="password" maxlength="64" aria-describedby="sifreNot girisHata">
+  <label class="onay"><input id="sifreGoster" type="checkbox"><span data-m="sifreGoster"></span></label>
+  <p id="sifreNot" class="not"></p>
+  <p id="girisHata" class="hata" role="alert"></p>
+  <button id="girisTamam" type="submit"></button>
+  <button id="girisGecis" class="ikincil" type="button"></button>
+  <p class="ayrac" data-m="yaDa"></p>
+  <button id="googleGir" class="ikincil" type="button" data-m="giris"></button>
+</form></dialog>
 <dialog id="secim"><h2 data-m="secimBaslik"></h2><p class="not" data-m="secimYazi"></p><div id="secenekler"></div><button id="secimVazgec" class="ikincil" type="button" data-m="vazgec"></button></dialog>
 <dialog id="oyuncu"><button id="oyuncuKapat" class="carpiDugme" type="button" data-etiket="kapat">✕</button><div id="oyuncuIc"></div></dialog>
 <dialog id="devletPencere"><button id="devletKapat" class="carpiDugme" type="button" data-etiket="kapat">✕</button><h2 data-m="devletBoyutu"></h2><ol id="devletListe" class="devletler"></ol></dialog>
@@ -145,17 +160,17 @@
 <div id="kutlama" role="status"></div>
 <div id="bildirim" role="status"></div>
 
-<script src="kurallar.js?v=24"></script>
-<script src="dil.js?v=24"></script>
-<script src="cizim.js?v=24"></script>
-<script src="harita.js?v=24"></script>
-<script src="kayit.js?v=24"></script>
-<script src="oyun.js?v=24"></script>
-<script src="devlet.js?v=24"></script>
-<script src="profil.js?v=24"></script>
-<script src="gorev.js?v=24"></script>
-<script src="gezinme.js?v=24"></script>
-<script src="basla.js?v=24"></script>
-<script type="module" src="bulut.js?v=24"></script>
+<script src="kurallar.js?v=25"></script>
+<script src="dil.js?v=25"></script>
+<script src="cizim.js?v=25"></script>
+<script src="harita.js?v=25"></script>
+<script src="kayit.js?v=25"></script>
+<script src="oyun.js?v=25"></script>
+<script src="devlet.js?v=25"></script>
+<script src="profil.js?v=25"></script>
+<script src="gorev.js?v=25"></script>
+<script src="gezinme.js?v=25"></script>
+<script src="basla.js?v=25"></script>
+<script type="module" src="bulut.js?v=25"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 // Firebase bağlantısı: kimlik, sunucu kaydı, tek oturum ve liderlik sorguları.
 // Kaydı firestore.rules denetler; buradaki hiçbir değer kendiliğinden kabul edilmez.
-import {ayar} from "./firebase-ayar.js";
+import {ayar, AD_ALANI} from "./firebase-ayar.js";
 
 const SURUM = "https://www.gstatic.com/firebasejs/12.0.0/firebase-";
 const HAMLE_ARASI = 25000;  // hamleler en geç bu kadar sonra gönderilir
@@ -15,7 +15,10 @@ let sonNabiz = Date.now(), deneme = 0, baglaniyor = null, tasinacak = null;
 const oyunBelgesi = (uid = kullanici.uid, d = depo) => db.doc(d, "oyun", uid);
 const varlikBelgesi = () => db.doc(depo, "varlik", kullanici.uid);
 const misafirMi = () => !kullanici || kullanici.isAnonymous;
-const misafirAdi = () => "Guest" + String(100000 + Math.floor(Math.random() * 900000));
+// Giriş adı: büyük küçük harf, Türkçe harf ve boşluk farkı aranmaz
+const HARF = {ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u"};
+const girisAdi = ad => ad.trim().replace(/İ/g, "i").toLowerCase().replace(/[çğıöşü]/g, h => HARF[h]).replace(/[ _.-]+/g, "_");
+const adEposta = ad => "o." + girisAdi(ad) + AD_ALANI;
 const durumAl = d => { // sunucu kaydından oyunun durumu
   const y = {};
   for (const k of Object.keys(yeniOyun(0))) y[k] = d[k];
@@ -168,31 +171,37 @@ async function sunucuSaati() {
   return Date.now() - 2000;
 }
 // Yeniden denerken aynı isim bir daha sorulmaz
-let yazilanIsim = {};
+let yazilanIsim = {}, yeniIsim = "";
 async function isimAl() {
   const uid = kullanici.uid;
-  if (yazilanIsim.uid !== uid) yazilanIsim = {uid, isim: await isimSor()};
+  if (yazilanIsim.uid !== uid) yazilanIsim = {uid, isim: yeniIsim || await isimSor()};
+  yeniIsim = "";
   return yazilanIsim.isim;
 }
 async function yeniKayit(profil) {
   const simdi = await sunucuSaati();
   let tur = "s", alan = yeniOyun(simdi);
-  if (!misafirMi()) {
-    const b = await db.getDocFromServer(db.doc(depo, "oyuncular", kullanici.uid));
-    if (b.exists()) { tur = "e"; alan = eskiKayit(b.data().kayit, simdi); }
-  }
+  const b = await db.getDocFromServer(db.doc(depo, "oyuncular", kullanici.uid));
+  if (b.exists()) { tur = "e"; alan = eskiKayit(b.data().kayit, simdi); }
   const temel = Object.assign({oturum}, profil);
   await db.setDoc(oyunBelgesi(), veri(temel, {tur, alan, yenile: true}, 1));
 }
 
+// Hesabı olmayan herkes giriş ekranını görür. Kaydı olan eski misafirin oyunu
+// arkada açılır; hesap açınca aynı kayıtla devam eder.
+function girisEkrani() {
+  if (!belge) beklemeEkrani(m.girisGerek);
+  girisAc(belge);
+}
 async function baglan() {
   birak();
+  if (!kullanici) return girisEkrani();
   durumYaz("baglaniyor");
   let d = await sunucudanOku();
   if (tasinacak && !misafirMi()) d = await misafiriTasi(d);
   if (!d) {
-    const isim = misafirMi() ? misafirAdi() : await isimAl();
-    await yeniKayit({isim, bio: "", resim: 0});
+    if (misafirMi()) return girisEkrani();
+    await yeniKayit({isim: await isimAl(), bio: "", resim: 0});
     d = await sunucudanOku();
   }
   const yedek = yedekOku(d);
@@ -214,9 +223,11 @@ async function baglan() {
   kimlikYaz();
   await oyunAcildi();
   if (yedek && Kayit.bekleyen()) iste();
-  if (!misafirMi() && /^guest/i.test(belge.isim)) await adVer();
+  if (misafirMi()) return girisEkrani();
+  girisKapat();
+  if (/^guest/i.test(belge.isim)) await adVer();
 }
-// Google adı ve e-postası yalnızca oyunun sahibinin panelinde görünür (yonetim.html)
+// Hesabın adı ve e-postası yalnızca oyunun sahibinin panelinde görünür (yonetim.html)
 let kimligiYazilan = "";
 async function kimlikYaz() {
   const k = kullanici, yol = document.getElementById("panelYolu");
@@ -328,7 +339,8 @@ async function misafiriTasi(d) {
 }
 const ilerledi = d => d.acilan > 0 || d.ham > 10;
 
-// Google hesabı daha önce kullanılmış: hangi oyunla devam edileceği sorulur
+// Misafir var olan bir hesaba giriyor: hangi oyunla devam edileceği sorulur.
+// Girildiyse true döner, vazgeçildiyse boş.
 async function varOlanHesap(kimlik) {
   const ikinci = uyg.initializeApp(ayar, "ikinci");
   let secim = "hesap", hedef;
@@ -355,18 +367,58 @@ async function varOlanHesap(kimlik) {
   // Bırakılan misafir oyunu liderlik tablosunda kalmasın
   if (secim === "hesap") await db.deleteDoc(oyunBelgesi()).catch(() => {});
   await yetki.signInWithCredential(auth, kimlik);
+  return true;
 }
-async function girisYap() {
+// Misafir hesaba dönüştü: oyuncu kimliği (uid) aynı kaldığı için kaydı yerinde durur
+async function hesapOldu(k, isim) {
+  kullanici = k;
+  // Sunucu yeni yetkiyi ancak yenilenen jetonla görür
+  for (let n = 0; ; n++) {
+    try { await k.getIdToken(true); break; }
+    catch (e) {
+      if (n > 4) { location.reload(); return new Promise(() => {}); }
+      await bekle(1000 * (n + 1));
+    }
+  }
+  if (!belge) { basla(); return true; }
+  hesapCiz();
+  kimlikYaz();
+  const tamam = isim ? adimEkle("p", {isim}).then(profilDegisti) : adVer();
+  tamam.catch(() => atildi || adVer()).catch(e => console.warn("İsim yazılamadı:", e));
+  return true;
+}
+async function hesapAc(isim, sifre) {
+  yeniIsim = isim;
+  try {
+    if (!auth.currentUser) {
+      await yetki.createUserWithEmailAndPassword(auth, adEposta(isim), sifre);
+      return true;
+    }
+    const kimlik = yetki.EmailAuthProvider.credential(adEposta(isim), sifre);
+    const {user} = await yetki.linkWithCredential(auth.currentUser, kimlik);
+    if (belge) yeniIsim = "";
+    return hesapOldu(user, isim);
+  } catch (e) { yeniIsim = ""; throw e; }
+}
+async function adlaGir(ad, sifre) {
+  if (belge) return varOlanHesap(yetki.EmailAuthProvider.credential(adEposta(ad), sifre));
+  await yetki.signInWithEmailAndPassword(auth, adEposta(ad), sifre);
+  return true;
+}
+async function googleGir() {
   const saglayici = new yetki.GoogleAuthProvider();
   try {
-    kullanici = (await yetki.linkWithPopup(auth.currentUser, saglayici)).user;
-    await kullanici.getIdToken(true);
-    hesapCiz();
-    kimlikYaz();
-    await adVer();
+    if (!auth.currentUser) {
+      await yetki.signInWithPopup(auth, saglayici);
+      return true;
+    }
+    return await hesapOldu((await yetki.linkWithPopup(auth.currentUser, saglayici)).user);
   } catch (e) {
     if (e.code !== "auth/credential-already-in-use") throw e;
-    await varOlanHesap(yetki.GoogleAuthProvider.credentialFromError(e));
+    const kimlik = yetki.GoogleAuthProvider.credentialFromError(e);
+    if (belge) return varOlanHesap(kimlik);
+    await yetki.signInWithCredential(auth, kimlik);
+    return true;
   }
 }
 async function cikisYap() {
@@ -377,7 +429,9 @@ async function cikisYap() {
 }
 
 window.Bulut = {
-  iste, esitle, yedekle, girisYap, cikisYap, misafirMi,
+  iste, esitle, yedekle, hesapAc, adlaGir, googleGir, cikisYap, misafirMi, girisEkrani,
+  // Ad ve şifreyle açılan hesabın giriş adı; Google hesabında boş
+  girisAdi: () => kullanici && (kullanici.email || "").endsWith(AD_ALANI) ? kullanici.email.slice(2, -AD_ALANI.length) : "",
   kisi: () => belge && kullanici ? Object.assign({uid: kullanici.uid}, belge) : null,
   durum: () => durum,
   // Uzun süre hamle yapılmazsa da kaydet
@@ -439,19 +493,13 @@ try {
   const app = uyg.initializeApp(ayar);
   auth = yetki.getAuth(app);
   depo = db.getFirestore(app);
-  yetki.onAuthStateChanged(auth, async k => {
+  yetki.onAuthStateChanged(auth, k => {
     birak();
     kullanici = k;
-    if (!atildi) beklemeEkrani(m.baglaniyor);
-    if (k) return void basla();
-    for (let n = 0; !auth.currentUser; n++) {
-      try { await yetki.signInAnonymously(auth); }
-      catch (e) {
-        console.warn("Misafir girişi hatası:", e);
-        beklemeEkrani(m.baglanamadi);
-        await bekle(Math.min(30000, 2000 * 2 ** n));
-      }
-    }
+    hesapCiz();
+    if (atildi) return;
+    beklemeEkrani(m.baglaniyor);
+    basla();
   });
 } catch (e) {
   console.warn("Firebase yüklenemedi:", e);

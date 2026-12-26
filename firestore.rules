@@ -8,7 +8,11 @@ service cloud.firestore {
 
     // ---------- Kimlik ----------
     function girisli() { return request.auth != null; }
-    function misafir() { return !('google.com' in request.auth.token.firebase.get('identities', {})); }
+    // Google ile ya da ad ve şifreyle (email) açılmış hesabı olmayan eski misafir.
+    // Kaydıyla oynayabilir ve onu hesaba çevirebilir ama yeni kayıt açamaz.
+    function misafir() {
+      return !request.auth.token.firebase.get('identities', {}).keys().hasAny(['google.com', 'email']);
+    }
     // Kontrol panelini açabilen tek hesap (yonetim.html)
     function yonetici() { return girisli() && request.auth.uid == '7KJUgG4SqeWNed2VZ5a5UeiYHMm1'; }
     function isimUygun(isim) {
@@ -258,7 +262,7 @@ service cloud.firestore {
         && (n.son >= k.son || n.son >= request.time.toMillis() - 600000);
     }
 
-    // Misafir ilerlemesini Google hesabına taşıma: misafir önce kime
+    // Misafir ilerlemesini var olan bir hesaba taşıma: misafir önce kime
     // taşıyacağını yazar, hesap da misafirin kaydını aynen alır.
     function misafirKaydi() {
       let kaynak = get(/databases/$(database)/documents/aktarim/$(request.auth.uid)).data.kaynak;
@@ -305,11 +309,11 @@ service cloud.firestore {
           && !degisen(n, o).hasAny(['isim', 'bio', 'resim', 'oturum']);
     }
     function olusturma(n, uid) {
-      return n.sira == 1 && n.oturum is string && n.oturum.size() <= 40
+      return !misafir() && n.sira == 1 && n.oturum is string && n.oturum.size() <= 40
         && profilUygun(n)
         && (n.tur == 's' ? sifirdan(n) && !('gk' in n)
           : n.tur == 'e' ? eskiden(n, get(/databases/$(database)/documents/oyuncular/$(uid)).data.kayit)
-          : n.tur == 't' && !misafir() && misafirden(n));
+          : n.tur == 't' && misafirden(n));
     }
 
     // ---------- Yollar ----------
@@ -328,8 +332,9 @@ service cloud.firestore {
       allow delete: if girisli() && (request.auth.uid == uid
         || get(/databases/$(database)/documents/aktarim/$(request.auth.uid)).data.kaynak == uid);
     }
-    // Oyuncunun Google adı ve e-postası: kendisi yazar, yalnızca yönetici okur.
-    // E-posta Google girişinden gelir, oyuncu başka bir adres yazamaz.
+    // Oyuncunun hesap adı ve e-postası: kendisi yazar, yalnızca yönetici okur.
+    // E-posta girişten gelir, oyuncu başka bir adres yazamaz. Ad ve şifreyle
+    // açılan hesapta e-posta, giriş adından üretilen uydurma adrestir.
     match /kimlik/{uid} {
       allow get, list: if yonetici();
       allow create, update: if girisli() && request.auth.uid == uid && !misafir()

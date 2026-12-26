@@ -359,12 +359,15 @@ li:nth-child(3n+1) .parilti::after{animation-delay:-2.2s}li:nth-child(3n+2) .par
 .profilCanta .esyaIzgara{padding:4px 8px 10px}
 
 /* İsim, seçim ve bekleme ekranları */
-#kimlik,#secim,#oyuncu{width:min(460px,94vw)}
-#kimlik h2,#secim h2,#devir h2{margin:0 0 4px}
-#kimlik label,.etiket{display:block;margin:14px 0 5px;font-size:14px;color:var(--soluk)}
-#kimlik input,#kimlik textarea{width:100%;font:inherit;font-size:17px;color:var(--yazi);background:#0a100f;border:1px solid #c9a45c66;border-radius:6px;padding:11px;resize:none}
-#kimlik :is(input,textarea):focus{outline:2px solid var(--altin);outline-offset:1px}
-#kimlik input:disabled{opacity:.6}
+#kimlik,#secim,#oyuncu,#giris{width:min(460px,94vw)}
+#kimlik h2,#giris h2,#secim h2,#devir h2{margin:0 0 4px}
+#kimlik label,#giris label,.etiket{display:block;margin:14px 0 5px;font-size:14px;color:var(--soluk)}
+#kimlik input,#kimlik textarea,#giris input:not([type=checkbox]){width:100%;font:inherit;font-size:17px;color:var(--yazi);background:#0a100f;border:1px solid #c9a45c66;border-radius:6px;padding:11px;resize:none}
+:is(#kimlik,#giris) :is(input,textarea):focus{outline:2px solid var(--altin);outline-offset:1px}
+#giris button{width:100%;margin-top:10px}#giris .sayilar{margin:12px 0 0}#giris .hata{margin:8px 4px 0}
+#giris .onay{display:flex;align-items:center;gap:9px;margin:10px 4px 0;cursor:pointer}#giris .onay input{width:20px;height:20px;accent-color:var(--altin)}
+#giris .ayrac{display:flex;align-items:center;gap:12px;margin:16px 0 4px;font-size:13px;color:var(--soluk)}
+#giris .ayrac::before,#giris .ayrac::after{content:"";flex:1;height:1px;background:#c9a45c44}
 .hata{color:#ff9c8a;font-size:14px;margin:6px 0 0;min-height:1.3em}
 #resimler{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:10px;margin-bottom:18px}
 #resimler button{padding:0;aspect-ratio:1;border-radius:50%;overflow:hidden;background:#26322f;box-shadow:none}

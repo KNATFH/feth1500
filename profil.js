@@ -15,27 +15,97 @@ function hesapCiz() {
   if (!k) return;
   // Telefonda isim zaten bir üst satırda yazar
   al("hesapYazi").textContent = [dar.matches ? "" : k.isim, d && m[d]].filter(Boolean).join(" · ");
-  al("hesapDugme").textContent = misafir ? m.giris : m.cikis;
+  al("hesapDugme").textContent = misafir ? m.girisYap : m.cikis;
   al("isimYazi").textContent = k.isim;
-  al("isimDegis").textContent = misafir ? m.giris : m.degistir;
-  al("misafirNot").hidden = !misafir;
+  al("girisAdi").textContent = Bulut.girisAdi() && m.girisAdi(Bulut.girisAdi());
 }
-async function girisCikis() {
+al("hesapDugme").onclick = async () => {
   if (duruyor) return;
-  const dugmeler = [al("hesapDugme"), al("isimDegis")];
+  if (Bulut.misafirMi()) return Bulut.girisEkrani();
+  al("hesapDugme").disabled = true;
+  try { await Bulut.cikisYap(); }
+  catch (e) { console.warn("Çıkış hatası:", e); bildir(m.girisHata); }
+  al("hesapDugme").disabled = false;
+};
+al("isimDegis").onclick = () => profilDuzenle();
+
+// ---------- Giriş ekranı ----------
+// Hesapsız oynanmaz: bu pencere giriş yapılmadan kapanmaz
+const giris = al("giris");
+let girisZorunlu = false, girisYeni = true, girisMisafiri = null, girisSuruyor = false;
+function girisCiz() {
+  const k = girisMisafiri;
+  al("girisBaslik").textContent = girisYeni ? m.hesapAc : m.girisYap;
+  al("girisNot").textContent = !k ? m.girisNeden : girisYeni ? m.girisMisafir(k.isim) : m.girisVar;
+  al("girisOzet").hidden = !k;
+  if (k) al("girisOzet").innerHTML = [[m.para, yaz(k.para)], [m.guc, yaz(k.guc)], [m.esya, `${k.esya}/${TOPLAM_ESYA + 1}`]]
+    .map(([ad, n]) => `<div><dt>${ad}</dt><dd>${n}</dd></div>`).join("");
+  al("sifreGir").autocomplete = girisYeni ? "new-password" : "current-password";
+  al("sifreNot").textContent = girisYeni ? m.sifreNot : "";
+  al("girisTamam").textContent = girisYeni ? m.hesapAc : m.girisYap;
+  al("girisGecis").textContent = girisYeni ? m.hesabimVar : m.hesabimYok;
+}
+function girisAc(misafir) {
+  // Yeniden bağlanırken yazılanlar silinmesin
+  if (!girisZorunlu || !giris.open) {
+    let once = false;
+    try { once = !!localStorage.getItem("fetihHesap"); } catch (e) {}
+    girisYeni = !!misafir || !once;
+    al("girisForm").reset();
+    al("sifreGir").type = "password";
+    al("girisHata").textContent = "";
+  }
+  girisMisafiri = misafir && Object.assign({}, misafir, o); // ekrandaki güncel sayılar
+  girisZorunlu = true;
+  girisCiz();
+  if (!giris.open) giris.showModal();
+}
+function girisKapat() {
+  girisZorunlu = false;
+  try { localStorage.setItem("fetihHesap", "1"); } catch (e) {}
+  if (giris.open) giris.close();
+  al("girisForm").reset(); // şifre sayfada kalmasın
+}
+giris.addEventListener("cancel", e => e.preventDefault());
+giris.addEventListener("close", () => { if (girisZorunlu && !atildi) giris.showModal(); });
+al("girisGecis").onclick = () => {
+  girisYeni = !girisYeni;
+  al("girisHata").textContent = "";
+  girisCiz();
+};
+al("sifreGoster").onchange = e => { al("sifreGir").type = e.target.checked ? "text" : "password"; };
+const GIRIS_HATASI = {
+  "auth/email-already-in-use": "adDolu", "auth/credential-already-in-use": "adDolu",
+  "auth/invalid-credential": "sifreYanlis", "auth/wrong-password": "sifreYanlis", "auth/user-not-found": "sifreYanlis",
+  "auth/invalid-email": "sifreYanlis", "auth/weak-password": "sifreKisa", "auth/too-many-requests": "cokDeneme",
+  "auth/network-request-failed": "agYok", "auth/popup-blocked": "pencereEngel"
+};
+async function girisDene(is) {
+  if (girisSuruyor) return;
+  girisSuruyor = true;
+  const dugmeler = giris.querySelectorAll("button");
   dugmeler.forEach(b => b.disabled = true);
-  try { await (Bulut.misafirMi() ? Bulut.girisYap() : Bulut.cikisYap()); }
+  al("girisHata").textContent = "";
+  try { if (await is()) girisKapat(); }
   catch (e) {
     if (!/popup-closed|cancelled-popup/.test(e.code)) {
       console.warn("Giriş hatası:", e);
-      bildir(m.girisHata);
+      al("girisHata").textContent = m[GIRIS_HATASI[e.code]] || m.girisHata;
     }
   }
   dugmeler.forEach(b => b.disabled = false);
+  girisSuruyor = false;
   profilDegisti();
 }
-al("hesapDugme").onclick = girisCikis;
-al("isimDegis").onclick = () => Bulut.misafirMi() ? girisCikis() : profilDuzenle();
+al("googleGir").onclick = () => girisDene(() => Bulut.googleGir());
+al("girisForm").onsubmit = e => {
+  e.preventDefault();
+  const ad = al("adGir").value.trim().replace(/ +/g, " "), sifre = al("sifreGir").value;
+  const hata = girisYeni && isimHatasi(ad) || (!ad ? m.isimKural : sifre.length < 6 ? m.sifreKisa : "");
+  al("girisHata").textContent = hata;
+  if (hata) return al(ad && !(girisYeni && isimHatasi(ad)) ? "sifreGir" : "adGir").focus();
+  girisDene(() => girisYeni ? Bulut.hesapAc(ad, sifre) : Bulut.adlaGir(ad, sifre));
+};
 
 // ---------- İsim ve profil düzenleme ----------
 const ISIM = /^[A-Za-z0-9ÇĞİÖŞÜçğıöşü_.-][A-Za-z0-9ÇĞİÖŞÜçğıöşü _.-]{1,14}[A-Za-z0-9ÇĞİÖŞÜçğıöşü_.-]$/;
@@ -45,11 +115,9 @@ let kimlikTamam = null, kimlikZorunlu = false, secilenResim = 0;
 
 function kimlikAc({zorunlu, k}) {
   kimlikZorunlu = zorunlu;
-  const misafir = !zorunlu && Bulut.misafirMi();
   al("kimlikBaslik").textContent = zorunlu ? m.isimSec : m.profilDuzenle;
-  al("kimlikNot").textContent = zorunlu ? m.isimNeden : misafir ? m.misafirIsim : "";
+  al("kimlikNot").textContent = zorunlu ? m.isimNeden : "";
   al("isimGir").value = k && !(zorunlu && /^guest/i.test(k.isim)) ? k.isim : "";
-  al("isimGir").disabled = misafir;
   al("isimHata").textContent = "";
   al("kimlikEk").hidden = zorunlu;
   al("kimlikVazgec").hidden = zorunlu;
@@ -65,7 +133,7 @@ function kimlikAc({zorunlu, k}) {
   if (zorunlu) { if (!kimlik.open) kimlik.showModal(); } else pencereAc(kimlik);
   return new Promise(r => { kimlikTamam = r; });
 }
-// Google hesabıyla giren herkes bir isim seçmek zorunda
+// Google hesabıyla ilk kez giren herkes bir isim seçmek zorunda
 const isimSor = () => kimlikAc({zorunlu: true, k: Bulut.kisi()}).then(s => s.isim);
 al("resimler").onclick = e => {
   const d = e.target.closest("[data-resim]");
@@ -75,8 +143,7 @@ al("resimler").onclick = e => {
 };
 al("kimlikForm").onsubmit = e => {
   e.preventDefault();
-  const isim = al("isimGir").value.trim().replace(/ +/g, " "), misafir = al("isimGir").disabled;
-  const hata = misafir ? "" : isimHatasi(isim);
+  const isim = al("isimGir").value.trim().replace(/ +/g, " "), hata = isimHatasi(isim);
   al("isimHata").textContent = hata;
   if (hata) return al("isimGir").focus();
   kimlik.close();
@@ -93,8 +160,7 @@ async function profilDuzenle() {
   const k = Bulut.kisi();
   if (!k || duruyor) return;
   const y = await kimlikAc({k});
-  const alan = {bio: y.bio, resim: y.resim};
-  if (!Bulut.misafirMi()) alan.isim = y.isim;
+  const alan = {isim: y.isim, bio: y.bio, resim: y.resim};
   const degisti = Object.keys(alan).some(a => alan[a] !== k[a]);
   try {
     await Bulut.profilYaz(alan);

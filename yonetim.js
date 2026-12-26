@@ -1,7 +1,7 @@
 // Kontrol paneli. Yalnızca okur, hiçbir kaydı değiştirmez.
 // Kimin açabileceğine bu dosya değil firestore.rules karar verir: yetkisiz bir
 // hesap bu sayfayı açsa da sunucu ona oyuncu kimliklerini vermez.
-import {ayar} from "./firebase-ayar.js";
+import {ayar, AD_ALANI} from "./firebase-ayar.js";
 
 const SURUM = "https://www.gstatic.com/firebasejs/12.0.0/firebase-";
 const SAYFA = 100;
@@ -21,6 +21,8 @@ const once = ms => {
     : dk < 43200 ? Math.floor(dk / 1440) + " gün önce" : new Date(ms).toLocaleDateString("tr-TR");
 };
 const misafir = d => /^Guest\d{6}$/.test(d.isim);
+// Ad ve şifreyle açılan hesabın giriş adı; Google hesabında boş
+const girisAdi = k => k && (k.eposta || "").endsWith(AD_ALANI) ? k.eposta.slice(2, -AD_ALANI.length) : "";
 const resim = n => n ? Cizim.birlik(n - 1) : `<svg class="cizim" viewBox="0 0 100 100"><rect width="100" height="100" fill="#4a423c"/><path d="M50 17c12 0 19 9 19 21 0 7-3 14-7 18v5c0 4 3 6 8 8 12 4 21 10 24 31H6c3-21 12-27 24-31 5-2 8-4 8-8v-5c-4-4-7-11-7-18 0-12 7-21 19-21Z" fill="#a99e92"/></svg>`;
 
 let yetki, db, auth, depo;
@@ -36,7 +38,7 @@ async function ozetOku() {
   const [hepsi, konuk, simdi, gun] = await Promise.all([say(oyunlar()),
     say(oyunlar(db.where("isim", ">=", "Guest"), db.where("isim", "<", "Guesu"))),
     say(zamandan(300000)), say(zamandan(86400000))]);
-  al("ozet").innerHTML = [["Toplam oyuncu", hepsi], ["Google ile giren", hepsi - konuk], ["Misafir", konuk],
+  al("ozet").innerHTML = [["Toplam oyuncu", hepsi], ["Hesabı olan", hepsi - konuk], ["Misafir", konuk],
     ["Son 5 dakikada", simdi], ["Son 24 saatte", gun]]
     .map(([ad, n]) => `<div><dt>${ad}</dt><dd>${tam(n)}</dd></div>`).join("");
 }
@@ -66,14 +68,15 @@ async function sayfaOku(bastan) {
 function suzulen() {
   const ara = al("ara").value.trim().toLocaleLowerCase("tr"), tur = al("tur").value;
   return oyuncular.filter(d => {
-    if (tur && (tur === "misafir") !== misafir(d)) return false;
     const k = kimlikler.get(d.uid);
+    if (tur && tur !== (misafir(d) ? "misafir" : girisAdi(k) ? "sifre" : k ? "google" : "")) return false;
     return !ara || [d.isim, k && k.ad, k && k.eposta, d.uid].some(s => s && s.toLocaleLowerCase("tr").includes(ara));
   });
 }
 function hesapYazi(d) {
   const k = kimlikler.get(d.uid);
   return misafir(d) ? `<span class="soluk">Misafir</span>`
+    : girisAdi(k) ? `<b>${kacis(girisAdi(k))}</b><small>Ad ve şifreyle</small>`
     : k ? `<b>${kacis(k.ad || "Adı yok")}</b><small>${kacis(k.eposta || "E-posta yok")}</small>`
     : `<span class="soluk">Yeni sürümle henüz girmedi</span>`;
 }
@@ -116,8 +119,9 @@ function ayrintiAc(d) {
     <div class="ust"><span class="resim">${resim(d.resim)}</span><div><h2>${kacis(d.isim)}</h2>
       <p>${d.bio ? kacis(d.bio) : `<span class="soluk">Bio yazmamış</span>`}</p></div></div>
     <h3>Hesap</h3>
-    ${satirlar([["Google adı", misafir(d) ? "Misafir" : k ? kacis(k.ad || "Yok") : "Henüz bilinmiyor"],
-      ["E-posta", misafir(d) ? "Yok" : k ? kacis(k.eposta || "Yok") : "Henüz bilinmiyor"],
+    ${satirlar([...(girisAdi(k) ? [["Giriş türü", "Ad ve şifre"], ["Giriş adı", kacis(girisAdi(k))]]
+      : [["Google adı", misafir(d) ? "Misafir" : k ? kacis(k.ad || "Yok") : "Henüz bilinmiyor"],
+        ["E-posta", misafir(d) ? "Yok" : k ? kacis(k.eposta || "Yok") : "Henüz bilinmiyor"]]),
       ["Son giriş", k && k.giris ? tarih(k.giris.toMillis()) : "Henüz bilinmiyor"],
       ["Son kayıt", tarih(z)], ["Oyuncu kimliği", `<code>${kacis(d.uid)}</code>`]])}
     <h3>Oyun</h3>
