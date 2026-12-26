@@ -81,14 +81,13 @@ const grupKutu = (g, i, sahip, ic) => `<details class="grup" data-g="${g + i}" s
 // Bir nadirliğin her eşyasından en az 2 tane olunca açılan düğme; biriktikçe kaç tane kaldığını yazar
 let cevriliyor = -1;
 function cevirKutu(i) {
-  if (fethedildi(o)) return ""; // dünya bitince altın üretimi yok, eşyalar boşa gitmesin
   const n = cevirSayisi(o, i), h = turSayisi(i);
   if (n < h) return `<p class="cevirNot" style="--renk:${nadir[i][2]}">${m.cevirKalan(n, h)}</p>`;
   return `<button type="button" class="cevir" data-cevir="${i}" style="--renk:${nadir[i][2]}"${cevriliyor >= 0 ? " disabled" : ""}>
     <svg class="ik"><use href="#ik-altin"/></svg><b>${m.cevir}<i>${m.cevirHak(cevirHakki(o, i))}</i></b><span>${m.cevirPay(sureYaz(CEVIR[i] * 60), yaz(cevirAltin(o, i)))}</span></button>`;
 }
 async function cevir(i) {
-  if (duruyor || cevriliyor >= 0 || fethedildi(o) || !cevrilir(Kayit.canli(), i)) return;
+  if (duruyor || cevriliyor >= 0 || !cevrilir(Kayit.canli(), i)) return;
   cevriliyor = i;
   cantaCiz();
   const resimler = esyaAdlari(i).map(k => Cizim.kucuk(...k.split("-")));
@@ -296,7 +295,7 @@ function ciz() {
   al("dolu").style.width = o.yuzde + "%";
   Harita.ciz(o.yuzde);
   al("para").textContent = yaz(o.para);
-  al("gelir").textContent = bitti ? m.durdu : m.gelir(yaz(gelir(o)));
+  al("gelir").textContent = m.gelir(yaz(gelir(o)));
   al("guc").textContent = yaz(g);
   al("bonus").textContent = (dar.matches ? m.bonusKisa : m.bonus)(oran(o.gb));
   al("altinBonus").textContent = m.bonus(oran(o.ab));
@@ -696,7 +695,7 @@ al("ac").onclick = () => kasaBaslat();
 al("tekrar").onclick = () => kasaBaslat(altinMi);
 al("altinAc").onclick = () => kasaBaslat(true);
 
-// 10 kasa 1 Golden Case olur; sunucu onaylayınca görünür
+// 7 kasa 1 Golden Case olur; sunucu onaylayınca görünür
 al("birlestir").onclick = async () => {
   if (birlesiyor || cekiyor || donen || duruyor || Kayit.canli().kasa < BIRLESTIR) return;
   birlesiyor = true;

@@ -9,7 +9,7 @@ const EN_FAZLA_MS = 8 * 3600000; // oyun kapalıyken en fazla 8 saat işler
 const AKTIF_MS = 300000;       // tek kayıtta en fazla bu kadar açık süre sayılır
 const ARKA_KASA = 2;           // oyun arka plandayken/kapalıyken kasalar 2 kat yavaş
 const EN_COK_KASA = 99;        // envanterde açılmadan durabilen kasa
-const BIRLESTIR = 10;          // kaç kasa 1 Golden Case olur
+const BIRLESTIR = 7;           // kaç kasa 1 Golden Case olur
 const EN_COK_ALTIN_KASA = 99;  // envanterde durabilen Golden Case
 const ARKA_ALTIN = 10;         // altın ise 10 kat yavaş gelir
 const TOHUM_KASA = 3;          // sunucu her 3 kasada bir yeni şans tohumu verir
@@ -124,7 +124,7 @@ const kasaBoyu = o => kasaSuresi(o) * 1000 * ARKA_KASA;
 const GELIR_ESIK = 1e8, GELIR_USSU_SON = 0.69;
 const gucGeliri = g => g <= GELIR_ESIK ? 7.2 * Math.pow(g, 0.6)
   : 7.2 * Math.pow(GELIR_ESIK, 0.6) * Math.pow(g / GELIR_ESIK, GELIR_USSU_SON);
-const gelir = o => fethedildi(o) ? 0 : (120 + gucGeliri(o.guc)) * (1 + o.ab / 100);
+const gelir = o => (120 + gucGeliri(o.guc)) * (1 + o.ab / 100);
 const fetihGucu = g => g <= FETIH_ESIK ? Math.pow(g, FETIH_USSU)
   : Math.pow(FETIH_ESIK, FETIH_USSU) * Math.pow(g / FETIH_ESIK, FETIH_USSU_SON);
 const fetihHizi = o => fethedildi(o) ? 0

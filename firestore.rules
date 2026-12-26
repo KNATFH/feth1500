@@ -34,9 +34,8 @@ service cloud.firestore {
     }
     // Çarpanlar eşiğin payını da içerir; az işlem için böyle yazıldı
     function gelir(o) {
-      return o.yuzde >= 100 ? 0.0
-        : (120 + (o.guc <= 100000000.0 ? 7.2 * math.pow(o.guc, 0.6)
-          : 1.3719317169335388 * math.pow(o.guc, 0.69))) * (1 + o.ab / 100.0);
+      return (120 + (o.guc <= 100000000.0 ? 7.2 * math.pow(o.guc, 0.6)
+        : 1.3719317169335388 * math.pow(o.guc, 0.69))) * (1 + o.ab / 100.0);
     }
     function fetih(o) {
       return (o.guc <= 100000000.0 ? math.pow(o.guc, 0.2)
@@ -106,14 +105,14 @@ service cloud.firestore {
     }
 
     // ---------- Golden Case ----------
-    // gk: açılmamış Golden Case, gt: sıradakinin tohumu. 10 kasa 1 Golden Case olur.
+    // gk: açılmamış Golden Case, gt: sıradakinin tohumu. 7 kasa 1 Golden Case olur.
     // Tohumu ilk birleştirme ve her açılış yeniler; başka hiçbir hamle değiştiremez,
     // yoksa oyuncu iyi bir sonuç gelene kadar yeniden deneyebilirdi.
     function birlestirAdimi(n, o) {
       let j = n.gk - o.get('gk', 0);
       return n.gk is int && j >= 1 && n.gk <= 99
         && n.gt == ('gt' in o ? o.gt : request.time)
-        && n.acik == [] && ilerleme(n, o, 0, 10 * j, 0);
+        && n.acik == [] && ilerleme(n, o, 0, 7 * j, 0);
     }
     function altinAdimi(n, o) {
       let x = (o.gt.toMillis() + 117649) % 2147483647;
