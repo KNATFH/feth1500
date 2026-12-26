@@ -72,7 +72,7 @@ const Gorev = (() => {
     al("gorevSayi").textContent = `${alinan.length}/3`;
     const kalan = sureYaz(((kayit.gun + 1) * GOREV_MS - Kayit.simdi()) / 1000);
     al("gorevSure").textContent = dar.matches ? "⏳ " + kalan : m.gorevKalan(kalan);
-    al("gorevOdul").textContent = m.gorevHer(m.gorevOdul(ODUL_KASA, yaz(gelir(o) * ODUL_SN)));
+    al("gorevOdul").textContent = m.gorevHer(m.gorevOdul(ODUL_KASA, paraYaz(gelir(o) * ODUL_SN)));
     if (kayit.duyur && kayit.duyur.length) {
       bildir(m.gorevBitti(m.gorev[kayit.duyur.shift()]));
       sakla();
@@ -103,7 +103,7 @@ const Gorev = (() => {
       const altin = await Bulut.odulAl(kayit.gun, alan);
       alan = -1;
       guncelle();
-      kutla({baslik: m.gorevOdulBaslik, alt: m.gorevOdul(ODUL_KASA, altin >= 1 ? yaz(altin) : ""), resimler: [Cizim.kasa(), Cizim.kasa(), Cizim.kasa()]});
+      kutla({baslik: m.gorevOdulBaslik, alt: m.gorevOdul(ODUL_KASA, altin >= 1 ? paraYaz(altin) : ""), resimler: [Cizim.kasa(), Cizim.kasa(), Cizim.kasa()]});
     } catch (h) {
       alan = -1;
       if (!atildi) bildir(m.kayitHata);

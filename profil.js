@@ -38,7 +38,7 @@ function girisCiz() {
   al("girisBaslik").textContent = girisYeni ? m.hesapAc : m.girisYap;
   al("girisNot").textContent = !k ? m.girisNeden : girisYeni ? m.girisMisafir(k.isim) : m.girisVar;
   al("girisOzet").hidden = !k;
-  if (k) al("girisOzet").innerHTML = [[m.para, yaz(k.para)], [m.guc, yaz(k.guc)], [m.esya, `${k.esya}/${TOPLAM_ESYA + 1}`]]
+  if (k) al("girisOzet").innerHTML = [[m.para, paraYaz(k.para)], [m.guc, gucYaz(k.guc)], [m.esya, `${k.esya}/${TOPLAM_ESYA + 1}`]]
     .map(([ad, n]) => `<div><dt>${ad}</dt><dd>${n}</dd></div>`).join("");
   al("sifreGir").autocomplete = girisYeni ? "new-password" : "current-password";
   al("sifreNot").textContent = girisYeni ? m.sifreNot : "";
@@ -173,7 +173,7 @@ async function profilDuzenle() {
 // Hesapta da cihazda da oyun varsa hangisiyle devam edileceğini sorar
 function kayitSec(hesap, misafir) {
   const ozet = (d, ad, secim) => `<button type="button" data-secim="${secim}"><b>${ad}</b>
-    <span>${m.altin}: ${yaz(d.para)}</span><span>${m.guc}: ${yaz(d.guc)}</span>
+    <span>${m.altin}: ${paraYaz(d.para)}</span><span>${m.guc}: ${gucYaz(d.guc)}</span>
     <span>${m.esyalar}: ${d.esya}/${TOPLAM_ESYA + 1}</span><span>${m.dunyaKisa}: ${yuzdeYaz(d.yuzde)}</span></button>`;
   al("secenekler").innerHTML = ozet(hesap, m.hesaptaki, "hesap") + ozet(misafir, m.buradaki, "misafir");
   const d = al("secim");
@@ -192,7 +192,7 @@ function kayitSec(hesap, misafir) {
 }
 
 // ---------- Profil ----------
-const istatistik = d => [[m.para, yaz(d.para)], [m.guc, yaz(d.guc)], [m.esya, `${d.esya}/${TOPLAM_ESYA + 1}`]];
+const istatistik = d => [[m.para, paraYaz(d.para)], [m.guc, gucYaz(d.guc)], [m.esya, `${d.esya}/${TOPLAM_ESYA + 1}`]];
 function profilIc(d, benim) {
   const esyalar = [];
   if (d.ultra) esyalar.push(`<li class="var ultraKutu" style="--renk:#ffe9b0">${Cizim.ultra()}<span>Ultra Item</span></li>`);
@@ -239,7 +239,7 @@ function oyuncuAc(d) {
 al("oyuncuKapat").onclick = () => al("oyuncu").close();
 
 // ---------- Liderlik tablosu ----------
-const TABLOLAR = [["guc", "ik-guc", yaz], ["esya", "ik-canta", n => `${n}/${TOPLAM_ESYA + 1}`], ["maxPara", "ik-altin", yaz]];
+const TABLOLAR = [["guc", "ik-guc", gucYaz], ["esya", "ik-canta", n => `${n}/${TOPLAM_ESYA + 1}`], ["maxPara", "ik-altin", n => paraYaz(n)]];
 const BOYLAR = [5, 20, 100];
 let liderBellek = {}, liderBoy = {guc: 0, esya: 0, maxPara: 0}, liderIstek = 0;
 

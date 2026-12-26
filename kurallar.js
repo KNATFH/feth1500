@@ -199,3 +199,7 @@ function askerAl(o, alim) {
   y.para = o.para - (y.harc - o.harc);
   return y;
 }
+
+// Ekranda paradan üç, güçten iki sıfır atılır. Yalnızca gösterimdir: kayıtlar,
+// fiyatlar ve kurallar eski sayılarla hesaplanır, bu yüzden hiçbir oran değişmez.
+const PARA_BOLEN = 1000, GUC_BOLEN = 100;

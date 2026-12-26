@@ -1,17 +1,18 @@
 // Kontrol paneli. Yalnızca okur, hiçbir kaydı değiştirmez.
 // Kimin açabileceğine bu dosya değil firestore.rules karar verir: yetkisiz bir
 // hesap bu sayfayı açsa da sunucu ona oyuncu kimliklerini vermez.
-import {ayar, AD_ALANI} from "./firebase-ayar.js?v=26";
+import {ayar, AD_ALANI} from "./firebase-ayar.js?v=27";
 
 const SURUM = "https://www.gstatic.com/firebasejs/12.0.0/firebase-";
 const SAYFA = 100;
 const al = id => document.getElementById(id);
 const kacis = s => String(s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const tam = n => Math.floor(n).toLocaleString("tr-TR");
+const ondalik = n => n < 1000 ? (Math.floor(n * 100 + 1e-6) / 100).toLocaleString("tr-TR") : tam(n);
 const BUYUK = [[1e15, "Kn"], [1e12, "Tn"], [1e9, "Mr"], [1e6, "Mn"]];
 const kisa = n => {
   const b = BUYUK.find(b => n >= b[0]);
-  return b ? (Math.floor(n / b[0] * 100) / 100).toLocaleString("tr-TR") + " " + b[1] : tam(n);
+  return b ? (Math.floor(n / b[0] * 100) / 100).toLocaleString("tr-TR") + " " + b[1] : ondalik(n);
 };
 const yuzde = y => "%" + (Math.floor(y * 1000 + 1e-6) / 1000).toLocaleString("tr-TR", {maximumFractionDigits: 3});
 const tarih = ms => new Date(ms).toLocaleString("tr-TR", {dateStyle: "medium", timeStyle: "short"});
@@ -87,8 +88,8 @@ function ciz() {
     return `<tr data-uid="${kacis(d.uid)}">
       <td><button type="button" class="kisi"><span class="resim">${resim(d.resim)}</span><b>${kacis(d.isim)}</b></button></td>
       <td class="hesap">${hesapYazi(d)}</td>
-      <td class="s" data-ad="Güç" title="${tam(d.guc)}">${kisa(d.guc)}</td>
-      <td class="s" data-ad="Para" title="${tam(d.para)}">${kisa(d.para)}</td>
+      <td class="s" data-ad="Güç" title="${ondalik(d.guc / GUC_BOLEN)}">${kisa(d.guc / GUC_BOLEN)}</td>
+      <td class="s" data-ad="Para" title="${ondalik(d.para / PARA_BOLEN)}">${kisa(d.para / PARA_BOLEN)}</td>
       <td class="s" data-ad="Eşya">${d.esya}/${TOPLAM_ESYA + 1}</td>
       <td class="s" data-ad="Dünya">${yuzde(d.yuzde)}</td>
       <td class="gorulme${acik ? " acik" : ""}" title="${tarih(z)}">${once(z)}</td></tr>`;
@@ -125,8 +126,8 @@ function ayrintiAc(d) {
       ["Son giriş", k && k.giris ? tarih(k.giris.toMillis()) : "Henüz bilinmiyor"],
       ["Son kayıt", tarih(z)], ["Oyuncu kimliği", `<code>${kacis(d.uid)}</code>`]])}
     <h3>Oyun</h3>
-    ${satirlar([["Para", tam(d.para)], ["En yüksek para", tam(d.maxPara)], ["Saniyelik kazanç", tam(gelir(d))],
-      ["Güç", tam(d.guc)], ["Dünya", yuzde(d.yuzde)], ["Eşya", `${d.esya}/${TOPLAM_ESYA + 1}${d.ultra ? " (Ultra Item var)" : ""}`],
+    ${satirlar([["Para", ondalik(d.para / PARA_BOLEN)], ["En yüksek para", ondalik(d.maxPara / PARA_BOLEN)], ["Saniyelik kazanç", ondalik(gelir(d) / PARA_BOLEN)],
+      ["Güç", ondalik(d.guc / GUC_BOLEN)], ["Dünya", yuzde(d.yuzde)], ["Eşya", `${d.esya}/${TOPLAM_ESYA + 1}${d.ultra ? " (Ultra Item var)" : ""}`],
       ["Eşya bonusu", `+%${tam(d.gb)} güç, +%${d.ab.toLocaleString("tr-TR")} altın`],
       ["Bekleyen kasa", tam(d.kasa)], ["Bekleyen Golden Case", tam(d.gk || 0)], ["Açılan kasa", tam(d.acilan)]])}
     <h3>Ordu</h3>${ordu ? `<ul>${ordu}</ul>` : `<p class="soluk">Askeri yok</p>`}

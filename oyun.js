@@ -4,6 +4,15 @@
 const al = id => document.getElementById(id);
 const yaz = n => n < 1e6 ? Math.floor(n).toLocaleString(m.yerel)
   : n >= 1e15 ? buyukYaz(n) : n.toLocaleString(m.yerel, {notation: "compact", maximumFractionDigits: 2});
+// Sıfırları atılmış para ve güç. Küçük sayılar ondalıklı yazılır; fiyat yukarı
+// yuvarlanır ki "param yetiyor" görünüp de alınamayan bir şey olmasın.
+function kusurat(n, yukari) {
+  if (n >= 1000) return yaz(yukari ? Math.ceil(n) : n);
+  const h = n >= 100 ? 1 : n >= 0.1 ? 2 : 3, k = 10 ** h, pay = n * k;
+  return ((yukari ? Math.ceil(pay - 1e-6) : Math.floor(pay + 1e-6)) / k).toLocaleString(m.yerel, {maximumFractionDigits: h});
+}
+const paraYaz = (n, yukari) => kusurat(n / PARA_BOLEN, yukari);
+const gucYaz = n => kusurat(n / GUC_BOLEN);
 // Trilyondan sonrası: katrilyon, kentilyon... en sonunda 1,23e40
 const buyukYaz = n => {
   const b = Math.floor(Math.log10(n) / 3 + 1e-9), ad = m.buyuk[b - 5];
@@ -84,7 +93,7 @@ function cevirKutu(i) {
   const n = cevirSayisi(o, i), h = turSayisi(i);
   if (n < h) return `<p class="cevirNot" style="--renk:${nadir[i][2]}">${m.cevirKalan(n, h)}</p>`;
   return `<button type="button" class="cevir" data-cevir="${i}" style="--renk:${nadir[i][2]}"${cevriliyor >= 0 ? " disabled" : ""}>
-    <svg class="ik"><use href="#ik-altin"/></svg><b>${m.cevir}<i>${m.cevirHak(cevirHakki(o, i))}</i></b><span>${m.cevirPay(sureYaz(CEVIR[i] * 60), yaz(cevirAltin(o, i)))}</span></button>`;
+    <svg class="ik"><use href="#ik-altin"/></svg><b>${m.cevir}<i>${m.cevirHak(cevirHakki(o, i))}</i></b><span>${m.cevirPay(sureYaz(CEVIR[i] * 60), paraYaz(cevirAltin(o, i)))}</span></button>`;
 }
 async function cevir(i) {
   if (duruyor || cevriliyor >= 0 || !cevrilir(Kayit.canli(), i)) return;
@@ -95,7 +104,7 @@ async function cevir(i) {
     const altin = await Bulut.cevir(i);
     cevriliyor = -1;
     guncelle();
-    kutla({baslik: m.cevrildi(m.nadir[i], sureYaz(CEVIR[i] * 60)), alt: m.ekAltin(yaz(altin)), resimler, renk: nadir[i][2]});
+    kutla({baslik: m.cevrildi(m.nadir[i], sureYaz(CEVIR[i] * 60)), alt: m.ekAltin(paraYaz(altin)), resimler, renk: nadir[i][2]});
   } catch (e) {
     cevriliyor = -1;
     if (!atildi) bildir(m.kayitHata);
@@ -294,9 +303,9 @@ function ciz() {
   al("dunya").innerHTML = m.dunya(bitti ? oran(100) : yuzdeYaz(o.yuzde));
   al("dolu").style.width = o.yuzde + "%";
   Harita.ciz(o.yuzde);
-  al("para").textContent = yaz(o.para);
-  al("gelir").textContent = m.gelir(yaz(gelir(o)));
-  al("guc").textContent = yaz(g);
+  al("para").textContent = paraYaz(o.para);
+  al("gelir").textContent = m.gelir(paraYaz(gelir(o)));
+  al("guc").textContent = gucYaz(g);
   al("bonus").textContent = (dar.matches ? m.bonusKisa : m.bonus)(oran(o.gb));
   al("altinBonus").textContent = m.bonus(oran(o.ab));
   al("hiz").textContent = bitti ? m.tamam
@@ -309,8 +318,8 @@ function ciz() {
     const i = BIRLIK_SIRASI[s], n = gorunum.adet === "max" ? Math.max(1, enCok(o, i)) : gorunum.adet, f = topluFiyat(o, i, n);
     d.children[1].textContent = m.birlik[i] + (n > 1 ? " +" + n : "");
     d.children[2].textContent = yaz(o.ordu[i]);
-    d.children[3].lastChild.textContent = yaz(Math.ceil(f));
-    d.children[4].lastChild.textContent = yaz(birlikler[i][2]);
+    d.children[3].lastChild.textContent = paraYaz(f, true);
+    d.children[4].lastChild.textContent = gucYaz(birlikler[i][2]);
     d.disabled = !alinir(o, i, n);
     d.style.setProperty("--pay", Math.min(100, o.para / f * 100).toFixed(1) + "%"); // paranın ne kadarı birikti
   });
@@ -321,7 +330,7 @@ function ciz() {
   Gorev.ciz();
   document.querySelectorAll("[data-cevir] span").forEach(s => {
     const i = Number(s.parentElement.dataset.cevir);
-    s.textContent = m.cevirPay(sureYaz(CEVIR[i] * 60), yaz(cevirAltin(o, i)));
+    s.textContent = m.cevirPay(sureYaz(CEVIR[i] * 60), paraYaz(cevirAltin(o, i)));
   });
   if (al("haritaTam").open) {
     al("tamYuzde").innerHTML = m.dunya(bitti ? oran(100) : yuzdeYaz(o.yuzde));
@@ -388,7 +397,7 @@ function raporla(once, sonra) {
   if (sn < RAPOR_SN) return;
   const dk = Math.floor(sn / 60);
   al("raporSure").textContent = m.raporSure(Math.floor(dk / 60), dk % 60);
-  al("raporListe").innerHTML = [['<svg class="cizim"><use href="#ik-altin"/></svg>', m.altin, yaz(sonra.para - once.para)],
+  al("raporListe").innerHTML = [['<svg class="cizim"><use href="#ik-altin"/></svg>', m.altin, paraYaz(sonra.para - once.para)],
     [Cizim.kasa(), m.kasa, yaz(sonra.kasa - once.kasa)],
     ['<svg class="cizim"><use href="#ik-dunya"/></svg>', m.fetih, oran(sonra.yuzde - once.yuzde, 3)]].map(([i, ad, n]) =>
     `<li><span>${i}</span>${ad}<b>+${n}</b></li>`).join("");
@@ -639,7 +648,7 @@ function kasaBitir() {
     ${Cizim.buyuk(s.i, s.t)}
     <b>${m.nadir[s.i]} ${m.tur[s.t]}</b>
     ${m.sans(oran(sansi(s.i, altinMi)))} · ${s.n === 1 ? m.yeni
-      : yaz(s.n) + "x" + (s.altin ? " · " + m.ekAltin(yaz(s.altin)) : "")}<br><span class="etki">${etki(s.i)}</span></div>${ultraKutla(s.ultra)}`;
+      : yaz(s.n) + "x" + (s.altin ? " · " + m.ekAltin(paraYaz(s.altin)) : "")}<br><span class="etki">${etki(s.i)}</span></div>${ultraKutla(s.ultra)}`;
   // Nadir eşyada daha uzun ezgi
   const nota = [523, 659, 784, 1047, 1319, 1568];
   nota.slice(0, 2 + Math.floor(s.i / 2)).forEach((f, i) => bip(f, 0.35, 0.09, i * 0.1));
@@ -680,7 +689,7 @@ async function hepsiniAc() {
   Bulut.iste();
   o = Kayit.canli();
   al("sonuc").innerHTML = `<h3>${m.acildi(yaz(adet))}</h3>
-    ${m.yeniEsya(yeni)}${altin ? " · " + m.ekAltin(yaz(altin)) : ""}${ultraKutla(ultra)}
+    ${m.yeniEsya(yeni)}${altin ? " · " + m.ekAltin(paraYaz(altin)) : ""}${ultraKutla(ultra)}
     <div class="esyalar">${Object.values(cikan)
       .sort((a, b) => b.i - a.i || a.t - b.t)
       .map(c => kart(c.i, c.t, c.adet > 1 ? `<em>${c.adet}x</em>` : "",
