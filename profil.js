@@ -172,7 +172,7 @@ async function profilDuzenle() {
 
 // Hesapta da cihazda da oyun varsa hangisiyle devam edileceğini sorar
 function kayitSec(hesap, misafir) {
-  const ozet = (d, ad, secim) => `<button type="button" data-secim="${secim}"><b>${ad}</b>
+  const ozet = (d, ad, secim) => `<button type="button" data-secim="${secim}"><b>${ad}${cagRozet(d)}</b>
     <span>${m.altin}: ${paraYaz(d.para)}</span><span>${m.guc}: ${gucYaz(d.guc)}</span>
     <span>${m.esyalar}: ${d.esya}/${TOPLAM_ESYA + 1}</span><span>${m.dunyaKisa}: ${yuzdeYaz(d.yuzde)}</span></button>`;
   al("secenekler").innerHTML = ozet(hesap, m.hesaptaki, "hesap") + ozet(misafir, m.buradaki, "misafir");
@@ -191,6 +191,8 @@ function kayitSec(hesap, misafir) {
   });
 }
 
+// Age 2 ve sonrası ismin yanında küçük bir etiketle görünür
+const cagRozet = d => cagi(d) > 1 ? ` <small class="cagRozet">Age ${cagi(d)}</small>` : "";
 // ---------- Profil ----------
 const istatistik = d => [[m.para, paraYaz(d.para)], [m.guc, gucYaz(d.guc)], [m.esya, `${d.esya}/${TOPLAM_ESYA + 1}`]];
 function profilIc(d, benim) {
@@ -202,11 +204,11 @@ function profilIc(d, benim) {
   }
   return `<div class="profilUst">
       <${benim ? 'button type="button" id="resimDegis" aria-label="' + m.profilDuzenle + '"' : "div"} class="portre">${resim(d.resim)}</${benim ? "button" : "div"}>
-      <div><h3>${kacis(d.isim)}</h3><p class="bio">${d.bio ? kacis(d.bio) : benim ? m.bioYok : ""}</p>
+      <div><h3>${kacis(d.isim)}${cagRozet(d)}</h3><p class="bio">${d.bio ? kacis(d.bio) : benim ? m.bioYok : ""}</p>
       ${benim ? `<button type="button" id="profilDuzenle" class="ikincil">${m.profilDuzenle}</button>` : ""}</div>
     </div>
     <dl class="sayilar">${istatistik(d).map(([ad, n]) => `<div><dt>${ad}</dt><dd>${n}</dd></div>`).join("")}</dl>
-    <div class="dunyaPay"><p>${m.dunyaPay(yuzdeYaz(d.yuzde))}</p><div class="bar"><div style="width:${d.yuzde}%"></div></div></div>
+    <div class="dunyaPay cag${cagi(d)}"><p>${m.dunyaPay(yuzdeYaz(d.yuzde))}</p><div class="bar"><div style="width:${d.yuzde}%"></div></div></div>
     ${Devlet.rozet(d.yuzde)}
     <details class="profilCanta"${benim && gorunum.grup.profil ? " open" : ""}><summary><b>${m.envanter}</b><span>${d.esya}/${TOPLAM_ESYA + 1}</span><i>${enNadir(d)}</i></summary>
     ${esyalar.length ? `<ul class="esyaIzgara">${esyalar.join("")}</ul>` : `<p class="bosYazi">${benim ? m.bos : m.bosBaska}</p>`}</details>`;
@@ -249,7 +251,7 @@ function liderCiz() {
     const b = liderBellek[alan], boy = BOYLAR[liderBoy[alan]];
     const satir = (d, sira) => `<li${ben && d.uid === ben.uid ? ' class="ben"' : ""}><button type="button" data-tablo="${alan}" data-sira="${sira}">
       <span class="sira s${sira + 1}">${sira + 1}</span><span class="kucukResim">${resim(d.resim)}</span>
-      <span class="ad">${kacis(d.isim)}</span><b>${goster(d[alan])}</b></button></li>`;
+      <span class="ad"><span>${kacis(d.isim)}</span>${cagRozet(d)}</span><b>${goster(d[alan])}</b></button></li>`;
     const liste = b && b.veri.slice(0, boy);
     const icinde = ben && liste && liste.some(d => d.uid === ben.uid);
     const daha = b && b.veri.length >= boy && liderBoy[alan] < BOYLAR.length - 1;

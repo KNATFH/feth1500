@@ -1,6 +1,6 @@
 // Firebase bağlantısı: kimlik, sunucu kaydı, tek oturum ve liderlik sorguları.
 // Kaydı firestore.rules denetler; buradaki hiçbir değer kendiliğinden kabul edilmez.
-import {ayar, AD_ALANI} from "./firebase-ayar.js?v=27";
+import {ayar, AD_ALANI} from "./firebase-ayar.js?v=28";
 
 const SURUM = "https://www.gstatic.com/firebasejs/12.0.0/firebase-";
 const HAMLE_ARASI = 25000;  // hamleler en geç bu kadar sonra gönderilir
@@ -8,8 +8,11 @@ const NABIZ = 240000;       // hamle olmasa da bu kadar sürede bir kayıt
 const oturum = Math.random().toString(36).slice(2) + Date.now().toString(36);
 const bekle = ms => new Promise(r => setTimeout(r, ms));
 
+const ASKI = "ASKI"; // sahibin askıya aldığı hesabın oturumu
+const askidaMi = d => !!d && d.oturum === ASKI;
+
 let yetki, db, uyg, auth, depo;
-let kullanici = null, belge = null, dinleme = null, varlikDinleme = null, kuyruk = [], calisiyor = null, istek = null;
+let kullanici = null, belge = null, dinleme = null, varlikDinleme = null, uyariDinleme = null, kuyruk = [], calisiyor = null, istek = null;
 let sonNabiz = Date.now(), deneme = 0, baglaniyor = null, tasinacak = null;
 
 const oyunBelgesi = (uid = kullanici.uid, d = depo) => db.doc(d, "oyun", uid);
@@ -23,6 +26,7 @@ const durumAl = d => { // sunucu kaydından oyunun durumu
   const y = {};
   for (const k of Object.keys(yeniOyun(0))) y[k] = d[k];
   y.gk = d.gk || 0; // hiç birleştirmemiş oyuncunun kaydında yoktur
+  y.cag = cagi(d);  // Age 1'de kayıtta yoktur
   return y;
 };
 
@@ -34,6 +38,7 @@ function veri(temel, adim, sira) {
     zaman: db.serverTimestamp(), sira, tur: adim.tur});
   if (adim.tur === "x" || adim.tur === "m" && !temel.gt) y.gt = db.serverTimestamp();
   if (!y.gt) delete y.gk;
+  if (!(y.cag > 1)) delete y.cag;
   return y;
 }
 
@@ -62,6 +67,9 @@ async function gonder(adim) {
   durumYaz("kayitli");
 }
 
+// Bizim adımımızın sırasını kontrol paneli kapmış (isim değişmiş): adım yeniden gider
+const sahipYazdi = (d, hedef) => d.sira === hedef && d.tur === "y";
+
 // Adımlar sırayla, birer birer gider
 function isle() {
   if (calisiyor) return calisiyor;
@@ -76,13 +84,15 @@ function isle() {
           durumYaz(e.code === "resource-exhausted" ? "sunucuDolu" : "cevrimdisi");
           await bekle(Math.min(60000, 3000 * 2 ** deneme++));
           const d = await sunucudanOku().catch(() => null);
-          if (d && d.oturum !== oturum) { devret(); break; }
+          if (d && d.oturum !== oturum) { devret(d); break; }
           if (!d || d.sira < hedef) continue;
           oku(d);
+          if (sahipYazdi(d, hedef)) continue;
         } else {
           const d = await sunucudanOku().catch(() => null);
           if (!d) { await bekle(3000); continue; }
-          if (d.oturum !== oturum) { devret(); break; }
+          if (d.oturum !== oturum) { devret(d); break; }
+          if (sahipYazdi(d, hedef)) { oku(d); continue; }
           if (d.sira < hedef) { // sunucu kabul etmedi: sunucudaki kayıt geçerlidir
             console.warn("Kayıt reddedildi:", kuyruk[0].tur);
             const atilan = kuyruk;
@@ -198,6 +208,7 @@ async function baglan() {
   if (!kullanici) return girisEkrani();
   durumYaz("baglaniyor");
   let d = await sunucudanOku();
+  if (askidaMi(d)) return askida();
   if (tasinacak && !misafirMi()) d = await misafiriTasi(d);
   if (!d) {
     if (misafirMi()) return girisEkrani();
@@ -256,8 +267,10 @@ function dinle() {
     if (!b.exists() || b.metadata.hasPendingWrites || b.metadata.fromCache) return;
     const d = b.data();
     if (!d.zaman || !d.tohum || d.gt === null || !belge || d.sira < belge.sira) return;
-    if (d.oturum !== oturum) return devret();
+    if (d.oturum !== oturum) return devret(d);
+    const adi = belge.isim;
     oku(d);
+    if (adi !== d.isim) profilDegisti();
   }, e => console.warn("Dinleme hatası:", e));
   // Atılan cihaz "hâlâ oyunda mısın?" diye sorarsa yanıtla
   varlikDinleme = db.onSnapshot(varlikBelgesi(), b => {
@@ -265,6 +278,24 @@ function dinle() {
     if (d && !atildi && belge && d.soru !== d.cevap)
       db.setDoc(varlikBelgesi(), {soru: d.soru, cevap: d.soru}).catch(() => {});
   }, e => console.warn("Varlık hatası:", e));
+  // Oyunun sahibinden gelen uyarı, okununca panele "okundu" olarak döner
+  const yol = db.doc(depo, "uyari", kullanici.uid);
+  uyariDinleme = db.onSnapshot(yol, b => {
+    const d = b.exists() && b.data();
+    if (!d || d.okundu || b.metadata.hasPendingWrites) return uyariGoster(null);
+    uyariGoster(d, () => db.setDoc(yol, Object.assign({}, d, {okundu: db.serverTimestamp()})));
+  }, e => console.warn("Uyarı hatası:", e));
+}
+// Askıdaki hesap oynayamaz; askı kalkınca oyun kendiliğinden açılır
+function askida() {
+  birak();
+  askiEkrani(!misafirMi());
+  dinleme = db.onSnapshot(oyunBelgesi(), b => {
+    if (!b.exists() || b.metadata.fromCache || askidaMi(b.data())) return;
+    birak();
+    beklemeEkrani(m.baglaniyor);
+    basla();
+  }, e => console.warn("Askı dinleme hatası:", e));
 }
 // Aynı hesapla oynayan öteki cihaz hâlâ oyunda mı? true, false ya da "bilinmiyor"
 async function otekiOyunda() {
@@ -285,7 +316,9 @@ async function otekiOyunda() {
 function birak() {
   if (dinleme) dinleme();
   if (varlikDinleme) varlikDinleme();
-  dinleme = varlikDinleme = null;
+  if (uyariDinleme) uyariDinleme();
+  dinleme = varlikDinleme = uyariDinleme = null;
+  uyariGoster(null);
   belge = null;
   const atilan = kuyruk;
   kuyruk = [];
@@ -293,7 +326,8 @@ function birak() {
   clearTimeout(istek);
   istek = null;
 }
-function devret() {
+function devret(d) {
+  if (askidaMi(d)) return askida();
   birak();
   at();
 }
@@ -442,6 +476,15 @@ window.Bulut = {
     await adimEkle("s", yeniOyun(Math.max(belge.son, Kayit.simdi())), {yenile: true});
     Kayit.kur(durumAl(belge), belge.tohum.toMillis());
   },
+  // Age 2: şartlar sunucudaki kayıtta da tamamsa geçer, yoksa false
+  async cagAtla() {
+    await esitle();
+    if (atildi || !belge || !cagHazir(durumAl(belge))) return false;
+    await adimEkle("u", cagAtla(durumAl(belge)));
+    Kayit.kur(durumAl(belge), belge.tohum.toMillis());
+    return true;
+  },
+  async askidanCik() { birak(); await yetki.signOut(auth); },
   tekrarGir: basla, otekiOyunda,
   // Nadirliğin her eşyasından 1 tanesini altına çevirir
   cevir: i => ozelGonder("c", y => {

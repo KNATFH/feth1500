@@ -27,9 +27,19 @@ const birlikler = [
   ["Donanma", 7000000, 620000], ["Ejderha", 75000000, 6500000],
   ["Yeniçeri", 25000, 1950], ["Şahi Topu", 2300000, 200000],
   ["Zümrüdüanka", 900000000, 77000000], ["Cihan Titanı", 16000000000, 1400000000],
-  ["Buz Devi", 3500000000, 300000000], ["Güneş Hükümdarı", 200000000000, 18000000000]];
+  ["Buz Devi", 3500000000, 300000000], ["Güneş Hükümdarı", 200000000000, 18000000000],
+  ["Fırtına Tanrısı", 1e13, 9.2e11], ["Ay Kraliçesi", 2e14, 1.92e13],
+  ["Yıldız Muhafızı", 4e15, 4e14], ["Evren İmparatoru", 8e16, 8.32e15]];
 const BIRLIK_SIRASI = birlikler.map((_, i) => i)
   .sort((a, b) => birlikler[a][1] - birlikler[b][1]);
+
+// Çağlar (Age). Güç ve dünya şartı tamamlanınca oyuncu isterse bir sonrakine
+// geçer: ordu, para ve fetih sıfırlanır, eşyalar ve kasalar kalır. Yeni çağda
+// altın çok daha hızlı gelir ama aynı güçle dünya daha yavaş fethedilir.
+const CAG_SON = 2;
+const CAG_GUC = 8e12;
+const CAG_GELIR = [1, 20], CAG_FETIH = [1, 0.3];
+const cagi = o => o.cag || 1;
 
 // Devlet boyutları: dünyanın yüzde kaçında başlar (adları dil.js, çizimleri devlet.js)
 const devletler = [0.001, 0.1, 1, 3, 8, 13, 20, 30, 40, 50, 70, 85, 100];
@@ -74,7 +84,14 @@ function yeniOyun(son) {
   const ordu = birlikler.map((_, i) => i ? 0 : 10);
   return {para: 100, maxPara: 100, ordu, ham: 10, harc: toplamBedel(ordu), guc: 10,
     kol: {}, gb: 0, ab: 0, esya: 0, ultra: false, yuzde: 0.001,
-    kasa: 0, gk: 0, sayac: 0, acilan: 0, son, a: 0, b: 0, acik: []};
+    kasa: 0, gk: 0, sayac: 0, acilan: 0, son, a: 0, b: 0, acik: [], cag: 1};
+}
+
+// Yeni çağa geçiş: yalnız ordu, para, güç ve fetih başa döner
+const cagHazir = o => cagi(o) < CAG_SON && fethedildi(o) && o.guc >= CAG_GUC;
+function cagAtla(o) {
+  const {para, ordu, ham, harc, yuzde} = yeniOyun(0);
+  return {para, ordu, ham, harc, yuzde, guc: ham * (1 + o.gb / 100), cag: cagi(o) + 1};
 }
 
 // Hile koruması gelmeden önceki bulut kaydını yeni biçime çevirir
@@ -124,11 +141,11 @@ const kasaBoyu = o => kasaSuresi(o) * 1000 * ARKA_KASA;
 const GELIR_ESIK = 1e8, GELIR_USSU_SON = 0.69;
 const gucGeliri = g => g <= GELIR_ESIK ? 7.2 * Math.pow(g, 0.6)
   : 7.2 * Math.pow(GELIR_ESIK, 0.6) * Math.pow(g / GELIR_ESIK, GELIR_USSU_SON);
-const gelir = o => (120 + gucGeliri(o.guc)) * (1 + o.ab / 100);
+const gelir = o => (120 + gucGeliri(o.guc)) * (1 + o.ab / 100) * CAG_GELIR[cagi(o) - 1];
 const fetihGucu = g => g <= FETIH_ESIK ? Math.pow(g, FETIH_USSU)
   : Math.pow(FETIH_ESIK, FETIH_USSU) * Math.pow(g / FETIH_ESIK, FETIH_USSU_SON);
 const fetihHizi = o => fethedildi(o) ? 0
-  : FETIH_HIZI * fetihGucu(o.guc) * (1 - o.yuzde / 200);
+  : FETIH_HIZI * fetihGucu(o.guc) * (1 - o.yuzde / 200) * CAG_FETIH[cagi(o) - 1];
 
 // Kasadan çıkacak eşya: sunucunun önceden yazdığı tohum (ms) ve kasanın sırası
 // belirler. Math.random yok, çünkü sonucu sunucu da aynı hesapla denetler.

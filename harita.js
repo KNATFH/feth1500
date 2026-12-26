@@ -1,5 +1,5 @@
 // Dünya haritası: kaba kıta çizgilerinden nokta haritası üretir ve
-// fethi İstanbul'dan dışarı doğru kırmızıya boyar.
+// fethi İstanbul'dan dışarı doğru boyar: Age 1'de kırmızı, Age 2'de sarı.
 "use strict";
 
 const Harita = (() => {
@@ -74,13 +74,16 @@ const Harita = (() => {
   }
   noktalar.sort((a, b) => a[2] - b[2]);
 
-  const YENI = "#ff6a3d", BIZIM = "#e02a24", KARA = "#b39a62", KARA2 = "#a58c56";
+  // [yeni alınan sınır, bizim, kara, kara (dama), başkent halkası]
+  const RENK = [["#ff6a3d", "#e02a24", "#b39a62", "#a58c56", "#ffe27a"],
+    ["#fff29a", "#ffc814", "#6f7d5c", "#667353", "#ff5a3d"]];
   const gorunumler = [];
-  let sonYuzde = 0;
+  let sonYuzde = 0, sonCag = 1;
 
   function gorunumCiz(v) {
     const {el, c} = v, en = el.clientWidth, boy = v.buyuk ? el.clientHeight : en * SATIR / SUTUN;
     if (!en || !boy) return;
+    const [YENI, BIZIM, KARA, KARA2, HALKA] = RENK[Math.min(sonCag, RENK.length) - 1];
     const yuzde = sonYuzde, oran = Math.min(window.devicePixelRatio || 1, 2);
     const tam = yuzde / 100 * noktalar.length;
     // En az bir nokta bizim; son nokta ancak %100'de kızarır
@@ -88,7 +91,7 @@ const Harita = (() => {
       : Math.min(noktalar.length - 1, Math.max(1, Math.floor(tam)));
     const kismi = kirmizi === 1 ? Math.min(1, tam) : tam - kirmizi;
     if (v.buyuk) sinirla(v, en, boy);
-    const anahtar = [en, boy, oran, kirmizi, kismi.toFixed(1), v.z, v.x, v.y].join();
+    const anahtar = [en, boy, oran, kirmizi, kismi.toFixed(1), sonCag, v.z, v.x, v.y].join();
     if (anahtar === v.anahtar) return;
     v.anahtar = anahtar;
 
@@ -112,7 +115,7 @@ const Harita = (() => {
     // Başkent
     const [bx, by] = baskentHucre;
     c.lineWidth = 2.5 * oran;
-    c.strokeStyle = "#ffe27a";
+    c.strokeStyle = HALKA;
     c.beginPath();
     c.arc(ox + bx * b, oy + by * b, Math.max(6 * oran, b * 0.9), 0, 7);
     c.stroke();
@@ -134,8 +137,9 @@ const Harita = (() => {
     v.y = kenar(v.y, boy, SATIR * v.z);
   }
 
-  function ciz(yuzde) {
+  function ciz(yuzde, cag) {
     sonYuzde = yuzde;
+    sonCag = cag;
     gorunumler.forEach(gorunumCiz);
   }
   function kur(el, buyuk) {

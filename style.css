@@ -114,6 +114,27 @@ main:has(.yan .kapali){--sagEn:52px}
 .bar div{height:100%;width:0;border-radius:9px;background:linear-gradient(#ffe08c,#e0a02a);box-shadow:inset 0 1px #ffffff66}
 #p-harita>.bar{border-radius:0;flex:none;height:6px}
 #dolu{background:linear-gradient(90deg,#d8302a,#ff6a3d)}
+/* Çağ (Age): Age 2'de fetih rengi sarı */
+[data-cag="2"] #dolu,.dunyaPay.cag2 .bar div{background:linear-gradient(90deg,#e0a800,#ffe45c)}
+[data-cag="2"] :is(#dunya b,.tamUst b),.dunyaPay.cag2 p b{color:#ffd84a}
+[data-cag="2"] #baskent{border-color:#ff5a3d}
+#cag{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 12px;flex:none;border-top:1px solid #ffffff14}
+#cagAd{color:var(--altin);font:bold 17px var(--baslik);margin-right:2px}
+#cag span{padding:3px 9px;border-radius:20px;background:#0005;font-size:12.5px;color:var(--soluk);white-space:nowrap}
+#cag span.tamam{background:#2f7a4566;color:#b9f5c9}
+#cag span[hidden]{display:none}
+#cagGec{margin-left:auto;padding:8px 13px;font-size:14px;white-space:nowrap}
+#cagGec.hazir{color:#3a2300;background:linear-gradient(#ffe98a,#f2b21c);animation:parla 1.1s ease-in-out infinite alternate}
+.kapali #cag{display:none}
+#cagPencere{width:min(470px,93vw)}
+#cagPencere h2{margin:0 0 10px;text-align:center;font-size:25px;color:#ffd84a}
+#cagIc{display:grid;gap:8px}
+#cagIc section{padding:9px 13px;border-radius:7px;background:var(--yuzey2);border-left:4px solid #58c07a}
+#cagIc .giden{border-color:#e0553f}#cagIc .yeni{border-color:#ffd23f}
+#cagIc h3{margin:0 0 3px;font-size:15px}
+#cagIc ul{margin:0;padding-left:18px;font-size:14px;line-height:1.5}
+#cagTamam{color:#3a2300;background:linear-gradient(#ffe98a,#f2b21c)}
+.cagRozet{display:inline-block;padding:1px 6px;border-radius:9px;background:#f2b21c;color:#2d1b00;font:bold 11px system-ui,sans-serif;white-space:nowrap;vertical-align:middle}
 .simgeDugme{display:grid;place-items:center;width:34px;height:34px;padding:7px;background:none;box-shadow:none;color:var(--altin);flex:none}
 .simgeDugme svg{width:20px;height:20px}
 .kapali :is(.simgeDugme,#adet){display:none}
@@ -328,7 +349,7 @@ li:nth-child(3n+1) .parilti::after{animation-delay:-2.2s}li:nth-child(3n+2) .par
 .sira{text-align:center;font:600 16px var(--baslik);color:var(--soluk)}
 .s1,.s2,.s3{width:25px;height:25px;line-height:25px;border-radius:50%;color:#1a1408}
 .s1{background:#dcb14a}.s2{background:#b9c0c3}.s3{background:#b87a4b}
-.tablo .ad{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tablo .ad{display:flex;align-items:center;gap:6px;min-width:0}.tablo .ad span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tablo .ad small{flex:none}
 .tablo b{font-variant-numeric:tabular-nums;color:var(--altin)}
 .benAlt{display:flex;justify-content:space-between;margin:0;padding:9px 10px;background:#d9b5661f;border-top:1px dashed #d9b56666}
 .tablo .dugmeler{margin-top:8px}.tablo .dugmeler button{padding:8px;font-size:14px}
@@ -380,6 +401,13 @@ li:nth-child(3n+1) .parilti::after{animation-delay:-2.2s}li:nth-child(3n+2) .par
 #bekleme{position:fixed;inset:0;z-index:8;display:grid;place-content:center;justify-items:center;text-align:center;padding:20px;background:var(--zemin)}
 #bekleme h2{font-size:34px;margin:0}
 #bekleme i{width:150px;height:2px;margin:20px 0 6px;background:linear-gradient(90deg,transparent,var(--altin),transparent);background-size:60% 100%;background-repeat:no-repeat;animation:bekle 1.4s infinite alternate ease-in-out}
+#bekleme.aski i{animation:none;background:#e0553f}
+#bekleme.aski p{font-size:19px;max-width:420px}
+#uyari{width:min(440px,92vw);text-align:center;border-color:#ffb02e;box-shadow:0 0 0 3px #ffb02e55,0 20px 60px #000c}
+#uyari>i{display:grid;place-items:center;width:54px;height:54px;margin:2px auto 10px;border-radius:50%;background:#ffb02e;color:#2d1b00;font:bold 34px var(--baslik)}
+#uyari h2{margin:0 0 8px;font-size:23px;overflow-wrap:anywhere}
+#uyariMetin{margin:0 0 16px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;line-height:1.5;max-height:46vh;overflow:auto}
+#uyariDugme{width:100%}
 @keyframes bekle{0%{background-position:0 0}to{background-position:100% 0}}
 .bar.genis{width:min(420px,70vw);margin-top:14px}
 

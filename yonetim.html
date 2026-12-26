@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>Fetih 1500 Kontrol Paneli</title>
-<link rel="stylesheet" href="yonetim.css?v=27">
+<link rel="stylesheet" href="yonetim.css?v=28">
 </head>
 <body>
 <div id="kapi">
@@ -25,6 +25,7 @@
   </header>
   <main>
     <dl id="ozet"></dl>
+    <details id="uyarilar" hidden><summary>Uyarılar <span id="uyariSayi"></span></summary><ul id="uyariListe"></ul></details>
     <div class="arac">
       <label>Ara<input id="ara" type="search" placeholder="İsim ya da e-posta" autocomplete="off" spellcheck="false"></label>
       <label>Sırala<select id="sirala">
@@ -32,7 +33,7 @@
         <option value="maxPara">En yüksek para</option><option value="esya">Eşya sayısı</option><option value="yuzde">Dünya yüzdesi</option>
       </select></label>
       <label>Göster<select id="tur">
-        <option value="">Herkes</option><option value="google">Google ile girenler</option><option value="sifre">Ad ve şifreyle girenler</option><option value="misafir">Misafirler</option>
+        <option value="">Herkes</option><option value="google">Google ile girenler</option><option value="sifre">Ad ve şifreyle girenler</option><option value="misafir">Misafirler</option><option value="aski">Askıdakiler</option>
       </select></label>
     </div>
     <table>
@@ -46,8 +47,10 @@
 
 <dialog id="ayrinti"><div id="ayrintiIc"></div><button id="kapat" type="button">Kapat</button></dialog>
 
-<script src="kurallar.js?v=27"></script>
-<script src="cizim.js?v=27"></script>
-<script type="module" src="yonetim.js?v=27"></script>
+<div id="bildirim" role="status"></div>
+
+<script src="kurallar.js?v=28"></script>
+<script src="cizim.js?v=28"></script>
+<script type="module" src="yonetim.js?v=28"></script>
 </body>
 </html>

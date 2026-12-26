@@ -35,11 +35,64 @@ function duraklat(d) {
 // Bağlanırken görünen ekran; yazi boşsa kapanır
 function beklemeEkrani(yazi, yenile) {
   al("bekleme").hidden = !yazi;
+  al("beklemeCikis").hidden = true;
+  al("bekleme").classList.remove("aski");
   if (!yazi) return;
   duraklat(true);
   al("beklemeYazi").textContent = yazi;
   al("yenile").hidden = !yenile;
 }
+
+// Oyunun sahibi hesabı askıya aldı
+function askiEkrani(cikilir) {
+  document.querySelectorAll("dialog[open]").forEach(d => d.close());
+  beklemeEkrani(m.askida);
+  al("bekleme").classList.add("aski");
+  al("beklemeCikis").hidden = !cikilir;
+}
+al("beklemeCikis").onclick = () => Bulut.askidanCik();
+
+// Sahibinden gelen uyarı: en az 6 saniye ekranda kalır, Tamam deyince okundu sayılır
+const UYARI_SN = 6;
+let uyariNo = "", uyariOkunan = "", uyariSaati, uyariTamam = null;
+function uyariGoster(d, tamam) {
+  const p = al("uyari");
+  if (!d || d.no === uyariOkunan) {
+    uyariNo = "";
+    clearInterval(uyariSaati);
+    if (p.open) p.close();
+    return;
+  }
+  uyariTamam = tamam;
+  if (d.no === uyariNo) return;
+  uyariNo = d.no;
+  al("uyariBaslik").textContent = d.baslik;
+  al("uyariMetin").textContent = d.metin;
+  const son = Date.now() + UYARI_SN * 1000;
+  const say = () => {
+    const kalan = Math.ceil((son - Date.now()) / 1000);
+    al("uyariDugme").disabled = kalan > 0;
+    al("uyariDugme").textContent = kalan > 0 ? m.uyariBekle(kalan) : m.uyariTamam;
+    if (kalan <= 0) clearInterval(uyariSaati);
+  };
+  clearInterval(uyariSaati);
+  uyariSaati = setInterval(say, 200);
+  say();
+  if (!p.open) p.showModal();
+}
+al("uyariDugme").onclick = () => {
+  const no = uyariNo;
+  uyariOkunan = no;
+  uyariNo = "";
+  al("uyari").close();
+  uyariTamam().catch(e => { // yazılamadı: bir sonraki girişte yeniden çıkar
+    console.warn("Uyarı yanıtı yazılamadı:", e);
+    if (uyariOkunan === no) uyariOkunan = "";
+  });
+};
+al("uyari").addEventListener("cancel", e => e.preventDefault());
+// Bazı tarayıcılar ikinci Esc'te yine de kapatır
+al("uyari").addEventListener("close", () => { if (uyariNo && !atildi) al("uyari").showModal(); });
 
 const sureYaz = sn => {
   const d = Math.max(1, Math.ceil(sn / 60));
@@ -302,7 +355,8 @@ function ciz() {
   const g = o.guc, bitti = fethedildi(o), sure = kasaSuresi(o);
   al("dunya").innerHTML = m.dunya(bitti ? oran(100) : yuzdeYaz(o.yuzde));
   al("dolu").style.width = o.yuzde + "%";
-  Harita.ciz(o.yuzde);
+  Harita.ciz(o.yuzde, cagi(o));
+  cagCiz();
   al("para").textContent = paraYaz(o.para);
   al("gelir").textContent = m.gelir(paraYaz(gelir(o)));
   al("guc").textContent = gucYaz(g);
@@ -337,6 +391,52 @@ function ciz() {
     al("tamKalan").textContent = Devlet.kalan();
   }
 }
+
+// Haritanın altındaki şerit: sıradaki çağın iki şartı ve geçiş düğmesi
+let cizilenCag = "";
+function cagCiz() {
+  const c = cagi(o), son = c >= CAG_SON, hazir = cagHazir(o), dunya = fethedildi(o), guc = o.guc >= CAG_GUC;
+  const anahtar = [dil, c, hazir, dunya, guc].join();
+  if (anahtar === cizilenCag) return;
+  cizilenCag = anahtar;
+  document.body.dataset.cag = c;
+  const sart = (id, yazi, tamam) => {
+    al(id).textContent = (tamam ? "✓ " : "") + yazi;
+    al(id).classList.toggle("tamam", tamam);
+  };
+  al("cagAd").textContent = "Age " + c;
+  al("cagGuc").hidden = son;
+  sart("cagGuc", m.cagGuc(gucYaz(CAG_GUC)), guc);
+  sart("cagDunya", son && dunya ? m.cagHazir(c + 1) : m.cagDunya, dunya);
+  al("cagGec").textContent = son ? m.cagYakinda(c + 1) : m.cagGec(c + 1);
+  al("cagGec").disabled = !hazir;
+  al("cagGec").classList.toggle("hazir", hazir);
+}
+al("cagGec").onclick = () => {
+  if (!o || duruyor || !cagHazir(o)) return;
+  const n = cagi(o) + 1, liste = (sinif, ad, l) => `<section class="${sinif}"><h3>${ad}</h3><ul>${l.map(x => `<li>${x}</li>`).join("")}</ul></section>`;
+  al("cagBaslik").textContent = m.cagSor(n);
+  al("cagIc").innerHTML = liste("kalan", m.cagKalir, m.cagKalan) + liste("giden", m.cagGider, m.cagGiden) + liste("yeni", m.cagGelir, m.cagYeni(CAG_GELIR[n - 1]));
+  al("cagTamam").textContent = m.cagGec(n);
+  pencereAc(al("cagPencere"));
+};
+al("cagVazgec").onclick = () => al("cagPencere").close();
+al("cagTamam").onclick = async () => {
+  if (duruyor) return;
+  al("cagPencere").close();
+  duraklat(true);
+  let oldu = false, hata = m.cagOlmadi;
+  try { oldu = await Bulut.cagAtla(); } catch (e) { hata = m.kayitHata; }
+  if (atildi) return;
+  duraklat(false);
+  Devlet.yeniHesap();
+  guncelle();
+  liderBellek = {};
+  profilDegisti();
+  if (!oldu) return bildir(hata);
+  kutla({baslik: m.cagOldu(cagi(o)), alt: m.cagOlduAlt(CAG_GELIR[cagi(o) - 1]), renk: "#ffd23f",
+    resimler: BIRLIK_SIRASI.slice(-10).map(i => Cizim.birlik(i))});
+};
 
 let bildirimSaati;
 function bildir(yazi) {

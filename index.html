@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fetih 1500</title>
-<link rel="stylesheet" href="style.css?v=27">
+<link rel="stylesheet" href="style.css?v=28">
 </head>
 <body data-yan="esya">
 <header>
@@ -31,6 +31,7 @@
       <div class="bas"><h2 id="dunya"></h2><button id="haritaAc" class="simgeDugme" type="button" data-etiket="haritaAc"><svg viewBox="0 0 24 24"><path d="M4 10V4h6M20 14v6h-6M4 4l7 7M20 20l-7-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="katla" type="button"></button></div>
       <div class="govde"><div class="tuval"><canvas id="harita" role="img"></canvas><i id="baskent"></i></div></div>
       <div class="bar"><div id="dolu"></div></div>
+      <div id="cag"><b id="cagAd"></b><span id="cagGuc"></span><span id="cagDunya"></span><button id="cagGec" type="button"></button></div>
     </section>
     <section class="panel" id="p-devlet">
       <div class="bas"><h2 data-m="devletBoyutu"></h2><button id="devletHepsi" class="ikincil" type="button" data-m="tumBoyutlar"></button><button class="katla" type="button"></button></div>
@@ -149,6 +150,9 @@
 </form></dialog>
 <dialog id="secim"><h2 data-m="secimBaslik"></h2><p class="not" data-m="secimYazi"></p><div id="secenekler"></div><button id="secimVazgec" class="ikincil" type="button" data-m="vazgec"></button></dialog>
 <dialog id="oyuncu"><button id="oyuncuKapat" class="carpiDugme" type="button" data-etiket="kapat">✕</button><div id="oyuncuIc"></div></dialog>
+<dialog id="cagPencere"><h2 id="cagBaslik"></h2><div id="cagIc"></div><p class="not" data-m="cagDonus"></p>
+  <div class="dugmeler"><button id="cagTamam" type="button"></button><button id="cagVazgec" class="ikincil" type="button" data-m="vazgec"></button></div></dialog>
+<dialog id="uyari" role="alertdialog" aria-labelledby="uyariBaslik" aria-describedby="uyariMetin"><i>!</i><h2 id="uyariBaslik"></h2><p id="uyariMetin"></p><button id="uyariDugme" type="button"></button></dialog>
 <dialog id="devletPencere"><button id="devletKapat" class="carpiDugme" type="button" data-etiket="kapat">✕</button><h2 data-m="devletBoyutu"></h2><ol id="devletListe" class="devletler"></ol></dialog>
 <dialog id="haritaTam" data-etiket="haritaYazi">
   <div class="tamUst"><h2 id="tamYuzde"></h2><button id="haritaKapat" class="carpiDugme" type="button" data-etiket="kapat">✕</button></div>
@@ -156,21 +160,21 @@
   <div class="tamAlt"><p><span id="tamKalan"></span><small data-m="haritaIpucu"></small></p>
     <button id="uzak" class="ikincil" type="button" data-etiket="uzak">−</button><button id="yakin" class="ikincil" type="button" data-etiket="yakin">+</button><button id="tumHarita" class="ikincil" type="button" data-m="tumHarita"></button></div>
 </dialog>
-<div id="bekleme"><h2>Fetih 1500</h2><i></i><p id="beklemeYazi" role="status"></p><button id="yenile" type="button" data-m="yenile" hidden></button></div>
+<div id="bekleme"><h2>Fetih 1500</h2><i></i><p id="beklemeYazi" role="status"></p><button id="yenile" type="button" data-m="yenile" hidden></button><button id="beklemeCikis" class="ikincil" type="button" data-m="cikis" hidden></button></div>
 <div id="kutlama" role="status"></div>
 <div id="bildirim" role="status"></div>
 
-<script src="kurallar.js?v=27"></script>
-<script src="dil.js?v=27"></script>
-<script src="cizim.js?v=27"></script>
-<script src="harita.js?v=27"></script>
-<script src="kayit.js?v=27"></script>
-<script src="oyun.js?v=27"></script>
-<script src="devlet.js?v=27"></script>
-<script src="profil.js?v=27"></script>
-<script src="gorev.js?v=27"></script>
-<script src="gezinme.js?v=27"></script>
-<script src="basla.js?v=27"></script>
-<script type="module" src="bulut.js?v=27"></script>
+<script src="kurallar.js?v=28"></script>
+<script src="dil.js?v=28"></script>
+<script src="cizim.js?v=28"></script>
+<script src="harita.js?v=28"></script>
+<script src="kayit.js?v=28"></script>
+<script src="oyun.js?v=28"></script>
+<script src="devlet.js?v=28"></script>
+<script src="profil.js?v=28"></script>
+<script src="gorev.js?v=28"></script>
+<script src="gezinme.js?v=28"></script>
+<script src="basla.js?v=28"></script>
+<script type="module" src="bulut.js?v=28"></script>
 </body>
 </html>

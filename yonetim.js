@@ -1,7 +1,8 @@
-// Kontrol paneli. Yalnızca okur, hiçbir kaydı değiştirmez.
+// Kontrol paneli. Oyuncuların ilerlemesini değiştirmez; yalnız isim değiştirir,
+// hesabı askıya alır ya da açar ve uyarı gönderir.
 // Kimin açabileceğine bu dosya değil firestore.rules karar verir: yetkisiz bir
 // hesap bu sayfayı açsa da sunucu ona oyuncu kimliklerini vermez.
-import {ayar, AD_ALANI} from "./firebase-ayar.js?v=27";
+import {ayar, AD_ALANI} from "./firebase-ayar.js?v=28";
 
 const SURUM = "https://www.gstatic.com/firebasejs/12.0.0/firebase-";
 const SAYFA = 100;
@@ -29,6 +30,9 @@ const resim = n => n ? Cizim.birlik(n - 1) : `<svg class="cizim" viewBox="0 0 10
 let yetki, db, auth, depo;
 let ortak = false; // oyunun girişi mi kullanılıyor
 let oyuncular = [], son = null, bitti = false, istek = 0;
+let uyarilar = new Map(), uyariDinleme = null; // uid -> oyuncuya gönderilen son uyarı
+const ASKI = "ASKI";
+const askida = d => d.oturum === ASKI;
 const kimlikler = new Map(); // uid -> {eposta, ad, giris} ya da null
 
 // ---------- Okuma ----------
@@ -70,7 +74,7 @@ function suzulen() {
   const ara = al("ara").value.trim().toLocaleLowerCase("tr"), tur = al("tur").value;
   return oyuncular.filter(d => {
     const k = kimlikler.get(d.uid);
-    if (tur && tur !== (misafir(d) ? "misafir" : girisAdi(k) ? "sifre" : k ? "google" : "")) return false;
+    if (tur === "aski" ? !askida(d) : tur && tur !== (misafir(d) ? "misafir" : girisAdi(k) ? "sifre" : k ? "google" : "")) return false;
     return !ara || [d.isim, k && k.ad, k && k.eposta, d.uid].some(s => s && s.toLocaleLowerCase("tr").includes(ara));
   });
 }
@@ -86,7 +90,7 @@ function ciz() {
   al("liste").innerHTML = l.map(d => {
     const z = d.zaman.toMillis(), acik = Date.now() - z < 300000;
     return `<tr data-uid="${kacis(d.uid)}">
-      <td><button type="button" class="kisi"><span class="resim">${resim(d.resim)}</span><b>${kacis(d.isim)}</b></button></td>
+      <td><button type="button" class="kisi"><span class="resim">${resim(d.resim)}</span><b>${kacis(d.isim)}${cagi(d) > 1 ? ` · Age ${cagi(d)}` : ""}</b>${askida(d) ? `<em class="aski">Askıda</em>` : ""}</button></td>
       <td class="hesap">${hesapYazi(d)}</td>
       <td class="s" data-ad="Güç" title="${ondalik(d.guc / GUC_BOLEN)}">${kisa(d.guc / GUC_BOLEN)}</td>
       <td class="s" data-ad="Para" title="${ondalik(d.para / PARA_BOLEN)}">${kisa(d.para / PARA_BOLEN)}</td>
@@ -119,6 +123,7 @@ function ayrintiAc(d) {
   al("ayrintiIc").innerHTML = `
     <div class="ust"><span class="resim">${resim(d.resim)}</span><div><h2>${kacis(d.isim)}</h2>
       <p>${d.bio ? kacis(d.bio) : `<span class="soluk">Bio yazmamış</span>`}</p></div></div>
+    ${yonetKutu(d)}
     <h3>Hesap</h3>
     ${satirlar([...(girisAdi(k) ? [["Giriş türü", "Ad ve şifre"], ["Giriş adı", kacis(girisAdi(k))]]
       : [["Google adı", misafir(d) ? "Misafir" : k ? kacis(k.ad || "Yok") : "Henüz bilinmiyor"],
@@ -127,13 +132,122 @@ function ayrintiAc(d) {
       ["Son kayıt", tarih(z)], ["Oyuncu kimliği", `<code>${kacis(d.uid)}</code>`]])}
     <h3>Oyun</h3>
     ${satirlar([["Para", ondalik(d.para / PARA_BOLEN)], ["En yüksek para", ondalik(d.maxPara / PARA_BOLEN)], ["Saniyelik kazanç", ondalik(gelir(d) / PARA_BOLEN)],
-      ["Güç", ondalik(d.guc / GUC_BOLEN)], ["Dünya", yuzde(d.yuzde)], ["Eşya", `${d.esya}/${TOPLAM_ESYA + 1}${d.ultra ? " (Ultra Item var)" : ""}`],
+      ["Age", cagi(d)], ["Güç", ondalik(d.guc / GUC_BOLEN)], ["Dünya", yuzde(d.yuzde)], ["Eşya", `${d.esya}/${TOPLAM_ESYA + 1}${d.ultra ? " (Ultra Item var)" : ""}`],
       ["Eşya bonusu", `+%${tam(d.gb)} güç, +%${d.ab.toLocaleString("tr-TR")} altın`],
       ["Bekleyen kasa", tam(d.kasa)], ["Bekleyen Golden Case", tam(d.gk || 0)], ["Açılan kasa", tam(d.acilan)]])}
     <h3>Ordu</h3>${ordu ? `<ul>${ordu}</ul>` : `<p class="soluk">Askeri yok</p>`}
     <h3>Eşyalar</h3>${esyalar || `<p class="soluk">Eşyası yok</p>`}`;
-  al("ayrinti").showModal();
-  al("ayrintiIc").scrollTop = 0;
+  acikUid = d.uid;
+  if (!al("ayrinti").open) { al("ayrinti").showModal(); al("ayrintiIc").scrollTop = 0; }
+}
+
+// ---------- Yetkiler ----------
+let acikUid = "";
+const ISIM = /^[A-Za-z0-9ÇĞİÖŞÜçğıöşü_.-][A-Za-z0-9ÇĞİÖŞÜçğıöşü _.-]{1,14}[A-Za-z0-9ÇĞİÖŞÜçğıöşü_.-]$/;
+const uyariDurumu = u => !u.zaman ? "Gönderiliyor..." : u.okundu ? `✓ Tamam dedi: ${tarih(u.okundu.toMillis())}` : `Henüz görmedi. Gönderildi: ${tarih(u.zaman.toMillis())}`;
+function yonetKutu(d) {
+  const u = uyarilar.get(d.uid), ben = auth.currentUser && auth.currentUser.uid === d.uid;
+  return `<h3>Yönet</h3><div class="yonet">
+    ${ben ? "" : `<div class="yonetSatir"><span>${askida(d) ? "<b>Hesap askıda.</b> Oyuncu giremiyor, gelişmesi durdu." : "Hesap açık."}</span>
+      <button type="button" data-is="aski" class="${askida(d) ? "" : "tehlike"}">${askida(d) ? "Askıyı kaldır" : "Askıya al"}</button></div>`}
+    <form data-is="isim" class="yonetSatir"><label>Kullanıcı adı<input name="isim" maxlength="16" value="${kacis(d.isim)}" autocomplete="off" spellcheck="false"></label><button>Değiştir</button></form>
+    <form data-is="uyari"><label>Uyarı başlığı<input name="baslik" maxlength="60" autocomplete="off"></label>
+      <label>Mesaj<textarea name="metin" maxlength="500" rows="3"></textarea></label>
+      <div class="yonetSatir"><small id="uyariSon">${u ? `Son uyarı: <b>${kacis(u.baslik)}</b><br>${uyariDurumu(u)}` : "Henüz uyarı gönderilmedi."}</small><button>Uyarı gönder</button></div></form>
+    <p id="yonetHata" role="alert"></p></div>`;
+}
+// Oyuncu o sırada oynuyorsa kaydı değişmiş olabilir: güncel kayıtla birkaç kez denenir
+async function kayitYaz(uid, degis) {
+  for (let n = 0; ; n++) {
+    const yol = db.doc(depo, "oyun", uid), b = await db.getDocFromServer(yol);
+    if (!b.exists()) throw Error("Bu oyuncunun kaydı artık yok.");
+    const d = b.data(), ek = await degis(d);
+    try {
+      await db.setDoc(yol, Object.assign({}, d, ek, {tur: "y", sira: d.sira + 1, zaman: db.serverTimestamp()}));
+      break;
+    } catch (e) { if (n > 3 || e.code !== "permission-denied") throw e; }
+  }
+  const y = Object.assign({uid}, (await db.getDocFromServer(db.doc(depo, "oyun", uid))).data());
+  oyuncular = oyuncular.map(d => d.uid === uid ? y : d);
+  ciz();
+  if (acikUid === uid && al("ayrinti").open) ayrintiAc(y);
+}
+async function sunucuSaati() {
+  try {
+    const t = Date.parse((await fetch("index.html?saat=" + Date.now(), {method: "HEAD", cache: "no-store"})).headers.get("date"));
+    if (t) return t;
+  } catch (e) {}
+  return Date.now() - 5000;
+}
+let bildirimSaati;
+function bildir(yazi) {
+  al("bildirim").textContent = yazi;
+  al("bildirim").classList.add("acik");
+  clearTimeout(bildirimSaati);
+  bildirimSaati = setTimeout(() => al("bildirim").classList.remove("acik"), 7000);
+}
+async function yap(is, f) {
+  const d = oyuncular.find(d => d.uid === acikUid), hata = y => { const p = al("yonetHata"); if (p) p.textContent = y; };
+  if (!d) return;
+  hata("");
+  const dugmeler = [...al("ayrintiIc").querySelectorAll(".yonet button")];
+  const kilit = k => dugmeler.forEach(b => { b.disabled = k; });
+  try {
+    if (is === "aski") {
+      const al_ = !askida(d);
+      if (!confirm(al_ ? `${d.isim} askıya alınsın mı? Sen kaldırana kadar oyuna giremez.` : `${d.isim} yeniden oynayabilsin mi?`)) return;
+      kilit(true);
+      await kayitYaz(d.uid, async g => al_ ? {oturum: ASKI} : {oturum: "ACIK", son: Math.max(g.son, await sunucuSaati())});
+      bildir(al_ ? `${d.isim} askıya alındı.` : `${d.isim} yeniden oynayabilir.`);
+    } else if (is === "isim") {
+      const isim = f.isim.value.trim().replace(/ +/g, " ");
+      if (/^guest/i.test(isim) || !ISIM.test(isim)) return hata("İsim 3-16 karakter olmalı: harf, rakam ya da . _ - kullan. Guest ile başlayamaz.");
+      if (isim === d.isim) return hata("Bu zaten şu anki ismi.");
+      kilit(true);
+      await kayitYaz(d.uid, () => ({isim}));
+      bildir(`${d.isim} artık ${isim}.`);
+    } else {
+      const baslik = f.baslik.value.trim(), metin = f.metin.value.trim(), eski = uyarilar.get(d.uid);
+      if (!baslik || !metin) return hata("Başlığı ve mesajı yaz.");
+      if (eski && !eski.okundu && !confirm("Önceki uyarıyı henüz görmedi. Yenisi onun yerine geçsin mi?")) return;
+      kilit(true);
+      await db.setDoc(db.doc(depo, "uyari", d.uid), {no: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+        isim: d.isim, baslik, metin, zaman: db.serverTimestamp(), okundu: null});
+      f.reset();
+      bildir(`Uyarı ${d.isim} oyuncusuna gönderildi.`);
+    }
+  } catch (e) {
+    console.warn("Yazma hatası:", e);
+    hata(e.code === "resource-exhausted" ? "Firebase'in bugünkü sınırı doldu. Yarın yeniden dene." : e.code ? "Yapılamadı. Yeniden dene." : e.message);
+  } finally { kilit(false); }
+}
+al("ayrintiIc").addEventListener("click", e => { if (e.target.closest("button[data-is=aski]")) yap("aski"); });
+al("ayrintiIc").addEventListener("submit", e => { e.preventDefault(); yap(e.target.dataset.is, e.target); });
+
+// Gönderilen uyarılar canlı izlenir: oyuncu Tamam deyince burada görünür
+const GORULEN = "fetihPanelUyari";
+function uyariIzle() {
+  if (uyariDinleme) uyariDinleme();
+  let ilk = true;
+  uyariDinleme = db.onSnapshot(db.query(db.collection(depo, "uyari"), db.orderBy("zaman", "desc"), db.limit(100)), s => {
+    let son = 0;
+    try { son = Number(localStorage.getItem(GORULEN)) || 0; } catch (e) {}
+    const yeni = [];
+    uyarilar = new Map(s.docs.map(b => [b.id, b.data()]));
+    for (const u of uyarilar.values()) if (u.okundu && u.okundu.toMillis() > son) yeni.push(u);
+    if (yeni.length) {
+      bildir(yeni.length === 1 ? `${yeni[0].isim} uyarını okudu ve Tamam dedi: ${yeni[0].baslik}` : `${yeni.length} oyuncu uyarını okudu ve Tamam dedi.`);
+      try { localStorage.setItem(GORULEN, Math.max(...yeni.map(u => u.okundu.toMillis()))); } catch (e) {}
+    }
+    const bekleyen = [...uyarilar.values()].filter(u => !u.okundu).length;
+    al("uyarilar").hidden = !uyarilar.size;
+    al("uyariSayi").textContent = `${uyarilar.size - bekleyen} okundu, ${bekleyen} bekliyor`;
+    al("uyariListe").innerHTML = [...uyarilar.values()].map(u => `<li class="${u.okundu ? "okundu" : ""}"><b>${kacis(u.isim)}</b><span>${kacis(u.baslik)}</span><small>${uyariDurumu(u)}</small></li>`).join("");
+    if (ilk && yeni.length) al("uyarilar").open = true;
+    ilk = false;
+    const u = uyarilar.get(acikUid);
+    if (u && al("uyariSon")) al("uyariSon").innerHTML = `Son uyarı: <b>${kacis(u.baslik)}</b><br>${uyariDurumu(u)}`;
+  }, e => console.warn("Uyarılar izlenemedi:", e));
 }
 
 // ---------- Giriş ----------
@@ -148,6 +262,11 @@ function kapi(yazi, dugme) {
   son = null;
   istek++;
   kimlikler.clear();
+  if (uyariDinleme) uyariDinleme();
+  uyariDinleme = null;
+  uyarilar = new Map();
+  al("uyariListe").innerHTML = "";
+  al("uyarilar").hidden = true;
   al("liste").innerHTML = al("ozet").innerHTML = al("ayrintiIc").innerHTML = "";
   if (al("ayrinti").open) al("ayrinti").close();
 }
@@ -178,6 +297,7 @@ async function hesapGeldi(k) {
   al("ben").textContent = k.email || "";
   al("kapi").hidden = true;
   al("panel").hidden = false;
+  uyariIzle();
   await yukle();
   return true;
 }

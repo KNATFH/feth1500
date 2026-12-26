@@ -24,7 +24,7 @@ service cloud.firestore {
     function profilUygun(n) {
       return n.isim is string && isimUygun(n.isim)
         && n.bio is string && n.bio.size() <= 120
-        && n.resim is int && n.resim >= 0 && n.resim <= 14;
+        && n.resim is int && n.resim >= 0 && n.resim <= 18;
     }
 
     // ---------- Zaman ----------
@@ -37,14 +37,15 @@ service cloud.firestore {
         && n.son <= request.time.toMillis();
     }
     // Çarpanlar eşiğin payını da içerir; az işlem için böyle yazıldı
+    // cag alanı yalnız Age 2'de vardır: altın 20 kat hızlı, fetih 0.3 katı
     function gelir(o) {
       return (120 + (o.guc <= 100000000.0 ? 7.2 * math.pow(o.guc, 0.6)
-        : 1.3719317169335388 * math.pow(o.guc, 0.69))) * (1 + o.ab / 100.0);
+        : 1.3719317169335388 * math.pow(o.guc, 0.69))) * (1 + o.ab / 100.0) * ('cag' in o ? 20 : 1);
     }
     function fetih(o) {
       return (o.guc <= 100000000.0 ? math.pow(o.guc, 0.2)
         : 6.3095734448019334 * math.pow(o.guc, 0.1))
-        * 0.000000008 * (1 - o.yuzde / 200.0);
+        * ('cag' in o ? 0.0000000024 : 0.000000008) * (1 - o.yuzde / 200.0);
     }
     // ek: tekrar gelen eşyaların, ödülün ya da dönüştürmenin saniye karşılığı,
     // k: açılan kasa (eksi: ödül kasası), harcanan: askere verilen altın
@@ -139,35 +140,73 @@ service cloud.firestore {
     }
 
     // ---------- Asker alma ----------
-    // n adet birliğin toplam bedeli: fiyat * (1.07^n - 1) / 0.07
-    function bedel(n, o, i, fiyat) {
-      return n[i] >= o[i] ? fiyat * (math.pow(1.07, n[i]) - 1) : math.pow(10.0, 200.0);
+    // n adet birliğin toplam bedelinin 0.07 katı: fiyat * (1.07^n - 1)
+    function toplamBedel(n) {
+      return 20 * (math.pow(1.07, n[0]) - 1)
+        + 120 * (math.pow(1.07, n[1]) - 1)
+        + 900 * (math.pow(1.07, n[2]) - 1)
+        + 8000 * (math.pow(1.07, n[3]) - 1)
+        + 75000 * (math.pow(1.07, n[4]) - 1)
+        + 700000 * (math.pow(1.07, n[5]) - 1)
+        + 7000000 * (math.pow(1.07, n[6]) - 1)
+        + 75000000 * (math.pow(1.07, n[7]) - 1)
+        + 25000 * (math.pow(1.07, n[8]) - 1)
+        + 2300000 * (math.pow(1.07, n[9]) - 1)
+        + 900000000 * (math.pow(1.07, n[10]) - 1)
+        + 16000000000 * (math.pow(1.07, n[11]) - 1)
+        + 3500000000 * (math.pow(1.07, n[12]) - 1)
+        + 200000000000 * (math.pow(1.07, n[13]) - 1)
+        + 10000000000000.0 * (math.pow(1.07, n[14]) - 1)
+        + 200000000000000.0 * (math.pow(1.07, n[15]) - 1)
+        + 4000000000000000.0 * (math.pow(1.07, n[16]) - 1)
+        + 80000000000000000.0 * (math.pow(1.07, n[17]) - 1);
     }
-    function toplamBedel(n, o) {
-      return (bedel(n, o, 0, 20) + bedel(n, o, 1, 120) + bedel(n, o, 2, 900) + bedel(n, o, 3, 8000)
-        + bedel(n, o, 4, 75000) + bedel(n, o, 5, 700000) + bedel(n, o, 6, 7000000)
-        + bedel(n, o, 7, 75000000) + bedel(n, o, 8, 25000) + bedel(n, o, 9, 2300000)
-        + bedel(n, o, 10, 900000000) + bedel(n, o, 11, 16000000000)
-        + bedel(n, o, 12, 3500000000) + bedel(n, o, 13, 200000000000)) / 0.07;
+    // Asker satılamaz
+    function azalmaz(n, o) {
+      return n[0] >= o[0] && n[1] >= o[1] && n[2] >= o[2]
+        && n[3] >= o[3] && n[4] >= o[4] && n[5] >= o[5]
+        && n[6] >= o[6] && n[7] >= o[7] && n[8] >= o[8]
+        && n[9] >= o[9] && n[10] >= o[10] && n[11] >= o[11]
+        && n[12] >= o[12] && n[13] >= o[13] && n[14] >= o[14]
+        && n[15] >= o[15] && n[16] >= o[16] && n[17] >= o[17];
     }
     function hamGuc(o) {
       return o[0] + o[1] * 7 + o[2] * 60 + o[3] * 600 + o[4] * 6000 + o[5] * 60000
         + o[6] * 620000 + o[7] * 6500000 + o[8] * 1950 + o[9] * 200000
-        + o[10] * 77000000 + o[11] * 1400000000 + o[12] * 300000000 + o[13] * 18000000000;
+        + o[10] * 77000000 + o[11] * 1400000000 + o[12] * 300000000 + o[13] * 18000000000
+        + o[14] * 920000000000.0 + o[15] * 19200000000000.0
+        + o[16] * 400000000000000.0 + o[17] * 8320000000000000.0;
     }
     function bedelTutar(harc, t) {
       return harc >= t * 0.999999999999 && harc <= t * 1.000000000001;
     }
-    // Eski kayıtta 12 birlik var. Fiyatı 12 milyardan 16 milyara çıkan Cihan
-    // Titanı için, önceden alınanların farkı oyuncudan istenmez.
+    // Eski kayıtta 12 ya da 14 birlik var; eksikler 0 sayılır. Fiyatı 12 milyardan 16
+    // milyara çıkan Cihan Titanı için, önceden alınanların farkı oyuncudan istenmez.
+    // Gücü az ya da bedeli çok yazmak oyuncuya bir şey kazandırmaz: tek yön denetlenir,
+    // işlem sayısı sınırın altında kalsın (14.2857142857 = 1 / 0.07).
     function askerAdimi(n, o) {
-      let eski = o.ordu.concat([0, 0]);
+      let yeni = n.ordu.concat([0, 0, 0, 0]);
       let fark = o.ordu.size() > 12 ? 0
-        : 4000000000 * (math.pow(1.07, o.ordu[11]) - 1) / 0.07 * 1.000000001;
-      return n.ordu.size() == 14
-        && n.ham == hamGuc(n.ordu)
-        && bedelTutar(n.harc, toplamBedel(n.ordu, eski))
+        : 57142857200 * (math.pow(1.07, o.ordu[11]) - 1);
+      return n.ordu.size() in [14, 18]
+        && azalmaz(yeni, o.ordu.concat([0, 0, 0, 0, 0, 0]))
+        && n.ham <= hamGuc(yeni) * 1.000000000001
+        && n.harc >= toplamBedel(yeni) * 14.2857142857
         && ilerleme(n, o, 0, 0, n.harc - o.harc - fark);
+    }
+
+    // ---------- Çağ atlama (Age 2) ----------
+    // Dünya %100 ve güç 8 trilyon (ekranda 80 milyar) olunca ordu, para ve fetih başa
+    // döner. Eşyalar, kasalar ve geçen süre değişemez (izin verilen alanlar aşağıda).
+    function cagAdimi(n, o) {
+      return o.yuzde >= 100 && o.guc >= 8000000000000.0
+        && !('cag' in o) && n.cag == 2
+        && n.para == 100 && n.yuzde == 0.001 && ilkOrdu(n)
+        && n.guc >= 0 && n.guc <= 10 * (1 + o.gb / 100.0) * 1.000000001;
+    }
+    function ilkOrdu(n) {
+      return n.ordu == [10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        && n.ham == 10 && bedelTutar(n.harc, 20 * (math.pow(1.07, 10) - 1) / 0.07);
     }
 
     // ---------- Paraya dönüştürme ----------
@@ -210,14 +249,15 @@ service cloud.firestore {
     function alanlar(n) {
       return n.keys().hasOnly(['isim', 'bio', 'resim', 'para', 'maxPara', 'ordu', 'ham', 'harc',
           'guc', 'kol', 'gb', 'ab', 'esya', 'ultra', 'yuzde', 'kasa', 'sayac', 'acilan', 'tohum',
-          'son', 'zaman', 'a', 'b', 'acik', 'sira', 'oturum', 'tur', 'gun', 'odul', 'gk', 'gt'])
-        && n.keys().size() == 27 + ('gun' in n ? 2 : 0) + ('gk' in n ? 2 : 0);
+          'son', 'zaman', 'a', 'b', 'acik', 'sira', 'oturum', 'tur', 'gun', 'odul', 'gk', 'gt', 'cag'])
+        && n.keys().size() == 27 + ('gun' in n ? 2 : 0) + ('gk' in n ? 2 : 0) + ('cag' in n ? 1 : 0);
     }
     function sifirdan(n) {
-      return alanlar(n)
-        && n.para == 100 && n.maxPara == 100 && n.yuzde == 0.001
-        && n.ordu == [10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-        && n.ham == 10 && n.guc == 10 && bedelTutar(n.harc, 20 * (math.pow(1.07, 10) - 1) / 0.07)
+      // 14 birlikli liste, sayfası henüz yenilenmemiş oyuncular için
+      return alanlar(n) && !('cag' in n)
+        && n.para == 100 && n.maxPara == 100 && n.yuzde == 0.001 && n.guc == 10
+        && (ilkOrdu(n) || (n.ordu == [10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          && n.ham == 10 && bedelTutar(n.harc, 20 * (math.pow(1.07, 10) - 1) / 0.07)))
         && n.kol == {} && n.gb == 0 && n.ab == 0 && n.esya == 0 && n.ultra == false
         && n.kasa == 0 && n.get('gk', 0) == 0 && n.sayac == 0 && n.acilan == 0 && n.acik == [] && n.a == 0 && n.b == 0
         && n.tohum == request.time && n.son is int
@@ -248,10 +288,11 @@ service cloud.firestore {
       return harc >= 0 && harc >= t * 0.999999999999 - 0.001 && harc <= t * 1.000000000001 + 0.001;
     }
     function eskiden(n, k) {
-      return alanlar(n) && !('gk' in n)
+      return alanlar(n) && !('gk' in n) && !('cag' in n)
         && n.para == k.para && n.maxPara == k.para && n.yuzde == k.yuzde
-        && n.ordu == k.ordu.concat([0, 0, 0, 0, 0, 0])[0:14]
-        && n.ham == hamGuc(n.ordu) && eskiBedelTutar(n.harc, eskiBedel(n.ordu))
+        && n.ordu.size() in [14, 18]
+        && n.ordu == k.ordu.concat([0, 0, 0, 0, 0, 0, 0, 0, 0, 0])[0:n.ordu.size()]
+        && n.ham == hamGuc(n.ordu.concat([0, 0, 0, 0])) && eskiBedelTutar(n.harc, eskiBedel(n.ordu))
         && n.kol == k.kol && n.ultra == (n.kol.size() == 100)
         && n.esya == n.kol.size() + (n.ultra ? 1 : 0)
         && eskiBonus(n, ',' + n.kol.keys().join(','))
@@ -269,15 +310,15 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/oyun/$(kaynak)).data;
     }
     function misafirden(n) {
-      return alanlar(n) && n.diff(misafirKaydi()).affectedKeys()
+      return alanlar(n) && n.oturum != 'ASKI' && misafirKaydi().oturum != 'ASKI'
+        && n.diff(misafirKaydi()).affectedKeys()
         .hasOnly(['isim', 'bio', 'resim', 'zaman', 'sira', 'oturum', 'tur']);
     }
 
     function degisen(n, o) { return n.diff(o).affectedKeys(); }
     function guncelleme(n, o) {
-      return n.tur == 'k' ? n.oturum == o.oturum
-          && n.size() == o.size()
-          && !degisen(n, o).hasAny(['isim', 'bio', 'resim', 'ordu', 'ham', 'harc', 'gun', 'odul', 'gk', 'gt'])
+      return n.tur == 'k' ? n.size() == o.size()
+          && !degisen(n, o).hasAny(['oturum', 'isim', 'bio', 'resim', 'ordu', 'ham', 'harc', 'gun', 'odul', 'gk', 'gt', 'cag'])
           && kasaAdimi(n, o)
         : n.tur == 'a' ? n.oturum == o.oturum
           && degisen(n, o).hasOnly(['para', 'maxPara', 'ordu', 'ham', 'harc', 'guc', 'yuzde',
@@ -305,6 +346,10 @@ service cloud.firestore {
           && degisen(n, o).hasOnly(['para', 'maxPara', 'kol', 'gb', 'ab', 'esya', 'ultra', 'guc',
             'yuzde', 'kasa', 'sayac', 'son', 'zaman', 'a', 'b', 'acik', 'sira', 'tur', 'gk', 'gt'])
           && altinAdimi(n, o)
+        : n.tur == 'u' ? n.oturum == o.oturum
+          && degisen(n, o).hasOnly(['para', 'ordu', 'ham', 'harc', 'guc', 'yuzde', 'cag',
+            'zaman', 'sira', 'tur'])
+          && cagAdimi(n, o)
         : n.tur == 't' && !misafir() && misafirden(n)
           && !degisen(n, o).hasAny(['isim', 'bio', 'resim', 'oturum']);
     }
@@ -314,6 +359,20 @@ service cloud.firestore {
         && (n.tur == 's' ? sifirdan(n) && !('gk' in n)
           : n.tur == 'e' ? eskiden(n, get(/databases/$(database)/documents/oyuncular/$(uid)).data.kayit)
           : n.tur == 't' && misafirden(n));
+    }
+
+    // ---------- Oyunun sahibi ----------
+    // Kontrol panelinden: isim değiştirme, askıya alma (oturum 'ASKI' olur ve o
+    // kayda oyuncu hiçbir şey yazamaz) ve askıyı kaldırma. Askıda geçen süre
+    // sayılmasın diye kaldırırken son kayıt zamanı bugüne çekilir.
+    function yonetimAdimi(n, o) {
+      let d = degisen(n, o);
+      return n.tur == 'y' && n.zaman == request.time && n.sira == o.sira + 1
+        && (d.hasOnly(['isim', 'zaman', 'sira', 'tur']) ? n.isim is string && isimUygun(n.isim)
+          : n.oturum == 'ASKI' ? d.hasOnly(['oturum', 'zaman', 'sira', 'tur'])
+          : o.oturum == 'ASKI' && n.oturum == 'ACIK'
+            && d.hasOnly(['oturum', 'son', 'zaman', 'sira', 'tur'])
+            && n.son is int && n.son >= o.son && n.son <= request.time.toMillis());
     }
 
     // ---------- Yollar ----------
@@ -327,9 +386,12 @@ service cloud.firestore {
       allow update: if girisli() && request.auth.uid == uid
         && request.resource.data.zaman == request.time
         && request.resource.data.sira == resource.data.sira + 1
+        && resource.data.oturum != 'ASKI'
         && guncelleme(request.resource.data, resource.data);
+      allow update: if yonetici() && yonetimAdimi(request.resource.data, resource.data);
       // Oyuncu kendi kaydını, bir hesap da kendisine taşınan misafir kaydını siler
-      allow delete: if girisli() && (request.auth.uid == uid
+      // Askıdaki kayıt silinemez, yoksa silip baştan başlayarak askıdan çıkılırdı
+      allow delete: if girisli() && resource.data.oturum != 'ASKI' && (request.auth.uid == uid
         || get(/databases/$(database)/documents/aktarim/$(request.auth.uid)).data.kaynak == uid);
     }
     // Oyuncunun hesap adı ve e-postası: kendisi yazar, yalnızca yönetici okur.
@@ -343,6 +405,22 @@ service cloud.firestore {
         && request.resource.data.eposta == request.auth.token.get('email', '')
         && request.resource.data.ad is string && request.resource.data.ad.size() <= 80
         && request.resource.data.giris == request.time;
+    }
+    // Sahibin gönderdiği uyarı; oyuncu yalnız "okudum" diyebilir
+    match /uyari/{uid} {
+      allow get: if girisli() && (request.auth.uid == uid || yonetici());
+      allow list, delete: if yonetici();
+      allow create, update: if yonetici() && uyariUygun(request.resource.data);
+      allow update: if girisli() && request.auth.uid == uid
+        && resource.data.okundu == null && request.resource.data.okundu == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['okundu']);
+    }
+    function uyariUygun(n) {
+      return n.keys().hasOnly(['no', 'isim', 'baslik', 'metin', 'zaman', 'okundu']) && n.keys().size() == 6
+        && n.no is string && n.isim is string
+        && n.baslik is string && n.baslik.size() > 0 && n.baslik.size() <= 60
+        && n.metin is string && n.metin.size() > 0 && n.metin.size() <= 500
+        && n.zaman == request.time && n.okundu == null;
     }
     match /aktarim/{hedef} {
       allow get: if girisli() && request.auth.uid == hedef;
