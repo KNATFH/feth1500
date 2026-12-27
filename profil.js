@@ -207,7 +207,7 @@ function profilIc(d, benim) {
   }
   return `<div class="profilUst">
       <${benim ? 'button type="button" id="resimDegis" aria-label="' + m.profilDuzenle + '"' : "div"} class="portre">${resim(d.resim)}</${benim ? "button" : "div"}>
-      <div><h3>${kacis(d.isim)}${cagRozet(d)}</h3><p class="bio">${d.bio ? kacis(d.bio) : benim ? m.bioYok : ""}</p>
+      <div><h3>${kacis(d.isim)}${cagRozet(d)}</h3>${Unvan.etiket(d)}<p class="bio">${d.bio ? kacis(d.bio) : benim ? m.bioYok : ""}</p>
       ${benim ? `<button type="button" id="profilDuzenle" class="ikincil">${m.profilDuzenle}</button>` : ""}</div>
     </div>
     <dl class="sayilar">${istatistik(d).map(([ad, n]) => `<div><dt>${ad}</dt><dd>${n}</dd></div>`).join("")}</dl>
@@ -255,7 +255,7 @@ function liderCiz() {
     const b = liderBellek[alan], boy = BOYLAR[liderBoy[alan]];
     const satir = (d, sira) => `<li${ben && d.uid === ben.uid ? ' class="ben"' : ""}><button type="button" data-tablo="${alan}" data-sira="${sira}">
       <span class="sira s${sira + 1}">${sira + 1}</span><span class="kucukResim">${resim(d.resim)}</span>
-      <span class="ad"><span>${kacis(d.isim)}</span>${cagRozet(d)}</span><b>${goster(d[alan])}</b></button></li>`;
+      <span class="ad"><span>${kacis(d.isim)}</span>${cagRozet(d)}${Unvan.etiket(d)}</span><b>${goster(d[alan])}</b></button></li>`;
     const liste = b && b.veri.slice(0, boy);
     const icinde = ben && liste && liste.some(d => d.uid === ben.uid);
     const daha = b && b.veri.length >= boy && liderBoy[alan] < BOYLAR.length - 1;

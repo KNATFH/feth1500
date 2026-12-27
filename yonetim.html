@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>Fetih 1500 Kontrol Paneli</title>
-<link rel="stylesheet" href="yonetim.css?v=31">
+<link rel="stylesheet" href="yonetim.css?v=32">
 </head>
 <body>
 <div id="kapi">
@@ -25,6 +25,7 @@
   </header>
   <main>
     <dl id="ozet"></dl>
+    <details id="sikayetler" hidden><summary>Şikâyetler <span id="sikayetSayi"></span></summary><ul id="sikayetListe"></ul></details>
     <details id="uyarilar" hidden><summary>Uyarılar <span id="uyariSayi"></span></summary><ul id="uyariListe"></ul></details>
     <div class="arac">
       <label>Ara<input id="ara" type="search" placeholder="İsim ya da e-posta" autocomplete="off" spellcheck="false"></label>
@@ -47,10 +48,12 @@
 
 <dialog id="ayrinti"><div id="ayrintiIc"></div><button id="kapat" type="button">Kapat</button></dialog>
 
+<dialog id="sohbet"><div id="sohbetUst"></div><div id="sohbetIc"></div><div class="sohbetAlt"><button id="sohbetOyuncu" type="button">Şikâyet edileni yönet</button><button id="sikayetKapat" type="button">Şikâyeti kapat</button><button id="sohbetKapat" type="button">Geri</button></div></dialog>
+
 <div id="bildirim" role="status"></div>
 
-<script src="kurallar.js?v=31"></script>
-<script src="cizim.js?v=31"></script>
-<script type="module" src="yonetim.js?v=31"></script>
+<script src="kurallar.js?v=32"></script>
+<script src="cizim.js?v=32"></script>
+<script type="module" src="yonetim.js?v=32"></script>
 </body>
 </html>

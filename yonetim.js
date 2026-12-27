@@ -2,7 +2,7 @@
 // hesabı askıya alır ya da açar ve uyarı gönderir.
 // Kimin açabileceğine bu dosya değil firestore.rules karar verir: yetkisiz bir
 // hesap bu sayfayı açsa da sunucu ona oyuncu kimliklerini vermez.
-import {ayar, AD_ALANI} from "./firebase-ayar.js?v=31";
+import {ayar, AD_ALANI} from "./firebase-ayar.js?v=32";
 
 const SURUM = "https://www.gstatic.com/firebasejs/12.0.0/firebase-";
 const SAYFA = 100;
@@ -32,6 +32,7 @@ let ortak = false; // oyunun girişi mi kullanılıyor
 let oyuncular = [], son = null, bitti = false, istek = 0;
 let uyarilar = new Map(), uyariDinleme = null; // uid -> oyuncuya gönderilen son uyarı
 const ASKI = "ASKI";
+let sikayetler = [], sikayetDinleme = null; // açık sohbet şikâyetleri
 let kilitliler = new Set(), kilitDinleme = null; // ismini değiştiremeyen oyuncular
 const askida = d => d.oturum === ASKI;
 const kimlikler = new Map(); // uid -> {eposta, ad, giris} ya da null
@@ -135,7 +136,7 @@ function ayrintiAc(d) {
     ${satirlar([["Para", ondalik(d.para / PARA_BOLEN / birim(d))], ["En yüksek para", ondalik(d.maxPara / PARA_BOLEN / birim(d))], ["Saniyelik kazanç", ondalik(gelir(d) / PARA_BOLEN / birim(d))],
       ["Age", cagi(d)], ["Güç", ondalik(d.guc / GUC_BOLEN / birim(d))], ["Dünya", yuzde(d.yuzde)], ["Eşya", `${d.esya}/${TOPLAM_ESYA + 1}${d.ultra ? " (Ultra Item var)" : ""}`],
       ["Eşya bonusu", `+%${tam(d.gb)} güç, +%${d.ab.toLocaleString("tr-TR")} altın`],
-      ["Bekleyen kasa", tam(d.kasa)], ["Bekleyen Golden Case", tam(d.gk || 0)], ["Açılan kasa", tam(d.acilan)]])}
+      ["Bekleyen kasa", tam(d.kasa)], ["Bekleyen Golden Case", tam(d.gk || 0)], ["Açılan kasa", tam(d.acilan)], ["Açılan Golden Case", tam(d.ga || 0)]])}
     <h3>Ordu</h3>${ordu ? `<ul>${ordu}</ul>` : `<p class="soluk">Askeri yok</p>`}
     <h3>Eşyalar</h3>${esyalar || `<p class="soluk">Eşyası yok</p>`}`;
   acikUid = d.uid;
@@ -239,6 +240,101 @@ async function yap(is, f) {
 al("ayrintiIc").addEventListener("click", e => { const b = e.target.closest("button[data-is]"); if (b) yap(b.dataset.is); });
 al("ayrintiIc").addEventListener("submit", e => { e.preventDefault(); yap(e.target.dataset.is, e.target); });
 
+// ---------- Şikâyetler ----------
+// Bir sohbet yalnız şikâyet edildiyse ve şikâyet açıkken okunabilir (firestore.rules)
+const NEDEN = {hakaret: "Hakaret ya da tehdit", uygunsuz: "Uygunsuz içerik", spam: "Spam", diger: "Başka bir şey"};
+const isimler = new Map(); // uid -> isim, şikâyet listesindeki oyuncular
+const isimi = uid => (oyuncular.find(d => d.uid === uid) || {}).isim || isimler.get(uid) || "...";
+async function oyuncuGetir(uid) {
+  const b = await db.getDocFromServer(db.doc(depo, "oyun", uid));
+  isimler.set(uid, b.exists() ? b.data().isim : "Silinmiş oyuncu");
+  return b.exists() ? Object.assign({uid}, b.data()) : null;
+}
+function sikayetCiz() {
+  al("sikayetler").hidden = !sikayetler.length;
+  al("sikayetSayi").textContent = sikayetler.length;
+  al("sikayetListe").innerHTML = sikayetler.map(s => `<li><span><b>${kacis(isimi(s.kimi))}</b> oyuncusunu <b>${kacis(isimi(s.kim))}</b> şikâyet etti
+    <small>${kacis(NEDEN[s.neden] || s.neden)} · ${s.zaman ? tarih(s.zaman.toMillis()) : ""}</small>${s.yazi ? `<q>${kacis(s.yazi)}</q>` : ""}</span>
+    <button type="button" data-id="${kacis(s.id)}">Sohbeti oku</button></li>`).join("");
+}
+function sikayetIzle() {
+  if (sikayetDinleme) sikayetDinleme();
+  let ilk = true;
+  sikayetDinleme = db.onSnapshot(db.query(db.collection(depo, "sikayet"), db.orderBy("zaman", "desc"), db.limit(100)), async s => {
+    const once = sikayetler.map(x => x.id);
+    sikayetler = s.docs.map(b => Object.assign({id: b.id}, b.data()));
+    const yeni = sikayetler.filter(x => !once.includes(x.id)).length;
+    if (yeni) al("sikayetler").open = true;
+    if (yeni && !ilk) bildir("Yeni bir sohbet şikâyeti geldi.");
+    ilk = false;
+    sikayetCiz();
+    const eksik = [...new Set(sikayetler.flatMap(x => [x.kim, x.kimi]))].filter(u => isimi(u) === "...");
+    await Promise.all(eksik.map(u => oyuncuGetir(u).catch(() => {})));
+    if (eksik.length) sikayetCiz();
+  }, e => console.warn("Şikâyetler izlenemedi:", e));
+}
+let sohbet = null; // okunan sohbet: {s, liste, silinen, son, bitti}
+async function sohbetOku() {
+  const c = sohbet, ek = [db.orderBy("zaman", "desc")];
+  if (c.son) ek.push(db.startAfter(c.son));
+  const alt = ad => db.collection(depo, "dost", c.s.cift, ad);
+  const [b, sil] = await Promise.all([db.getDocsFromServer(db.query(alt("mesaj"), ...ek, db.limit(SAYFA))),
+    c.silinen || db.getDocsFromServer(alt("silinen")).then(x => new Map(x.docs.map(d => [d.id, d.data()])))]);
+  if (sohbet !== c) return;
+  c.silinen = sil;
+  c.liste = b.docs.map(d => Object.assign({id: d.id}, d.data())).reverse().concat(c.liste);
+  c.son = b.docs[b.docs.length - 1] || c.son;
+  c.bitti = b.docs.length < SAYFA;
+  sohbetCiz();
+}
+function sohbetCiz() {
+  const c = sohbet;
+  al("sohbetIc").innerHTML = (c.bitti ? "" : `<button type="button" id="eskiMesaj">Daha eski mesajlar</button>`)
+    + (c.liste.map(x => {
+      const sil = x.silindi && c.silinen.get(x.id);
+      return `<div class="balon${x.kim === c.s.kimi ? " kimi" : ""}"><b>${kacis(isimi(x.kim))}</b>${kacis(x.silindi ? sil ? sil.metin : "Bu mesaj silindi" : x.metin)}
+        <small>${tarih(x.zaman.toMillis())}${x.silindi ? " · Oyuncu bu mesajı sildi" : ""}</small></div>`;
+    }).join("") || `<p class="soluk">Bu sohbette mesaj yok.</p>`);
+}
+al("sikayetListe").onclick = async e => {
+  const b = e.target.closest("[data-id]"), s = b && sikayetler.find(x => x.id === b.dataset.id);
+  if (!s) return;
+  sohbet = {s, liste: [], silinen: null, son: null, bitti: false};
+  al("sohbetUst").innerHTML = `<h2>${kacis(isimi(s.kim))} ve ${kacis(isimi(s.kimi))}</h2><p class="soluk">Şikâyet edilen: <b>${kacis(isimi(s.kimi))}</b> · ${kacis(NEDEN[s.neden] || s.neden)}</p>`;
+  al("sohbetIc").innerHTML = `<p class="soluk">Yükleniyor...</p>`;
+  al("sohbet").showModal();
+  try { await sohbetOku(); al("sohbetIc").scrollTop = al("sohbetIc").scrollHeight; }
+  catch (h) { console.warn("Sohbet okunamadı:", h); al("sohbetIc").textContent = hataYazi(h); }
+};
+al("sohbetIc").onclick = async e => {
+  if (e.target.id !== "eskiMesaj") return;
+  e.target.disabled = true;
+  const ic = al("sohbetIc"), alt = ic.scrollHeight - ic.scrollTop;
+  try { await sohbetOku(); ic.scrollTop = ic.scrollHeight - alt; }
+  catch (h) { console.warn("Sohbet okunamadı:", h); bildir(hataYazi(h)); e.target.disabled = false; }
+};
+al("sohbetKapat").onclick = () => al("sohbet").close();
+al("sohbet").addEventListener("close", () => { sohbet = null; al("sohbetIc").innerHTML = ""; });
+// Askı ve uyarı düğmeleri oyuncunun kendi penceresinde
+al("sohbetOyuncu").onclick = async () => {
+  const uid = sohbet.s.kimi;
+  try {
+    const d = await oyuncuGetir(uid);
+    if (!d) return bildir("Bu oyuncunun kaydı artık yok.");
+    await kimlikOku([d]);
+    if (!oyuncular.some(x => x.uid === uid)) oyuncular.push(d);
+    al("sohbet").close();
+    ciz();
+    ayrintiAc(d);
+  } catch (h) { console.warn("Oyuncu okunamadı:", h); bildir(hataYazi(h)); }
+};
+al("sikayetKapat").onclick = async () => {
+  const s = sohbet.s;
+  if (!confirm("Şikâyet kapatılsın mı? Yeniden şikâyet edilmedikçe bu sohbeti bir daha okuyamazsın.")) return;
+  try { await db.deleteDoc(db.doc(depo, "sikayet", s.id)); al("sohbet").close(); bildir("Şikâyet kapatıldı."); }
+  catch (h) { console.warn("Şikâyet kapatılamadı:", h); bildir("Yapılamadı. Yeniden dene."); }
+};
+
 // Gönderilen uyarılar canlı izlenir: oyuncu Tamam deyince burada görünür
 const GORULEN = "fetihPanelUyari";
 function uyariIzle() {
@@ -284,7 +380,12 @@ function kapi(yazi, dugme) {
   kimlikler.clear();
   if (uyariDinleme) uyariDinleme();
   if (kilitDinleme) kilitDinleme();
-  uyariDinleme = kilitDinleme = null;
+  if (sikayetDinleme) sikayetDinleme();
+  uyariDinleme = kilitDinleme = sikayetDinleme = null;
+  sikayetler = [];
+  isimler.clear();
+  sikayetCiz();
+  if (al("sohbet").open) al("sohbet").close();
   kilitliler = new Set();
   uyarilar = new Map();
   al("uyariListe").innerHTML = "";
@@ -320,6 +421,7 @@ async function hesapGeldi(k) {
   al("kapi").hidden = true;
   al("panel").hidden = false;
   uyariIzle();
+  sikayetIzle();
   await yukle();
   return true;
 }

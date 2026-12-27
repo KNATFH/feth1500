@@ -24,7 +24,7 @@ service cloud.firestore {
     function profilUygun(n) {
       return n.isim is string && isimUygun(n.isim)
         && n.bio is string && n.bio.size() <= 120
-        && n.resim is int && n.resim >= 0 && n.resim <= 18;
+        && n.resim is int && n.resim >= 0 && n.resim <= 20;
     }
 
     // ---------- Zaman ----------
@@ -112,6 +112,7 @@ service cloud.firestore {
 
     // ---------- Golden Case ----------
     // gk: açılmamış Golden Case, gt: sıradakinin tohumu. 10 kasa 1 Golden Case olur.
+    // ga: bugüne kadar açılan Golden Case (unvanlar için; eski sayfalar artırmaz).
     // Tohumu ilk birleştirme ve her açılış yeniler; başka hiçbir hamle değiştiremez,
     // yoksa oyuncu iyi bir sonuç gelene kadar yeniden deneyebilirdi.
     function birlestirAdimi(n, o) {
@@ -131,6 +132,7 @@ service cloud.firestore {
       let yeni = !(e in o.kol);
       let ultra = n.ultra && !o.ultra;
       return o.gk >= 1 && n.gk == o.gk - 1 && n.gt == request.time
+        && (n.get('ga', 0) == o.get('ga', 0) + 1 || n.get('ga', 0) == o.get('ga', 0))
         && n.acik == [e] && n.kol[e] == o.kol.get(e, 0) + 1
         && n.kol.diff(o.kol).affectedKeys().hasOnly([e])
         && n.ultra == (n.kol.size() == 100)
@@ -284,13 +286,42 @@ service cloud.firestore {
           + (e.size() - yeni) * (g == 6 ? 40 : 100), [0, -5, 0, -15, 0, -30, 0, 0, 0, 0, 0, 0, 0, 0, 0][g], 0);
     }
 
+    // ---------- Unvanlar (Titles) ----------
+    // ut: her türde ulaşılan basamak [devlet, kasa, ordu, arkadaş, Age, Ultra]. Kazanılan
+    // unvan geri gitmez. un: kullanılan unvan, tür * 100 + basamak (0: yok).
+    function unvanAdimi(n, o) {
+      let e = o.get('ut', [0, 0, 0, 0, 0, 0]);
+      let u = n.ut;
+      let s = n.un % 100;
+      return u.size() == 6 && n.un is int && u[0] is int
+        && (u[0] == e[0] || (u[0] > e[0] && u[0] <= 13 && ('cag' in o
+          || o.yuzde >= [0.001, 0.1, 1, 3, 8, 13, 20, 30, 40, 50, 70, 85, 100][u[0] - 1])))
+        && (u[1] == e[1] || (u[1] > e[1]
+          && o.acilan + o.get('ga', 0) >= [10, 100, 250, 500, 1000, 5000, 10000][u[1] - 1]))
+        && (u[2] == e[2] || (u[2] > e[2] && orduda(o.ordu, [25, 100, 250, 500][u[2] - 1])))
+        && (u[3] == e[3] || (u[3] > e[3]
+          && get(/databases/$(database)/documents/tanis/$(request.auth.uid)).data.kisiler.size()
+            >= [1, 5, 10, 25, 99][u[3] - 1]))
+        && (u[4] == e[4] || (u[4] == 1 && 'cag' in o))
+        && (u[5] == e[5] || (u[5] == 1 && o.ultra == true))
+        && (n.un == 0 || (n.un > 0 && s >= 1 && s <= u[(n.un - s) / 100]));
+    }
+    // Herhangi bir birlikten en az h tane var mı?
+    function orduda(b, h) {
+      return b[0] >= h || b[1] >= h || b[2] >= h || b[3] >= h || b[4] >= h || b[5] >= h
+        || b[6] >= h || b[7] >= h || b[8] >= h || b[9] >= h || b[10] >= h || b[11] >= h
+        || b[12] >= h || b[13] >= h || b[14] >= h || b[15] >= h || b[16] >= h || b[17] >= h
+        || b[18] >= h || b[19] >= h;
+    }
+
     // ---------- Başlangıç ----------
     function alanlar(n) {
       return n.keys().hasOnly(['isim', 'bio', 'resim', 'para', 'maxPara', 'ordu', 'ham', 'harc',
           'guc', 'kol', 'gb', 'ab', 'esya', 'ultra', 'yuzde', 'kasa', 'sayac', 'acilan', 'tohum',
-          'son', 'zaman', 'a', 'b', 'acik', 'sira', 'oturum', 'tur', 'gun', 'odul', 'gk', 'gt', 'cag', 'gn', 'gz'])
+          'son', 'zaman', 'a', 'b', 'acik', 'sira', 'oturum', 'tur', 'gun', 'odul', 'gk', 'gt', 'cag', 'gn', 'gz',
+          'ga', 'ut', 'un'])
         && n.keys().size() == 27 + ('gun' in n ? 2 : 0) + ('gk' in n ? 2 : 0) + ('cag' in n ? 1 : 0)
-          + ('gn' in n ? 2 : 0);
+          + ('gn' in n ? 2 : 0) + ('ga' in n ? 1 : 0) + ('ut' in n ? 2 : 0);
     }
     function sifirdan(n) {
       return alanlar(n) && !('cag' in n)
@@ -326,7 +357,7 @@ service cloud.firestore {
       return harc >= 0 && harc >= t * 0.999999999999 - 0.001 && harc <= t * 1.000000000001 + 0.001;
     }
     function eskiden(n, k) {
-      return alanlar(n) && !('gk' in n) && !('cag' in n) && !('gn' in n)
+      return alanlar(n) && !('gk' in n) && !('cag' in n) && !('gn' in n) && !('ga' in n) && !('ut' in n)
         && n.para == k.para && n.maxPara == k.para && n.yuzde == k.yuzde
         && n.ordu.size() in [18, 20]
         && n.ordu == k.ordu.concat([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])[0:n.ordu.size()]
@@ -356,7 +387,7 @@ service cloud.firestore {
     function degisen(n, o) { return n.diff(o).affectedKeys(); }
     function guncelleme(n, o) {
       return n.tur == 'k' ? n.size() == o.size()
-          && !degisen(n, o).hasAny(['oturum', 'isim', 'bio', 'resim', 'ordu', 'ham', 'harc', 'gun', 'odul', 'gk', 'gt', 'cag', 'gn', 'gz'])
+          && !degisen(n, o).hasAny(['oturum', 'isim', 'bio', 'resim', 'ordu', 'ham', 'harc', 'gun', 'odul', 'gk', 'gt', 'cag', 'gn', 'gz', 'ga', 'ut', 'un'])
           && kasaAdimi(n, o)
         : n.tur == 'a' ? n.oturum == o.oturum
           && degisen(n, o).hasOnly(['para', 'maxPara', 'ordu', 'ham', 'harc', 'guc', 'yuzde',
@@ -368,7 +399,9 @@ service cloud.firestore {
           && degisen(n, o).hasOnly(['isim', 'bio', 'resim', 'zaman', 'sira', 'tur'])
           && (n.isim == o.isim || !isimKilitli())
         : n.tur == 's' ? n.oturum == o.oturum && sifirdan(n)
-          && !degisen(n, o).hasAny(['isim', 'bio', 'resim', 'gun', 'odul', 'gt', 'gn', 'gz'])
+          && !degisen(n, o).hasAny(['isim', 'bio', 'resim', 'gun', 'odul', 'gt', 'gn', 'gz', 'ga', 'ut', 'un'])
+        : n.tur == 'n' ? n.oturum == o.oturum
+          && degisen(n, o).hasOnly(['ut', 'un', 'zaman', 'sira', 'tur']) && unvanAdimi(n, o)
         : n.tur == 'c' ? n.oturum == o.oturum
           && degisen(n, o).hasOnly(['para', 'maxPara', 'kol', 'yuzde', 'kasa', 'sayac', 'son',
             'zaman', 'a', 'b', 'acik', 'sira', 'tur'])
@@ -383,7 +416,7 @@ service cloud.firestore {
           && birlestirAdimi(n, o)
         : n.tur == 'x' ? n.oturum == o.oturum
           && degisen(n, o).hasOnly(['para', 'maxPara', 'kol', 'gb', 'ab', 'esya', 'ultra', 'guc',
-            'yuzde', 'kasa', 'sayac', 'son', 'zaman', 'a', 'b', 'acik', 'sira', 'tur', 'gk', 'gt'])
+            'yuzde', 'kasa', 'sayac', 'son', 'zaman', 'a', 'b', 'acik', 'sira', 'tur', 'gk', 'gt', 'ga'])
           && altinAdimi(n, o)
         : n.tur == 'd' ? n.oturum == o.oturum
           && degisen(n, o).hasOnly(['para', 'maxPara', 'kol', 'gb', 'ab', 'esya', 'ultra', 'guc',
@@ -399,7 +432,7 @@ service cloud.firestore {
     function olusturma(n, uid) {
       return !misafir() && n.sira == 1 && n.oturum is string && n.oturum.size() <= 40
         && profilUygun(n)
-        && (n.tur == 's' ? sifirdan(n) && !('gk' in n) && !('gn' in n)
+        && (n.tur == 's' ? sifirdan(n) && !n.keys().hasAny(['gk', 'gn', 'ga', 'ut'])
           : n.tur == 'e' ? eskiden(n, get(/databases/$(database)/documents/oyuncular/$(uid)).data.kayit)
           : n.tur == 't' && misafirden(n));
     }
@@ -502,7 +535,8 @@ service cloud.firestore {
       return d.hasOnly(['kabul']) ? n.kabul == true && o.isteyen != ben
         : o.kabul == true && (d.hasOnly(['okundu'])
           ? n.okundu.diff(o.okundu).affectedKeys().hasOnly([ben]) && n.okundu[ben] == request.time
-          : d.hasOnly(['son']) && oynar() && sonUygun(n.son, o.son, cift));
+          : d.hasOnly(['son']) && oynar()
+            && (sonUygun(n.son, o.son, cift) || sonSilindi(n.son, o.son, cift)));
     }
     // Özet, aynı anda yazılan mesajla aynı olmalı; art arda mesaj arası en az 0,7 saniye
     function sonUygun(n, o, cift) {
@@ -512,6 +546,11 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/dost/$(cift)/mesaj/$(n.id)).data.zaman == request.time
         && (o == null || o.kim != n.kim || request.time.toMillis() - o.zaman.toMillis() > 700);
     }
+    // Son mesaj silinince özetteki yazı da silinir
+    function sonSilindi(n, o, cift) {
+      return o.kim == request.auth.uid && n.metin == '' && n.diff(o).affectedKeys().hasOnly(['metin'])
+        && getAfter(/databases/$(database)/documents/dost/$(cift)/mesaj/$(o.id)).data.get('silindi', false) == true;
+    }
     match /dost/{cift} {
       allow get, list: if girisli() && request.auth.uid in resource.data.uyeler;
       allow create: if oynar() && istekUygun(request.resource.data, cift);
@@ -519,12 +558,65 @@ service cloud.firestore {
         && dostAdimi(request.resource.data, resource.data, cift);
       allow delete: if girisli() && request.auth.uid in resource.data.uyeler;
     }
-    // Mesajları yalnız iki arkadaş okur; yazılan mesaj değiştirilemez
+    // Mesajları yalnız iki arkadaş okur; oyunun sahibi ancak o sohbet şikâyet
+    // edildiyse ve şikâyet açıkken okur. Yazan, mesajını silebilir: yazı boşalır, yeri kalır
     match /dost/{cift}/mesaj/{id} {
-      allow get, list: if girisli()
-        && request.auth.uid in get(/databases/$(database)/documents/dost/$(cift)).data.uyeler;
+      allow get, list: if (yonetici() && sikayetli(cift)) || (girisli()
+        && request.auth.uid in get(/databases/$(database)/documents/dost/$(cift)).data.uyeler);
+      allow update: if oynar() && silmeUygun(request.resource.data, resource.data, cift, id);
       allow create: if oynar() && mesajUygun(request.resource.data,
         getAfter(/databases/$(database)/documents/dost/$(cift)).data, id);
+    }
+    function sikayetli(cift) {
+      return exists(/databases/$(database)/documents/sikayet/$(cift + '_' + cift.split('_')[0]))
+        || exists(/databases/$(database)/documents/sikayet/$(cift + '_' + cift.split('_')[1]));
+    }
+    // Silinen yazı, şikâyet edilen sohbet incelenebilsin diye ayrı yerde durur
+    function silmeUygun(n, o, cift, id) {
+      return o.kim == request.auth.uid && !('silindi' in o)
+        && request.auth.uid in get(/databases/$(database)/documents/dost/$(cift)).data.uyeler
+        && n.diff(o).affectedKeys().hasOnly(['metin', 'silindi']) && n.metin == '' && n.silindi == true
+        && getAfter(/databases/$(database)/documents/dost/$(cift)/silinen/$(id)).data.metin == o.metin;
+    }
+    match /dost/{cift}/silinen/{id} {
+      allow get, list: if yonetici() && sikayetli(cift);
+      allow create: if oynar()
+        && request.resource.data.keys().hasOnly(['metin', 'zaman'])
+        && request.resource.data.zaman == request.time
+        && get(/databases/$(database)/documents/dost/$(cift)/mesaj/$(id)).data.kim == request.auth.uid
+        && get(/databases/$(database)/documents/dost/$(cift)/mesaj/$(id)).data.metin == request.resource.data.metin
+        && getAfter(/databases/$(database)/documents/dost/$(cift)/mesaj/$(id)).data.get('silindi', false) == true;
+    }
+    // Sohbet şikâyeti. Belge adı: sohbetin adı + şikâyet eden. Sahip kapatınca (silince)
+    // o sohbeti artık okuyamaz
+    match /sikayet/{id} {
+      allow get: if yonetici() || (girisli() && id.split('_')[2] == request.auth.uid);
+      allow list, delete: if yonetici();
+      allow create: if oynar() && sikayetUygun(request.resource.data, id);
+    }
+    function sikayetUygun(n, id) {
+      let c = get(/databases/$(database)/documents/dost/$(n.cift)).data;
+      return n.keys().hasOnly(['cift', 'kim', 'kimi', 'neden', 'yazi', 'zaman']) && n.keys().size() == 6
+        && n.kim == request.auth.uid && id == n.cift + '_' + n.kim
+        && n.kim in c.uyeler && n.kimi in c.uyeler && n.kimi != n.kim && c.kabul == true
+        && n.neden in ['hakaret', 'uygunsuz', 'spam', 'diger']
+        && n.yazi is string && n.yazi.size() <= 300 && n.zaman == request.time;
+    }
+    // Oyuncunun bugüne kadar edindiği farklı arkadaşlar (en çok 99, unvanlar için).
+    // Her yazışta bir kişi eklenir; arkadaşlık bitse de sayı düşmez
+    match /tanis/{uid} {
+      allow get: if girisli() && request.auth.uid == uid;
+      allow create: if oynar() && request.auth.uid == uid && tanisUygun(request.resource.data, [], uid);
+      allow update: if oynar() && request.auth.uid == uid
+        && tanisUygun(request.resource.data, resource.data.kisiler, uid);
+    }
+    function tanisUygun(n, eski, uid) {
+      let k = eski.size();
+      let y = n.kisiler[k];
+      let cift = y < uid ? y + '_' + uid : uid + '_' + y;
+      return n.keys().hasOnly(['kisiler']) && k < 99 && n.kisiler.size() == k + 1
+        && (k == 0 || n.kisiler[0:k] == eski) && !(y in eski)
+        && get(/databases/$(database)/documents/dost/$(cift)).data.kabul == true;
     }
     function mesajUygun(n, c, id) {
       return request.auth.uid in c.uyeler && c.kabul == true

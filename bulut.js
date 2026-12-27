@@ -1,6 +1,6 @@
 // Firebase bağlantısı: kimlik, sunucu kaydı, tek oturum ve liderlik sorguları.
 // Kaydı firestore.rules denetler; buradaki hiçbir değer kendiliğinden kabul edilmez.
-import {ayar, AD_ALANI} from "./firebase-ayar.js?v=31";
+import {ayar, AD_ALANI} from "./firebase-ayar.js?v=32";
 
 const SURUM = "https://www.gstatic.com/firebasejs/12.0.0/firebase-";
 const HAMLE_ARASI = 25000;  // hamleler en geç bu kadar sonra gönderilir
@@ -484,8 +484,11 @@ window.Bulut = {
   // Uzun süre hamle yapılmazsa da kaydet
   nabiz() { if (Date.now() - sonNabiz > NABIZ) esitle(); },
   async profilYaz(alan) { await adimEkle("p", alan); },
+  // Kazanılan unvan basamakları ve kullanılan unvan (unvan.js)
+  async unvanYaz(ut, un) { await adimEkle("n", {ut, un}); },
   async sifirla() {
     await esitle();
+    await Unvan.kazan(); // unvanlar sıfırlanınca da kalır
     await adimEkle("s", yeniOyun(Math.max(belge.son, Kayit.simdi())), {yenile: true});
     Kayit.kur(durumAl(belge), belge.tohum.toMillis());
   },
@@ -493,6 +496,8 @@ window.Bulut = {
   async cagAtla() {
     await esitle();
     if (atildi || !belge || !cagHazir(durumAl(belge))) return false;
+    await Unvan.kazan(); // birlik unvanları, ordu sıfırlanmadan yazılsın
+    if (atildi || !belge) return false;
     await adimEkle("u", cagAtla(durumAl(belge)));
     Kayit.kur(durumAl(belge), belge.tohum.toMillis());
     return true;
@@ -524,6 +529,7 @@ window.Bulut = {
       y.para += altin;
       y.gk--;
       y.acik = [k];
+      return {ga: (belge.ga || 0) + 1};
     });
     return {i, t, n: belge.kol[k], altin: vardi ? Math.floor(altin) : 0, ultra: belge.ultra && !ultra};
   },
@@ -580,6 +586,28 @@ window.Bulut = {
     b.update(db.doc(depo, "dost", id), {son: {id: mesaj.id, kim, metin, zaman}});
     return b.commit();
   },
+  // Mesajın yazısı silinir, yeri "silindi" diye kalır. Yazı, sohbet şikâyet edilirse
+  // incelenebilsin diye yalnız sahibin okuyabildiği yere taşınır
+  mesajSil(id, x, sonMu) {
+    const yol = db.doc(depo, "dost", id, "mesaj", x.id), b = db.writeBatch(depo);
+    b.set(db.doc(depo, "dost", id, "silinen", x.id), {metin: x.metin, zaman: db.serverTimestamp()});
+    b.update(yol, {metin: "", silindi: true});
+    if (sonMu) b.update(db.doc(depo, "dost", id), {"son.metin": ""});
+    return b.commit();
+  },
+  // Bu sohbeti daha önce şikâyet etmişse false döner
+  async sikayetEt(cift, kimi, neden, yazi) {
+    const yol = db.doc(depo, "sikayet", cift + "_" + kullanici.uid);
+    if ((await db.getDocFromServer(yol)).exists()) return false;
+    await db.setDoc(yol, {cift, kim: kullanici.uid, kimi, neden, yazi, zaman: db.serverTimestamp()});
+    return true;
+  },
+  // Bugüne kadar edinilen arkadaşlar (Outgoing unvanları)
+  async tanisOku() {
+    const b = await db.getDocFromServer(db.doc(depo, "tanis", kullanici.uid));
+    return b.exists() ? b.data().kisiler : [];
+  },
+  tanisYaz: kisiler => db.setDoc(db.doc(depo, "tanis", kullanici.uid), {kisiler}),
   // Son 50 mesaj, eskiden yeniye
   mesajDinle: (id, geldi, hata) => db.onSnapshot(db.query(db.collection(depo, "dost", id, "mesaj"),
     db.orderBy("zaman", "desc"), db.limit(50)), s => geldi(s.docs.map(b => Object.assign({id: b.id,

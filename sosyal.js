@@ -8,6 +8,8 @@ const Sosyal = (() => {
   let bulunan = null;         // arama sonucu
   let acik = null;            // açık sohbet: {id, uid, birak, liste, hata}
   let gonderiliyor = Promise.resolve(), okunuyor = false;
+  const EN_COK_DOST = 99;
+  let tanis = null, tanisiyor = false; // bugüne kadar edinilen arkadaşlar
 
   const ben = () => Bulut.kisi()?.uid;
   const oteki = c => c.uyeler.find(u => u !== ben());
@@ -33,10 +35,10 @@ const Sosyal = (() => {
 
   // ---------- Arkadaş paneli ----------
   const portre = d => `<span class="kucukResim${d && cevrimici(d) ? " acik" : ""}">${resim(d ? d.resim : 0)}</span>`;
-  const isimli = (d, alt) => `<span class="kimAd"><span><b>${d ? kacis(d.isim) : "..."}</b>${d ? cagRozet(d) : ""}</span><small>${alt}</small></span>`;
+  const isimli = (d, alt) => `<span class="kimAd"><span><b>${d ? kacis(d.isim) : "..."}</b>${d ? cagRozet(d) : ""}</span>${Unvan.etiket(d)}<small>${alt}</small></span>`;
   function satir(c) {
     const uid = oteki(c), d = kisi(uid), yeni = okunmadi(c);
-    const alt = !d ? "" : c.kabul && yeni ? `<em>${kacis(c.son.metin)}</em>` : gorulme(d);
+    const alt = !d ? "" : c.kabul && yeni ? `<em>${c.son.metin ? kacis(c.son.metin) : m.mesajSilindi}</em>` : gorulme(d);
     const dugmeler = c.kabul ? `<button type="button" class="mesajDugme" data-is="mesaj" aria-label="${m.mesajDugme}"><svg class="ik"><use href="#ik-mesaj"/></svg>${yeni ? "<i></i>" : ""}</button>`
       : gelen(c) ? `<button type="button" data-is="kabul">${m.kabulEt}</button><button type="button" class="ikincil" data-is="sil">${m.reddet}</button>`
       : `<button type="button" class="ikincil" data-is="sil">${m.istekGeriAl}</button>`;
@@ -68,6 +70,7 @@ const Sosyal = (() => {
   async function yap(is, uid) {
     const c = cift(uid);
     try {
+      if ((is === "istek" || is === "kabul") && (dostlar || []).filter(c => c.kabul).length >= EN_COK_DOST) return bildir(m.dostDolu(EN_COK_DOST));
       if (is === "istek") { if (!c) await Bulut.istekGonder(uid); }
       else if (!c) return;
       else if (is === "kabul") await Bulut.istekKabul(c.id);
@@ -176,8 +179,8 @@ const Sosyal = (() => {
     const s = acik = {id: c.id, uid: oteki(c), liste: null, hata: false};
     sohbetUst();
     mesajCiz();
-    boyGir();
     pencereAc(pencere);
+    boyGir();
     boyutla();
     s.birak = Bulut.mesajDinle(c.id, liste => {
       if (acik !== s) return;
@@ -202,8 +205,8 @@ const Sosyal = (() => {
   al("sohbetKapat").onclick = () => pencere.close();
   al("sohbetKim").onclick = () => { if (acik && kisi(acik.uid)) oyuncuAc(kisi(acik.uid)); };
 
-  function mesajCiz() {
-    const {liste, hata} = acik, sonda = kutu.scrollHeight - kutu.scrollTop - kutu.clientHeight < 80;
+  function mesajCiz(yerinde) {
+    const {liste, hata} = acik, yer = kutu.scrollTop, sonda = kutu.scrollHeight - kutu.scrollTop - kutu.clientHeight < 80;
     if (hata || !liste || !liste.length) {
       kutu.innerHTML = `<p class="bosYazi">${hata ? m.sohbetHata : liste ? m.mesajYok : m.yukleniyor}</p>`;
       return;
@@ -213,10 +216,11 @@ const Sosyal = (() => {
       const t = x.zaman ? new Date(ms(x.zaman)) : new Date(), g = t.toLocaleDateString(dil, {day: "numeric", month: "long"});
       const ayrac = g !== gun ? `<p class="gun">${g}</p>` : "";
       gun = g;
-      return `${ayrac}<div class="balon${x.kim === ben() ? " benim" : ""}${x.bekliyor ? " bekliyor" : ""}"><span>${kacis(x.metin)}</span><small>${t.toLocaleTimeString(dil, {hour: "2-digit", minute: "2-digit"})}</small></div>`;
+      return `${ayrac}<div class="balon${x.kim === ben() ? " benim" : ""}${x.bekliyor ? " bekliyor" : ""}${x.silindi ? " silindi" : ""}"${x.kim === ben() && !x.silindi && !x.bekliyor ? ` data-no="${kacis(x.id)}"` : ""}><span>${x.silindi ? m.mesajSilindi : kacis(x.metin)}</span><small>${t.toLocaleTimeString(dil, {hour: "2-digit", minute: "2-digit"})}</small></div>${acik.secili === x.id && !x.silindi ? `<button type="button" class="mesajSil ikincil">${m.mesajSil}</button>` : ""}`;
     }).join("");
     // Eski mesajları okurken yeni mesaj sayfayı kaydırmasın
-    if (sonda || !acik.acildi || liste.at(-1).kim === ben()) kutu.scrollTop = kutu.scrollHeight;
+    if (yerinde && !sonda) kutu.scrollTop = yer;
+    else if (yerinde || sonda || !acik.acildi || liste.at(-1).kim === ben()) kutu.scrollTop = kutu.scrollHeight;
     acik.acildi = true;
   }
   async function okunduYaz() {
@@ -272,10 +276,89 @@ const Sosyal = (() => {
     });
   };
 
+  // Mesajına dokununca altında "Sil" çıkar
+  kutu.onclick = async e => {
+    const b = e.target.closest(".balon.benim[data-no]"), sil = e.target.closest(".mesajSil"), s = acik;
+    if (!s || !s.liste) return;
+    if (!sil) {
+      if (b && !getSelection().isCollapsed) return; // yazı seçiliyor
+      const yeni = b && s.secili !== b.dataset.no ? b.dataset.no : "";
+      if (yeni === (s.secili || "")) return;
+      s.secili = yeni;
+      mesajCiz(true);
+      return;
+    }
+    const x = s.liste.find(x => x.id === s.secili);
+    if (!x || !confirm(m.mesajSilSor)) return;
+    sil.disabled = true;
+    const son = () => (dostlar || []).find(c => c.id === s.id)?.son?.id === x.id;
+    try {
+      // Tam o sırada yeni mesaj geldiyse özet artık bu mesaj değildir: bir kez daha denenir
+      try { await Bulut.mesajSil(s.id, x, son()); }
+      catch (h) {
+        if (h.code !== "permission-denied") throw h;
+        await new Promise(r => setTimeout(r, 1200));
+        await Bulut.mesajSil(s.id, x, son());
+      }
+      s.secili = "";
+    } catch (h) {
+      console.warn("Mesaj silinemedi:", h);
+      bildir(m.sosyalHata);
+    }
+    if (acik === s) mesajCiz(true);
+  };
+
+  // ---------- Şikâyet ----------
+  let sikayetlenen = null;
+  al("sikayetAc").onclick = () => {
+    if (!acik) return;
+    sikayetlenen = {id: acik.id, uid: acik.uid};
+    al("sikayetForm").reset();
+    al("sikayetBaslik").textContent = m.sikayetBaslik(ad(acik.uid));
+    al("sikayetNeden").innerHTML = Object.entries(m.sikayetNeden).map(([k, y]) => `<option value="${k}">${y}</option>`).join("");
+    pencereAc(al("sikayet"));
+  };
+  al("sikayetVazgec").onclick = () => al("sikayet").close();
+  al("sikayetForm").onsubmit = async e => {
+    e.preventDefault();
+    const s = sikayetlenen, dugme = al("sikayetGonder");
+    if (!s || dugme.disabled) return;
+    dugme.disabled = true;
+    try {
+      const oldu = await Bulut.sikayetEt(s.id, s.uid, al("sikayetNeden").value, al("sikayetYazi").value.trim());
+      al("sikayet").close();
+      bildir(oldu ? m.sikayetGitti : m.sikayetVar);
+    } catch (h) {
+      console.warn("Şikâyet gönderilemedi:", h);
+      bildir(m.sosyalHata);
+    }
+    dugme.disabled = false;
+  };
+
+  // ---------- Arkadaş sayısı (unvanlar) ----------
+  async function tanisYaz() {
+    if (tanisiyor || !ben()) return;
+    tanisiyor = true;
+    const kim = ben();
+    try {
+      const l = tanis || await Bulut.tanisOku();
+      if (ben() === kim) tanis = l;
+      for (;;) {
+        const c = tanis && tanis.length < EN_COK_DOST && ben() === kim && (dostlar || []).find(c => c.kabul && !tanis.includes(oteki(c)));
+        if (!c) break;
+        const yeni = tanis.concat(oteki(c));
+        await Bulut.tanisYaz(yeni);
+        if (ben() === kim) tanis = yeni;
+      }
+    } catch (e) { console.warn("Arkadaş sayısı yazılamadı:", e); }
+    tanisiyor = false;
+  }
+
   // ---------- Canlı liste ----------
   async function geldi(liste) {
     const once = dostlar;
     dostlar = liste;
+    tanisYaz();
     if (acik && !liste.some(c => c.id === acik.id && c.kabul)) pencere.close(); // arkadaşlık bitti
     rozet();
     ciz();
@@ -297,13 +380,14 @@ const Sosyal = (() => {
   setInterval(() => { if (!document.hidden && panelAcik()) yenile(); }, 65000);
 
   return {
-    geldi, rozet, profileEkle,
+    geldi, rozet, profileEkle, dostSayisi: () => tanis ? tanis.length : 0,
     ac: () => { if (panelAcik()) yenile(); },
     temizle() { // çıkış yapıldı ya da bağlantı bırakıldı
-      dostlar = bulunan = profildeki = null;
+      dostlar = bulunan = profildeki = tanis = sikayetlenen = null;
       kisiler.clear();
       if (pencere.open) pencere.close();
       if (al("ekle").open) al("ekle").close();
+      if (al("sikayet").open) al("sikayet").close();
       al("arkadas").innerHTML = "";
       rozet();
     }

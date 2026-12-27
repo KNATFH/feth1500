@@ -208,9 +208,11 @@ al("grupHepsi").onclick = () => {
 };
 
 const SOSYAL = ["lider", "arkadas", "profil"]; // Sosyal bölümünün sekmeleri
-const SEKMELER = ["dunya", "esya", ...SOSYAL, "ayar"]; // yana kaydırma sırası
+const CANTA = ["esya", "unvan"]; // Envanter bölümünün sekmeleri
+const grubu = ad => SOSYAL.includes(ad) ? "sosyal" : CANTA.includes(ad) ? "esya" : ad;
+const SEKMELER = ["dunya", ...CANTA, ...SOSYAL, "ayar"]; // yana kaydırma sırası
 let sonSosyal = "lider";
-const YAN = ["esya", ...SOSYAL]; // bilgisayarda sağ sütunu paylaşırlar
+const YAN = [...CANTA, ...SOSYAL]; // bilgisayarda sağ sütunu paylaşırlar
 function pencereCiz() {
   document.querySelectorAll(".panel").forEach(p => {
     const ad = p.id.slice(2), yan = YAN.includes(ad);
@@ -219,7 +221,7 @@ function pencereCiz() {
     p.classList.toggle("kapali", kapali);
     const d = p.querySelector(".katla");
     d.setAttribute("aria-expanded", !kapali);
-    d.setAttribute("aria-label", (kapali ? m.ac : m.kapatPencere) + ": " + m[{gorev: "gorevler", harita: "fetih", kasa: "kasalar", ordu: "ordu", esya: "envanter", devlet: "devletBoyutu", lider: "liderlik", arkadas: "arkadaslar", profil: "profil", ayar: "ayarlar"}[ad]]);
+    d.setAttribute("aria-label", (kapali ? m.ac : m.kapatPencere) + ": " + m[{gorev: "gorevler", harita: "fetih", kasa: "kasalar", ordu: "ordu", esya: "envanter", unvan: "unvanlar", devlet: "devletBoyutu", lider: "liderlik", arkadas: "arkadaslar", profil: "profil", ayar: "ayarlar"}[ad]]);
   });
   for (const id of ["canta", "koleksiyon"]) {
     al(id).hidden = gorunum.liste !== id;
@@ -240,14 +242,16 @@ function sekmeAc(ad, geri) {
   if (YAN.includes(ad)) document.body.dataset.yan = ad;
   if (once && !geri) Gecmis.sekme(onceYer, yer());
   const isaretle = (secici, acik) => document.querySelectorAll(secici).forEach(b =>
-    b.setAttribute("aria-current", b.dataset.ac === acik || b.dataset.ac === "sosyal" && SOSYAL.includes(acik)));
-  isaretle("nav button", ad);
-  isaretle(".yanSekme button", veri.yan);
+    b.setAttribute("aria-current", b.dataset.ac === acik));
+  isaretle("nav button", grubu(ad));
+  isaretle(".yanSekme button", grubu(veri.yan));
+  isaretle(".cantaBar button", veri.yan);
   isaretle(".sosyalBar button", sonSosyal);
   if (window.Bulut) {
     profilDegisti();
     liderYukle();
     Sosyal.ac();
+    Unvan.ciz(true);
   }
   if (once !== ad) ana.scrollTop = ad === "dunya" ? anaKayma : 0;
   if (ad === "esya") yeniSayisi = 0;
@@ -274,7 +278,7 @@ function rozetCiz() {
   al("r-esya").textContent = yeniSayisi || "";
   Sosyal.rozet();
 }
-document.querySelectorAll(".yanSekme,.sosyalBar").forEach(b => b.onclick = e => {
+document.querySelectorAll(".yanSekme,.sosyalBar,.cantaBar").forEach(b => b.onclick = e => {
   const ad = e.target.closest("button")?.dataset.ac;
   if (ad) sekmeAc(ad);
 });
@@ -282,7 +286,7 @@ document.querySelector("nav").onclick = e => {
   const ad = e.target.closest("button")?.dataset.ac;
   // Açık pencerenin düğmesine yeniden basmak onu kapatır
   const simdi = document.body.dataset.sekme;
-  if (ad) sekmeAc(simdi === ad || ad === "sosyal" && SOSYAL.includes(simdi) ? "dunya" : ad);
+  if (ad) sekmeAc(grubu(simdi) === ad ? "dunya" : ad);
 };
 document.querySelectorAll(".panel").forEach(p => {
   const ad = p.id.slice(2);

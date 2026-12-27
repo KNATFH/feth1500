@@ -119,5 +119,5 @@ const Devlet = (() => {
     al("devletDolu").style.width = (son ? (o.yuzde - devletler[n]) / (son - devletler[n]) * 100 : 100) + "%";
     al("devletKalan").textContent = kalan();
   }
-  return {ciz, rozet, no, kalan, yeniHesap() { sonNo = -1; }};
+  return {ciz, rozet, no, kalan, cizim, yeniHesap() { sonNo = -1; }};
 })();
