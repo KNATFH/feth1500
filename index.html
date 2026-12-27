@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fetih 1500</title>
-<link rel="stylesheet" href="style.css?v=30">
+<link rel="stylesheet" href="style.css?v=31">
 </head>
 <body data-yan="esya">
 <header>
@@ -24,7 +24,7 @@
 <main>
   <div class="orta">
     <section class="panel" id="p-gorev">
-      <div class="bas"><h2><b data-m="gorevler"></b> <span id="gorevSayi"></span></h2><small id="gorevSure"></small><button class="katla" type="button"></button></div>
+      <div class="bas"><h2><b data-m="gorevler"></b> <span id="gorevSayi"></span></h2><small id="gorevSure"></small><button id="gunlukAc" type="button" data-etiket="gunluk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18v4H3zM5 12h14v9H5zM12 8v13M12 8C9 8 6.500 7 6.500 5S10 2.500 12 8c2-5.500 5.500-5 5.500-3S15 8 12 8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><i id="gunlukNokta" hidden>1</i></button><button class="katla" type="button"></button></div>
       <div class="govde"><ul id="gorevler"><li class="kagit"></li><li class="kagit"></li><li class="kagit"></li></ul><p id="gorevOdul"></p></div>
     </section>
     <section class="panel" id="p-harita">
@@ -132,6 +132,8 @@
   </div>
 </dialog>
 <dialog id="sanslar"><button id="sansKapat" class="carpiDugme" type="button" data-etiket="kapat">✕</button><h2 data-m="sanslar"></h2><p class="not" data-m="birlestirNot"></p><table id="sansTablo"></table></dialog>
+<dialog id="gunluk"><button id="gunlukKapat" class="carpiDugme" type="button" data-etiket="kapat">✕</button><h2 data-m="gunluk"></h2><p class="not" data-m="gunlukNot"></p>
+  <ol id="gunlukListe"></ol><button id="gunlukAl" type="button"></button></dialog>
 <dialog id="devir"><h2 data-m="devirBaslik"></h2><p data-m="devirYazi"></p><p id="devirDurum" class="not" role="status"></p><button id="devirDugme" type="button" ></button></dialog>
 <dialog id="rapor"><h2 data-m="raporBaslik"></h2><p id="raporSure"></p><ul id="raporListe"></ul><small data-m="raporNot"></small><button id="raporKapat" type="button" data-m="raporTamam"></button></dialog>
 <dialog id="kimlik"><form id="kimlikForm" method="dialog">
@@ -182,18 +184,19 @@
 <div id="kutlama" role="status"></div>
 <div id="bildirim" role="status"></div>
 
-<script src="kurallar.js?v=30"></script>
-<script src="dil.js?v=30"></script>
-<script src="cizim.js?v=30"></script>
-<script src="harita.js?v=30"></script>
-<script src="kayit.js?v=30"></script>
-<script src="oyun.js?v=30"></script>
-<script src="devlet.js?v=30"></script>
-<script src="profil.js?v=30"></script>
-<script src="sosyal.js?v=30"></script>
-<script src="gorev.js?v=30"></script>
-<script src="gezinme.js?v=30"></script>
-<script src="basla.js?v=30"></script>
-<script type="module" src="bulut.js?v=30"></script>
+<script src="kurallar.js?v=31"></script>
+<script src="dil.js?v=31"></script>
+<script src="cizim.js?v=31"></script>
+<script src="harita.js?v=31"></script>
+<script src="kayit.js?v=31"></script>
+<script src="oyun.js?v=31"></script>
+<script src="devlet.js?v=31"></script>
+<script src="profil.js?v=31"></script>
+<script src="sosyal.js?v=31"></script>
+<script src="gorev.js?v=31"></script>
+<script src="gunluk.js?v=31"></script>
+<script src="gezinme.js?v=31"></script>
+<script src="basla.js?v=31"></script>
+<script type="module" src="bulut.js?v=31"></script>
 </body>
 </html>

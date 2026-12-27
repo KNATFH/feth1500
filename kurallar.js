@@ -9,7 +9,7 @@ const EN_FAZLA_MS = 8 * 3600000; // oyun kapalıyken en fazla 8 saat işler
 const AKTIF_MS = 300000;       // tek kayıtta en fazla bu kadar açık süre sayılır
 const ARKA_KASA = 2;           // oyun arka plandayken/kapalıyken kasalar 2 kat yavaş
 const EN_COK_KASA = 99;        // envanterde açılmadan durabilen kasa
-const BIRLESTIR = 7;           // kaç kasa 1 Golden Case olur
+const BIRLESTIR = 10;          // kaç kasa 1 Golden Case olur
 const EN_COK_ALTIN_KASA = 99;  // envanterde durabilen Golden Case
 const ARKA_ALTIN = 10;         // altın ise 10 kat yavaş gelir
 const TOHUM_KASA = 3;          // sunucu her 3 kasada bir yeni şans tohumu verir
@@ -29,7 +29,8 @@ const birlikler = [
   ["Zümrüdüanka", 900000000, 77000000], ["Cihan Titanı", 16000000000, 1400000000],
   ["Buz Devi", 3500000000, 300000000], ["Güneş Hükümdarı", 200000000000, 18000000000],
   ["Fırtına Tanrısı", 1e13, 9.2e11], ["Ay Kraliçesi", 2e14, 1.92e13],
-  ["Yıldız Muhafızı", 4e15, 4e14], ["Evren İmparatoru", 8e16, 8.32e15]];
+  ["Yıldız Muhafızı", 4e15, 4e14], ["Evren İmparatoru", 8e16, 8.32e15],
+  ["Kozmos Kâhini", 1.8e16, 1.85e15], ["Zaman Efendisi", 8e17, 8.8e16]];
 const BIRLIK_SIRASI = birlikler.map((_, i) => i)
   .sort((a, b) => birlikler[a][1] - birlikler[b][1]);
 
@@ -72,7 +73,19 @@ const cevirSn = (o, i) => CEVIR[i] * 60 / CAG_GELIR[cagi(o) - 1];
 const cevirAltin = (o, i) => gelir(o) * cevirSn(o, i);
 // Görevler 3 saatte bir yenilenir. Ödül: kasa sayısı ve kaç saniyelik altın
 const GOREV_MS = 3 * 3600000;
-const ODUL_KASA = 15, ODUL_SN = 600;
+const ODUL_KASA = 10, ODUL_SN = 600;
+// Günlük ödül: alındıktan 24 saat sonra sıradaki gelir, 15. günden sonra başa döner.
+// sn: saniyelik kazanç, kasa, altin: Golden Case, mitik ve sonsuz: rasgele eşya
+const GUNLUK_MS = 24 * 3600000;
+const GUNLUK = [["sn", 60], ["kasa", 5], ["sn", 180], ["kasa", 15], ["sn", 300], ["kasa", 30], ["mitik", 3],
+  ["altin", 5], ["sn", 420], ["altin", 7], ["sn", 480], ["altin", 8], ["sn", 600], ["altin", 10], ["sonsuz", 1]];
+// Çıkacak eşyayı bir önceki ödülün sunucudaki alınma anı (ms) belirler, oyuncu seçemez.
+// Mitik gününde 4 Mitik eşyanın 3 farklısı gelir.
+function gunlukEsya(sira, ms) {
+  const x = ms % 99991, tur = GUNLUK[sira][0];
+  return tur === "sonsuz" ? ["9-" + x % 3]
+    : tur === "mitik" ? [0, 1, 2, 3].filter(t => t !== x % 4).map(t => "8-" + t) : [];
+}
 const ULTRA_GUC = 100, ULTRA_ALTIN = 30;
 
 // ---------- Oyunun durumu ----------
@@ -141,10 +154,12 @@ const fethedildi = o => o.yuzde >= 100;
 // Dünya fethedilince ve Age 2'den sonra kasalar daha hızlı düşer
 const kasaSuresi = o => fethedildi(o) || cagi(o) > 1 ? KASA_SN_FETIH : KASA_SN;
 const kasaBoyu = o => kasaSuresi(o) * 1000 * ARKA_KASA;
-// Eşikten sonra kazanç daha dik artar, yoksa pahalı birliklere para yetişmiyor
-const GELIR_ESIK = 1e8, GELIR_USSU_SON = 0.69;
-const gucGeliri = g => g <= GELIR_ESIK ? 7.2 * Math.pow(g, 0.6)
-  : 7.2 * Math.pow(GELIR_ESIK, 0.6) * Math.pow(g / GELIR_ESIK, GELIR_USSU_SON);
+// Eşiklerden sonra kazanç daha dik artar, yoksa pahalı birliklere para yetişmiyor
+// (ikinci eşik Age 2'nin son birlikleri içindir)
+const GELIR_ESIK = 1e8, GELIR_USSU = 0.69, GELIR_ESIK_SON = 1e15, GELIR_USSU_SON = 0.8;
+const ortaGelir = g => 7.2 * Math.pow(GELIR_ESIK, 0.6) * Math.pow(g / GELIR_ESIK, GELIR_USSU);
+const gucGeliri = g => g <= GELIR_ESIK ? 7.2 * Math.pow(g, 0.6) : g <= GELIR_ESIK_SON ? ortaGelir(g)
+  : ortaGelir(GELIR_ESIK_SON) * Math.pow(g / GELIR_ESIK_SON, GELIR_USSU_SON);
 const gelir = o => (120 + gucGeliri(o.guc)) * (1 + o.ab / 100) * CAG_GELIR[cagi(o) - 1];
 const fetihGucu = g => g <= FETIH_ESIK ? Math.pow(g, FETIH_USSU)
   : Math.pow(FETIH_ESIK, FETIH_USSU) * Math.pow(g / FETIH_ESIK, FETIH_USSU_SON);
@@ -154,9 +169,9 @@ const fetihHizi = o => fethedildi(o) ? 0
 // Kasadan çıkacak eşya: sunucunun önceden yazdığı tohum (ms) ve kasanın sırası
 // belirler. Math.random yok, çünkü sonucu sunucu da aynı hesapla denetler.
 const ESIK = [30000, 55000, 75000, 85000, 92000, 96000, 98500, 99500, 99900, 100000];
-// Golden Case: Sonsuz 5 kat, Mitik 4, Efsanevi 3,5; aşağı indikçe artış azalır,
-// ilk üç nadirlik aynı oranda düşer. Aynı eşikler firestore.rules altinAdimi içinde.
-const ESIK_ALTIN = [20900, 38400, 52400, 66400, 78400, 87400, 94400, 97900, 99500, 100000];
+// Golden Case: Kırık ve Eski hiç çıkmaz, payları ötekilere dağıldı; Sonsuz %1, Mitik %4.
+// Aynı eşikler firestore.rules altinAdimi içinde.
+const ESIK_ALTIN = [0, 0, 24000, 46000, 64000, 78000, 88000, 95000, 99000, 100000];
 const sansi = (i, altinMi) => {
   const e = altinMi ? ESIK_ALTIN : ESIK;
   return (e[i] - (i ? e[i - 1] : 0)) / 1000;
@@ -224,3 +239,5 @@ function askerAl(o, alim) {
 // Ekranda paradan üç, güçten iki sıfır atılır. Yalnızca gösterimdir: kayıtlar,
 // fiyatlar ve kurallar eski sayılarla hesaplanır, bu yüzden hiçbir oran değişmez.
 const PARA_BOLEN = 1000, GUC_BOLEN = 100;
+// Age 2'de sayılar katrilyona çıkmasın diye ikisinden de üç sıfır daha atılır
+const birim = d => d && cagi(d) > 1 ? 1000 : 1;

@@ -76,11 +76,11 @@ const Kayit = (() => {
       aktif = Math.max(0, aktif - a);
       return adimlar;
     },
-    // Dönüştürme (c) ve görev ödülü (h) kendi başına bir kayıttır: önce bekleyen
+    // Dönüştürme (c), görev ödülü (h) ve günlük ödül (d) kendi başına bir kayıttır: önce bekleyen
     // hamleler gönderilir, sonra f yeni durumu değiştirir ve kayda eklenecekleri verir
     ozel(tur, f) {
       const adimlar = this.bekleyen() ? this.paketle() : [], {a, b, son} = sure();
-      const y = ilerlet(uc, a, b, [], son), once = y.para, ek = f(y);
+      const y = ilerlet(uc, a, b, [], son), once = y.para, ek = f(y, uc);
       y.maxPara = Math.max(y.maxPara, y.para);
       uc = y;
       aktif = Math.max(0, aktif - a);

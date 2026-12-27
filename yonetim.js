@@ -2,7 +2,7 @@
 // hesabı askıya alır ya da açar ve uyarı gönderir.
 // Kimin açabileceğine bu dosya değil firestore.rules karar verir: yetkisiz bir
 // hesap bu sayfayı açsa da sunucu ona oyuncu kimliklerini vermez.
-import {ayar, AD_ALANI} from "./firebase-ayar.js?v=30";
+import {ayar, AD_ALANI} from "./firebase-ayar.js?v=31";
 
 const SURUM = "https://www.gstatic.com/firebasejs/12.0.0/firebase-";
 const SAYFA = 100;
@@ -93,8 +93,8 @@ function ciz() {
     return `<tr data-uid="${kacis(d.uid)}">
       <td><button type="button" class="kisi"><span class="resim">${resim(d.resim)}</span><b>${kacis(d.isim)}${cagi(d) > 1 ? ` · Age ${cagi(d)}` : ""}</b>${askida(d) ? `<em class="aski">Askıda</em>` : ""}</button></td>
       <td class="hesap">${hesapYazi(d)}</td>
-      <td class="s" data-ad="Güç" title="${ondalik(d.guc / GUC_BOLEN)}">${kisa(d.guc / GUC_BOLEN)}</td>
-      <td class="s" data-ad="Para" title="${ondalik(d.para / PARA_BOLEN)}">${kisa(d.para / PARA_BOLEN)}</td>
+      <td class="s" data-ad="Güç" title="${ondalik(d.guc / GUC_BOLEN / birim(d))}">${kisa(d.guc / GUC_BOLEN / birim(d))}</td>
+      <td class="s" data-ad="Para" title="${ondalik(d.para / PARA_BOLEN / birim(d))}">${kisa(d.para / PARA_BOLEN / birim(d))}</td>
       <td class="s" data-ad="Eşya">${d.esya}/${TOPLAM_ESYA + 1}</td>
       <td class="s" data-ad="Dünya">${yuzde(d.yuzde)}</td>
       <td class="gorulme${acik ? " acik" : ""}" title="${tarih(z)}">${once(z)}</td></tr>`;
@@ -132,8 +132,8 @@ function ayrintiAc(d) {
       ["Son giriş", k && k.giris ? tarih(k.giris.toMillis()) : "Henüz bilinmiyor"],
       ["Son kayıt", tarih(z)], ["Oyuncu kimliği", `<code>${kacis(d.uid)}</code>`]])}
     <h3>Oyun</h3>
-    ${satirlar([["Para", ondalik(d.para / PARA_BOLEN)], ["En yüksek para", ondalik(d.maxPara / PARA_BOLEN)], ["Saniyelik kazanç", ondalik(gelir(d) / PARA_BOLEN)],
-      ["Age", cagi(d)], ["Güç", ondalik(d.guc / GUC_BOLEN)], ["Dünya", yuzde(d.yuzde)], ["Eşya", `${d.esya}/${TOPLAM_ESYA + 1}${d.ultra ? " (Ultra Item var)" : ""}`],
+    ${satirlar([["Para", ondalik(d.para / PARA_BOLEN / birim(d))], ["En yüksek para", ondalik(d.maxPara / PARA_BOLEN / birim(d))], ["Saniyelik kazanç", ondalik(gelir(d) / PARA_BOLEN / birim(d))],
+      ["Age", cagi(d)], ["Güç", ondalik(d.guc / GUC_BOLEN / birim(d))], ["Dünya", yuzde(d.yuzde)], ["Eşya", `${d.esya}/${TOPLAM_ESYA + 1}${d.ultra ? " (Ultra Item var)" : ""}`],
       ["Eşya bonusu", `+%${tam(d.gb)} güç, +%${d.ab.toLocaleString("tr-TR")} altın`],
       ["Bekleyen kasa", tam(d.kasa)], ["Bekleyen Golden Case", tam(d.gk || 0)], ["Açılan kasa", tam(d.acilan)]])}
     <h3>Ordu</h3>${ordu ? `<ul>${ordu}</ul>` : `<p class="soluk">Askeri yok</p>`}

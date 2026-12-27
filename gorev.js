@@ -1,4 +1,5 @@
 // Görev panosu: her 3 saatte bir 9 görevden rasgele 3 tanesi.
+// Dönem başına 1 görev silinip yerine başkası alınabilir.
 // Ödülü ve dönem başına 3 sınırını sunucu denetler; ilerleme bu cihazda sayılır.
 "use strict";
 
@@ -18,7 +19,7 @@ const Gorev = (() => {
   const simge = id => `<svg class="cizim" viewBox="0 0 24 24"><use href="#${id}"/></svg>`;
   let kayit = null, gorevler = [], alan = -1, sonTik = 0, cizilen = [];
 
-  // Aynı oyuncuya aynı dönemde her cihazda aynı üç görev çıkar
+  // Aynı oyuncuya aynı dönemde her cihazda aynı üç görev çıkar; dördüncüsü silinenin yerine gelir
   function sec(uid, gun) {
     let h = 2166136261;
     const zar = () => { // FNV + xorshift
@@ -29,7 +30,13 @@ const Gorev = (() => {
     h = h || 1;
     zar(); zar();
     const adlar = Object.keys(LISTE);
-    return Array.from({length: 3}, () => adlar.splice(Math.floor(zar() * adlar.length), 1)[0]);
+    return Array.from({length: 4}, () => adlar.splice(Math.floor(zar() * adlar.length), 1)[0]);
+  }
+  function gorevKur() {
+    const l = sec(kayit.uid, kayit.gun), yedek = l.pop();
+    if (kayit.sil >= 0) l[kayit.sil] = yedek;
+    gorevler = l;
+    cizilen = [];
   }
   // Dönem ya da hesap değiştiyse yeni görevler
   function hazirla() {
@@ -40,8 +47,7 @@ const Gorev = (() => {
     kayit = null;
     try { kayit = JSON.parse(localStorage.getItem("fetihGorev")); } catch (e) {}
     if (!kayit || kayit.uid !== k.uid || kayit.gun !== gun || !kayit.say) kayit = {uid: k.uid, gun, say: {}};
-    gorevler = sec(k.uid, gun);
-    cizilen = [];
+    gorevKur();
     return true;
   }
   const sakla = () => { try { localStorage.setItem("fetihGorev", JSON.stringify(kayit)); } catch (e) {} };
@@ -79,7 +85,7 @@ const Gorev = (() => {
     }
     gorevler.forEach((ad, i) => {
       const tamam = bitti(ad), aldi = alinan.includes(i), yuzde = Math.floor(Math.min(1, (kayit.say[ad] || 0) / LISTE[ad][0]) * 50) * 2;
-      const anahtar = [dil, ad, tamam, aldi, alan === i, yuzde, sayac(ad)].join();
+      const anahtar = [dil, ad, tamam, aldi, alan === i, yuzde, sayac(ad), kayit.sil >= 0].join();
       if (cizilen[i] === anahtar) return;
       cizilen[i] = anahtar;
       const li = al("gorevler").children[i];
@@ -87,7 +93,8 @@ const Gorev = (() => {
       li.innerHTML = `<span class="kagitResim">${LISTE[ad][1]()}</span><b>${m.gorev[ad]}</b>
         ${aldi ? `<em>${m.gorevAlindi}</em>` : tamam
           ? `<button type="button" data-al="${i}"${alan === i ? " disabled" : ""}>${alan === i ? "…" : m.gorevAl}</button>`
-          : `<span class="kagitAlt"><span class="bar"><i style="width:${yuzde}%"></i></span><small>${sayac(ad)}</small>${LISTE[ad][2] ? `<button type="button" class="git" data-git="${ad}">${m.gorevGit}</button>` : ""}</span>`}`;
+          : `<span class="kagitAlt"><span class="bar"><i style="width:${yuzde}%"></i></span><small>${sayac(ad)}</small>${LISTE[ad][2] ? `<button type="button" class="git" data-git="${ad}">${m.gorevGit}</button>` : ""}</span>`}${aldi || tamam || kayit.sil >= 0 ? ""
+        : `<button type="button" class="gorevSil" data-sil="${i}" aria-label="${m.gorevSil}" title="${m.gorevSil}">✕</button>`}`;
     });
   }
   al("gorevler").onclick = async e => {
@@ -95,6 +102,15 @@ const Gorev = (() => {
     if (!d || duruyor || !o) return;
     if (d.dataset.git) return LISTE[d.dataset.git][2]();
     if (alan >= 0) return;
+    if (d.dataset.sil) {
+      const i = Number(d.dataset.sil);
+      if (!confirm(m.gorevSilSor(m.gorev[gorevler[i]])) || !hazirla() || kayit.sil >= 0) return;
+      kayit.sil = i;
+      gorevKur();
+      sakla();
+      bildir(m.gorevSilindi(m.gorev[gorevler[i]]));
+      return ciz();
+    }
     // Ödül kasaları envantere sığmıyorsa boşa gitmesin
     if (Kayit.canli().kasa + ODUL_KASA > EN_COK_KASA) return bildir(m.gorevYer(ODUL_KASA));
     alan = Number(d.dataset.al);

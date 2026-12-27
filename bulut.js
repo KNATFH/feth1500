@@ -1,6 +1,6 @@
 // Firebase bağlantısı: kimlik, sunucu kaydı, tek oturum ve liderlik sorguları.
 // Kaydı firestore.rules denetler; buradaki hiçbir değer kendiliğinden kabul edilmez.
-import {ayar, AD_ALANI} from "./firebase-ayar.js?v=30";
+import {ayar, AD_ALANI} from "./firebase-ayar.js?v=31";
 
 const SURUM = "https://www.gstatic.com/firebasejs/12.0.0/firebase-";
 const HAMLE_ARASI = 25000;  // hamleler en geç bu kadar sonra gönderilir
@@ -36,7 +36,8 @@ function veri(temel, adim, sira) {
   const y = Object.assign({}, temel, adim.alan, {
     tohum: adim.yenile ? db.serverTimestamp() : temel.tohum,
     zaman: db.serverTimestamp(), sira, tur: adim.tur});
-  if (adim.tur === "x" || adim.tur === "m" && !temel.gt) y.gt = db.serverTimestamp();
+  if (adim.tur === "d") y.gz = db.serverTimestamp();
+  if (adim.tur === "x" || (adim.tur === "m" || adim.tur === "d" && adim.alan.gk) && !temel.gt) y.gt = db.serverTimestamp();
   if (!y.gt) delete y.gk;
   if (!(y.cag > 1)) delete y.cag;
   return y;
@@ -50,7 +51,7 @@ async function sunucudanOku(uid) {
   for (let n = 0; n < 20; n++) {
     const b = await db.getDocFromServer(oyunBelgesi(uid)), d = b.exists() ? b.data() : null;
     // Yazma sürerken sunucu saatleri boş gelir: kesinleşmiş kayıt beklenir
-    if (!d || !b.metadata.hasPendingWrites && d.zaman && d.tohum && d.gt !== null) return d;
+    if (!d || !b.metadata.hasPendingWrites && d.zaman && d.tohum && d.gt !== null && d.gz !== null) return d;
     await bekle(200);
   }
   throw Error("kayıt kesinleşmedi");
@@ -266,7 +267,7 @@ function dinle() {
   dinleme = db.onSnapshot(oyunBelgesi(), {includeMetadataChanges: true}, b => {
     if (!b.exists() || b.metadata.hasPendingWrites || b.metadata.fromCache) return;
     const d = b.data();
-    if (!d.zaman || !d.tohum || d.gt === null || !belge || d.sira < belge.sira) return;
+    if (!d.zaman || !d.tohum || d.gt === null || d.gz === null || !belge || d.sira < belge.sira) return;
     if (d.oturum !== oturum) return devret(d);
     const adi = belge.isim;
     oku(d);
@@ -535,6 +536,24 @@ window.Bulut = {
       y.kasa = Math.min(EN_COK_KASA, y.kasa + ODUL_KASA);
       return {gun, odul};
     });
+  },
+  // Sıradaki günlük ödül ve gelmesine kalan süre (ms); 0 ya da eksi: hazır
+  gunluk: () => belge ? {sira: belge.gn || 0, kalan: belge.gz ? belge.gz.toMillis() + GUNLUK_MS - Kayit.simdi() : 0} : null,
+  async gunlukAl() {
+    await esitle();
+    const g = this.gunluk();
+    if (atildi || !g || g.kalan > 0) return null;
+    const [tur, n] = GUNLUK[g.sira], esyalar = gunlukEsya(g.sira, belge.gz ? Math.floor(belge.gz.toMillis()) : 0);
+    const altin = await ozelGonder("d", (y, once) => {
+      const hiz = gelir(y);
+      if (tur === "sn") y.para += hiz * n;
+      // Ödül kasaları sınırı aşabilir, boşa gitmez
+      if (tur === "kasa") y.kasa = Math.min(y.kasa + n, Math.max(EN_COK_KASA, once.kasa + n));
+      if (tur === "altin") y.gk += n;
+      if (esyalar.length) { y.para += hiz * esyaEkle(y, esyalar); y.acik = esyalar; }
+      return {gn: (g.sira + 1) % GUNLUK.length};
+    });
+    return {sira: g.sira, tur, n, altin, esyalar};
   },
   // ---------- Arkadaşlık ve mesajlar ----------
   async oyuncuOku(uid) {

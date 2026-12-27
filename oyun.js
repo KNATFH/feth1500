@@ -8,11 +8,12 @@ const yaz = n => n < 1e6 ? Math.floor(n).toLocaleString(m.yerel)
 // yuvarlanır ki "param yetiyor" görünüp de alınamayan bir şey olmasın.
 function kusurat(n, yukari) {
   if (n >= 1000) return yaz(yukari ? Math.ceil(n) : n);
-  const h = n >= 100 ? 1 : n >= 0.1 ? 2 : 3, k = 10 ** h, pay = n * k;
+  const h = n >= 100 ? 1 : n >= 0.1 || n <= 0 ? 2 : Math.min(7, 1 - Math.floor(Math.log10(n))), k = 10 ** h, pay = n * k;
   return ((yukari ? Math.ceil(pay - 1e-6) : Math.floor(pay + 1e-6)) / k).toLocaleString(m.yerel, {maximumFractionDigits: h});
 }
-const paraYaz = (n, yukari) => kusurat(n / PARA_BOLEN, yukari);
-const gucYaz = n => kusurat(n / GUC_BOLEN);
+// Her oyuncu herkesin sayısını kendi Age'inin birimiyle görür: tabloda sıra ve oranlar bozulmaz
+const paraYaz = (n, yukari) => kusurat(n / PARA_BOLEN / birim(o), yukari);
+const gucYaz = n => kusurat(n / GUC_BOLEN / birim(o));
 // Trilyondan sonrası: katrilyon, kentilyon... en sonunda 1,23e40
 const buyukYaz = n => {
   const b = Math.floor(Math.log10(n) / 3 + 1e-9), ad = m.buyuk[b - 5];
@@ -815,7 +816,7 @@ al("ac").onclick = () => kasaBaslat();
 al("tekrar").onclick = () => kasaBaslat(altinMi);
 al("altinAc").onclick = () => kasaBaslat(true);
 
-// 7 kasa 1 Golden Case olur; sunucu onaylayınca görünür
+// BIRLESTIR kasa 1 Golden Case olur; sunucu onaylayınca görünür
 al("birlestir").onclick = async () => {
   if (birlesiyor || cekiyor || donen || duruyor || Kayit.canli().kasa < BIRLESTIR) return;
   birlesiyor = true;
@@ -829,7 +830,7 @@ al("birlestir").onclick = async () => {
 };
 function sansCiz() {
   al("sansTablo").innerHTML = `<tr><th>${m.nadirlik}</th><th>${m.normalKasa}</th><th>Golden Case</th></tr>` + nadir.map((n, i) =>
-    `<tr style="--renk:${n[2]}"><td>${m.nadir[i]}</td><td>${oran(n[1])}</td><td>${oran(sansi(i, true))}</td></tr>`).join("");
+    `<tr style="--renk:${n[2]}"><td>${m.nadir[i]}</td><td>${oran(n[1])}</td><td>${sansi(i, true) ? oran(sansi(i, true)) : "–"}</td></tr>`).join("");
 }
 al("sansAc").onclick = () => { sansCiz(); pencereAc(al("sanslar")); };
 al("sansKapat").onclick = () => al("sanslar").close();
