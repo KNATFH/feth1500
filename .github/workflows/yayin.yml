@@ -9,11 +9,7 @@ permissions:
   id-token: write
 jobs:
   yayinla:
-    strategy:
-      fail-fast: false
-      matrix:
-        makine: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, macos-latest]
-    runs-on: ${{ matrix.makine }}
+    runs-on: ${{ vars.MAKINE || 'ubuntu-latest' }}
     timeout-minutes: 10
     environment:
       name: github-pages
@@ -30,9 +26,9 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         if: steps.bak.outputs.gerek == 'evet'
         with:
-          name: site-${{ matrix.makine }}
+          name: github-pages
           path: .
       - uses: actions/deploy-pages@v4
         if: steps.bak.outputs.gerek == 'evet'
         with:
-          artifact_name: site-${{ matrix.makine }}
+          artifact_name: github-pages
