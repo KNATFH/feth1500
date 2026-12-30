@@ -4,7 +4,7 @@
 const kacis = s => String(s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 
 // ---------- Profil resmi ----------
-// 0 herkesin başladığı düz resim, 1-12 birlik portreleri
+// 0 herkesin başladığı düz resim, sonrası birlik portreleri
 const resim = n => n ? Cizim.birlik(n - 1) : `<svg class="cizim" viewBox="0 0 100 100">
   <rect width="100" height="100" fill="#4a423c"/><path d="M50 17c12 0 19 9 19 21 0 7-3 14-7 18v5c0 4 3 6 8 8 12 4 21 10 24 31H6c3-21 12-27 24-31 5-2 8-4 8-8v-5c-4-4-7-11-7-18 0-12 7-21 19-21Z" fill="#a99e92"/></svg>`;
 
@@ -195,7 +195,7 @@ function kayitSec(hesap, misafir) {
 }
 
 // Age 2 ve sonrası ismin yanında küçük bir etiketle görünür
-const cagRozet = d => cagi(d) > 1 ? ` <small class="cagRozet">Age ${cagi(d)}</small>` : "";
+const cagRozet = d => cagi(d) > 1 ? ` <small class="cagRozet c${cagi(d)}">Age ${cagi(d)}</small>` : "";
 // ---------- Profil ----------
 const istatistik = d => [[m.para, paraYaz(d.para)], [m.guc, gucYaz(d.guc)], [m.esya, `${d.esya}/${TOPLAM_ESYA + 1}`]];
 function profilIc(d, benim) {

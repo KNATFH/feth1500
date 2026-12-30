@@ -59,16 +59,21 @@ const Kayit = (() => {
     tohumBitti: () => uc.acilan % TOHUM_KASA + bekle.acik.length >= TOHUM_KASA,
     // Envanter dolu: açılan kasa hemen bildirilir ki yenisi düşebilsin
     dolu: () => canli().kasa + bekle.acik.length >= EN_COK_KASA,
-    // Bekleyen hamleleri en çok iki kayda çevirir: önce süre ve kasalar, sonra askerler
+    // Bekleyen hamleleri kayıtlara çevirir: önce süre ve kasalar, sonra askerler. Özel birliği
+    // olan ordunun her kaydında yalnız bir sekizli değişebilir (firestore.rules ozelAdimi)
     paketle() {
       const {a, b, son} = sure(), {acik, alim} = bekle, asker = alimVar(), adimlar = [];
       let y = ilerlet(uc, a, b, acik, son);
       const yenile = acik.length > 0 && y.acilan % TOHUM_KASA === 0;
       if (acik.length || !asker) adimlar.push({tur: "k", alan: y, yenile});
       if (asker) {
-        if (acik.length) y = ilerlet(y, 0, 0);
-        y = askerAl(y, alim);
-        adimlar.push({tur: "a", alan: y});
+        const ozel = [y.ordu, alim].some(l => l.slice(OZEL_ILK).some(n => n));
+        const parcalar = !ozel ? [alim] : [0, 8, 16].map(b => alim.map((n, i) => i >= b && i < b + 8 ? n : 0)).filter(p => p.some(n => n));
+        for (const p of parcalar) {
+          if (adimlar.length) y = ilerlet(y, 0, 0);
+          y = askerAl(y, p);
+          adimlar.push({tur: "a", alan: y});
+        }
       }
       if (yenile) tohum = null;
       uc = y;

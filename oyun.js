@@ -7,7 +7,9 @@ const yaz = n => n < 1e6 ? Math.floor(n).toLocaleString(m.yerel)
 // Sıfırları atılmış para ve güç. Küçük sayılar ondalıklı yazılır; fiyat yukarı
 // yuvarlanır ki "param yetiyor" görünüp de alınamayan bir şey olmasın.
 function kusurat(n, yukari) {
-  if (n >= 1000) return yaz(yukari ? Math.ceil(n) : n);
+  if (n >= 1000) return yaz(yukari ? Math.ceil(n * (1 - 1e-12)) : n);
+  // Yeni Age'in ilk saniyelerinde sayılar çok küçüktür; sıfırlar kartı taşırmasın
+  if (n > 0 && n < 1e-5) return "<" + (1e-5).toLocaleString(m.yerel, {maximumFractionDigits: 5});
   const h = n >= 100 ? 1 : n >= 0.1 || n <= 0 ? 2 : Math.min(7, 1 - Math.floor(Math.log10(n))), k = 10 ** h, pay = n * k;
   return ((yukari ? Math.ceil(pay - 1e-6) : Math.floor(pay + 1e-6)) / k).toLocaleString(m.yerel, {maximumFractionDigits: h});
 }
@@ -374,7 +376,7 @@ function ciz() {
   Harita.ciz(o.yuzde, cagi(o));
   cagCiz();
   al("para").textContent = paraYaz(o.para);
-  al("gelir").textContent = m.gelir(paraYaz(gelir(o)));
+  al("gelir").textContent = m.gelir(paraYaz(gelir(o))).replace("+<", "<");
   al("guc").textContent = gucYaz(g);
   al("bonus").textContent = (dar.matches ? m.bonusKisa : m.bonus)(oran(o.gb));
   al("altinBonus").textContent = m.bonus(oran(o.ab));
@@ -390,6 +392,14 @@ function ciz() {
     d.children[2].textContent = yaz(o.ordu[i]);
     d.children[3].lastChild.textContent = paraYaz(f, true);
     d.children[4].lastChild.textContent = gucYaz(birlikler[i][2]);
+    const kilitli = !birlikAcik(o, i);
+    d.classList.toggle("ozel", i >= OZEL_ILK);
+    d.classList.toggle("kilitli", kilitli);
+    if (kilitli) { // Age 3 birlikleri: fiyat yerine ne zaman açılacağı yazar
+      d.children[1].textContent = m.birlik[i];
+      d.children[2].textContent = "🔒";
+      d.children[3].lastChild.textContent = m.cagAcilir(OZEL_CAG);
+    }
     d.disabled = !alinir(o, i, n);
     d.style.setProperty("--pay", Math.min(100, o.para / f * 100).toFixed(1) + "%"); // paranın ne kadarı birikti
   });
@@ -409,9 +419,11 @@ function ciz() {
 }
 
 // Haritanın altındaki şerit: sıradaki çağın iki şartı ve geçiş düğmesi
+const cagKat = n => CAG_GELIR[n - 1] / CAG_GELIR[n - 2]; // altın bir önceki Age'e göre kaç kat
 let cizilenCag = "";
 function cagCiz() {
   const c = cagi(o), son = c >= CAG_SON, hazir = cagHazir(o), dunya = fethedildi(o), guc = o.guc >= CAG_GUC;
+  // Güç yalnız Age 2'ye geçerken istenir
   const anahtar = [dil, c, hazir, dunya, guc].join();
   if (anahtar === cizilenCag) return;
   cizilenCag = anahtar;
@@ -421,10 +433,11 @@ function cagCiz() {
     al(id).classList.toggle("tamam", tamam);
   };
   al("cagAd").textContent = "Age " + c;
-  al("cagGuc").hidden = son;
+  al("cagGuc").hidden = c > 1;
   sart("cagGuc", m.cagGuc(gucYaz(CAG_GUC)), guc);
-  sart("cagDunya", son && dunya ? m.cagHazir(c + 1) : m.cagDunya, dunya);
-  al("cagGec").textContent = son ? m.cagYakinda(c + 1) : m.cagGec(c + 1);
+  sart("cagDunya", son && dunya ? m.cagBitti : m.cagDunya, dunya);
+  al("cagGec").hidden = son;
+  al("cagGec").textContent = m.cagGec(c + 1);
   al("cagGec").disabled = !hazir;
   al("cagGec").classList.toggle("hazir", hazir);
 }
@@ -432,7 +445,7 @@ al("cagGec").onclick = () => {
   if (!o || duruyor || !cagHazir(o)) return;
   const n = cagi(o) + 1, liste = (sinif, ad, l) => `<section class="${sinif}"><h3>${ad}</h3><ul>${l.map(x => `<li>${x}</li>`).join("")}</ul></section>`;
   al("cagBaslik").textContent = m.cagSor(n);
-  al("cagIc").innerHTML = liste("kalan", m.cagKalir, m.cagKalan) + liste("giden", m.cagGider, m.cagGiden) + liste("yeni", m.cagGelir, m.cagYeni(CAG_GELIR[n - 1]));
+  al("cagIc").innerHTML = liste("kalan", m.cagKalir, m.cagKalan) + liste("giden", m.cagGider, m.cagGiden) + liste("yeni", m.cagGelir, m.cagYeni(cagKat(n), n === OZEL_CAG ? birlikler.length - OZEL_ILK : 0));
   al("cagTamam").textContent = m.cagGec(n);
   pencereAc(al("cagPencere"));
 };
@@ -450,8 +463,8 @@ al("cagTamam").onclick = async () => {
   liderBellek = {};
   profilDegisti();
   if (!oldu) return bildir(hata);
-  kutla({baslik: m.cagOldu(cagi(o)), alt: m.cagOlduAlt(CAG_GELIR[cagi(o) - 1]), renk: "#ffd23f",
-    resimler: BIRLIK_SIRASI.slice(-10).map(i => Cizim.birlik(i))});
+  kutla({baslik: m.cagOldu(cagi(o)), alt: m.cagOlduAlt(cagKat(cagi(o))), renk: cagi(o) > 2 ? "#5fe36a" : "#ffd23f",
+    resimler: BIRLIK_SIRASI.filter(i => birlikAcik(o, i)).slice(-10).map(i => Cizim.birlik(i))});
 };
 
 let bildirimSaati;

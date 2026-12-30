@@ -135,6 +135,9 @@ main:has(.yan .kapali){--sagEn:52px}
 [data-cag="2"] #dolu,.dunyaPay.cag2 .bar div{background:linear-gradient(90deg,#e0a800,#ffe45c)}
 [data-cag="2"] :is(#dunya b,.tamUst b),.dunyaPay.cag2 p b{color:#ffd84a}
 [data-cag="2"] #baskent{border-color:#ff5a3d}
+/* Age 3 yeşil */
+[data-cag="3"] #dolu,.dunyaPay.cag3 .bar div{background:linear-gradient(90deg,#149a3c,#7df08a)}
+[data-cag="3"] :is(#dunya b,.tamUst b),.dunyaPay.cag3 p b{color:#74ee82}
 #cag{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 12px;flex:none;border-top:1px solid #ffffff14}
 #cagAd{color:var(--altin);font:bold 17px var(--baslik);margin-right:2px}
 #cag span{padding:3px 9px;border-radius:20px;background:#0005;font-size:12.5px;color:var(--soluk);white-space:nowrap}
@@ -152,6 +155,7 @@ main:has(.yan .kapali){--sagEn:52px}
 #cagIc ul{margin:0;padding-left:18px;font-size:14px;line-height:1.5}
 #cagTamam{color:#3a2300;background:linear-gradient(#ffe98a,#f2b21c)}
 .cagRozet{display:inline-block;padding:1px 6px;border-radius:9px;background:#f2b21c;color:#2d1b00;font:bold 11px system-ui,sans-serif;white-space:nowrap;vertical-align:middle}
+.cagRozet.c3{background:#4fd763;color:#04220b}
 .simgeDugme{display:grid;place-items:center;width:34px;height:34px;padding:7px;background:none;box-shadow:none;color:var(--altin);flex:none}
 .simgeDugme svg{width:20px;height:20px}
 .kapali :is(.simgeDugme,#adet){display:none}
@@ -239,6 +243,10 @@ main:has(.yan .kapali){--sagEn:52px}
 #market em{font-style:normal;font-weight:bold;font-size:17px;text-align:right;color:var(--altin)}
 #market small{opacity:.92;white-space:nowrap;font-size:13px}
 #market small:last-child{text-align:right}
+/* Age 3 birlikleri */
+#market .ozel:not(:disabled){box-shadow:inset 0 0 0 1.5px #5fe36a99}
+#market .kilitli small:nth-of-type(1){grid-column:2/4;color:#8fd998}
+#market .kilitli small:nth-of-type(1) .ik,#market .kilitli small:last-child{display:none}
 
 /* Eşyalar */
 .cizim{display:block;margin:0 auto;object-fit:contain;filter:var(--canli)}

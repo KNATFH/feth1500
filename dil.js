@@ -1,6 +1,7 @@
 // Oyundaki bütün yazılar. Varsayılan dil İngilizce.
 "use strict";
 
+const cagEk = n => n + (n === 3 ? "'e" : "'ye"); // Age 2'ye, Age 3'e
 const DILLER = {
   en: {
     yerel: "en-US", diger: "Türkçe", yuzde: s => s + "%",
@@ -11,7 +12,8 @@ const DILLER = {
       "Drum", "Compass", "Scroll", "Potion", "Key", "Lantern"],
     birlik: ["Infantry", "Archer", "Cavalry", "Cannon", "Knight", "War Elephant", "Navy", "Dragon",
       "Janissary", "Great Bombard", "Phoenix", "World Titan", "Frost Giant", "Sun Sovereign", "Storm God", "Moon Queen",
-      "Star Guardian", "Universe Emperor", "Cosmos Oracle", "Lord of Time"],
+      "Star Guardian", "Universe Emperor", "Cosmos Oracle", "Lord of Time",
+      "Steel Tank", "Steel Helicopter", "Steel Jet", "Steel Missile"],
     devlet: ["Family", "Lineage", "Clan", "Tribe", "Village", "Principality", "Small City", "Big City",
       "City-State", "State", "Nation-State", "Kingdom", "Empire"],
     tumBoyutlar: "All sizes", devletBoyutu: "State size", simdi: "Now", devletSon: "The whole world is yours.",
@@ -45,13 +47,13 @@ const DILLER = {
     unvanlar: "Titles", unvanKullanilan: "Title in use", unvanYok: "None yet", unvanKullan: "Use", unvanSecili: "In use", unvanKaldir: "Remove",
     unvanAcik: "Unlocked", unvanKilitli: "Locked", unvanBos: "Your first title is on its way.", unvanYeni: ad => `🎖️ New title: ${ad}!`, unvanCok: n => `🎖️ You unlocked ${n} titles!`,
     unvanNot: [s => `Own ${s} of the world.`, s => `Open ${s} cases, Golden Cases included.`, s => `Have ${s} of any one unit.`,
-      s => s === "1" ? "Make your first friend." : `Make ${s} friends.`, () => "Reach Age 2.", () => "Get the Ultra Item."],
+      s => s === "1" ? "Make your first friend." : `Make ${s} friends.`, s => `Reach Age ${Number(s) + 1}.`, () => "Get the Ultra Item."],
     askida: "Your account has been suspended for a while.", uyariBekle: n => `OK (${n})`, uyariTamam: "OK",
-    cagGuc: n => `${n} power`, cagDunya: "100% of the world", cagGec: n => `Enter Age ${n}`, cagYakinda: n => `Age ${n} is coming soon`,
-    cagHazir: n => `You're ready for Age ${n}. It's coming soon!`, cagSor: n => `Ready for Age ${n}?`,
+    cagGuc: n => `${n} power`, cagDunya: "100% of the world", cagGec: n => `Enter Age ${n}`, cagAcilir: n => `Unlocks in Age ${n}`,
+    cagBitti: "You conquered the world in every age!", cagSor: n => `Ready for Age ${n}?`,
     cagGider: "Starts over", cagKalir: "You keep", cagGelir: "You gain",
     cagGiden: ["Army", "Gold and power", "World conquest"], cagKalan: ["All your items and their bonuses", "All cases and Golden Cases", "Your profile and your gold record"],
-    cagYeni: g => [`Gold comes in ${g}x faster`],
+    cagYeni: (g, b) => [`Gold comes in ${g}x faster`].concat(b ? `${b} special modern units` : []),
     cagDonus: "You can't go back to the previous age.", cagOldu: n => `Welcome to Age ${n}!`, cagOlduAlt: g => `Gold now comes in ${g}x faster`,
     cagOlmadi: "The conditions aren't complete yet.",
     dunya: y => `You own <b>${y}</b> of the world`,
@@ -188,13 +190,13 @@ const DILLER = {
     unvanlar: "Titles", unvanKullanilan: "Kullandığın title", unvanYok: "Henüz yok", unvanKullan: "Kullan", unvanSecili: "Kullanılıyor", unvanKaldir: "Kaldır",
     unvanAcik: "Açık", unvanKilitli: "Kilitli", unvanBos: "İlk title'ın birazdan geliyor.", unvanYeni: ad => `🎖️ Yeni title: ${ad}!`, unvanCok: n => `🎖️ ${n} title açtın!`,
     unvanNot: [s => `Dünyanın ${s} kadarına sahip ol.`, s => `${s} kasa aç, Golden Case de sayılır.`, s => `Herhangi bir birlikten ${s} tane al.`,
-      s => s === "1" ? "İlk arkadaşını edin." : `${s} arkadaş edin.`, () => "Age 2'ye geç.", () => "Ultra Item'ı kazan."],
+      s => s === "1" ? "İlk arkadaşını edin." : `${s} arkadaş edin.`, s => `Age ${cagEk(Number(s) + 1)} geç.`, () => "Ultra Item'ı kazan."],
     askida: "Hesabınız bir süreliğine askıya alındı.", uyariBekle: n => `Tamam (${n})`, uyariTamam: "Tamam",
-    cagGuc: n => `${n} güç`, cagDunya: "Dünyanın %100'ü", cagGec: n => `Age ${n}'ye geç`, cagYakinda: n => `Age ${n} yakında`,
-    cagHazir: n => `Age ${n} için hazırsın. Yakında geliyor!`, cagSor: n => `Age ${n}'ye geçilsin mi?`,
+    cagGuc: n => `${n} güç`, cagDunya: "Dünyanın %100'ü", cagGec: n => `Age ${cagEk(n)} geç`, cagAcilir: n => `Age ${n}'te açılır`,
+    cagBitti: "Bütün çağlarda dünyayı fethettin!", cagSor: n => `Age ${cagEk(n)} geçilsin mi?`,
     cagGider: "Sıfırlanacak", cagKalir: "Sende kalacak", cagGelir: "Kazanacakların",
     cagGiden: ["Birliklerin", "Paran ve gücün", "Dünya fethin"], cagKalan: ["Bütün eşyaların ve bonusları", "Bütün kasaların ve Golden Case'lerin", "Profilin ve en yüksek para rekorun"],
-    cagYeni: g => [`${g} kat para`],
+    cagYeni: (g, b) => [`${g} kat para`].concat(b ? `${b} özel modern birlik` : []),
     cagDonus: "Önceki çağa geri dönülemez.", cagOldu: n => `Age ${n} başladı!`, cagOlduAlt: g => `Altın artık ${g} kat hızlı geliyor`,
     cagOlmadi: "Şartlar henüz tamam değil.",
     dunya: y => `Dünyanın <b>${y}</b> kadarı senin`,

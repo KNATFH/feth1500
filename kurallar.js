@@ -30,17 +30,22 @@ const birlikler = [
   ["Buz Devi", 3500000000, 300000000], ["Güneş Hükümdarı", 200000000000, 18000000000],
   ["Fırtına Tanrısı", 1e13, 9.2e11], ["Ay Kraliçesi", 2e14, 1.92e13],
   ["Yıldız Muhafızı", 4e15, 4e14], ["Evren İmparatoru", 8e16, 8.32e15],
-  ["Kozmos Kâhini", 1.8e16, 1.85e15], ["Zaman Efendisi", 8e17, 8.8e16]];
+  ["Kozmos Kâhini", 1.8e16, 1.85e15], ["Zaman Efendisi", 8e17, 8.8e16],
+  // Buradan sonrası yalnız Age 3'te alınır (OZEL_ILK)
+  ["Çelik Tank", 1e19, 1.15e18], ["Çelik Helikopter", 1.2e20, 1.42e19],
+  ["Çelik Jet", 1.2e21, 1.47e20], ["Çelik Füze", 1.2e22, 1.5e21]];
+const OZEL_ILK = 20, OZEL_CAG = 3; // kayıttaki ordu listesi, özel birlik yoksa 20 uzunluktadır
 const BIRLIK_SIRASI = birlikler.map((_, i) => i)
   .sort((a, b) => birlikler[a][1] - birlikler[b][1]);
 
 // Çağlar (Age). Güç ve dünya şartı tamamlanınca oyuncu isterse bir sonrakine
 // geçer: ordu, para ve fetih sıfırlanır, eşyalar ve kasalar kalır. Yeni çağda
 // altın çok daha hızlı gelir ama aynı güçle dünya daha yavaş fethedilir.
-const CAG_SON = 2;
-const CAG_GUC = 8e12;
-const CAG_GELIR = [1, 20], CAG_FETIH = [1, 0.3];
+const CAG_SON = 3;
+const CAG_GUC = 8e12; // yalnız Age 2'ye geçerken istenir; Age 3 için dünyanın %100'ü yeter
+const CAG_GELIR = [1, 20, 100], CAG_FETIH = [1, 0.3, 0.11];
 const cagi = o => o.cag || 1;
+const birlikAcik = (o, i) => i < OZEL_ILK || cagi(o) >= OZEL_CAG;
 
 // Devlet boyutları: dünyanın yüzde kaçında başlar (adları dil.js, çizimleri devlet.js)
 const devletler = [0.001, 0.1, 1, 3, 8, 13, 20, 30, 40, 50, 70, 85, 100];
@@ -67,9 +72,9 @@ const TOPLAM_ESYA = nadir.reduce((t, _, i) => t + turSayisi(i), 0);
 // Bir nadirliğin her eşyasından 2 ya da daha çok olunca her birinden 1 tanesi
 // gider, karşılığında kaç dakikalık altın kazancı gelir
 const CEVIR = [3, 5, 7, 11, 14, 18, 24, 48, 120, 300];
-// Age çarpanı sayılmaz: aynı güçte her Age'de aynı altın gelir, yoksa Age 1'den
-// kalan eşyalar Age 2'nin başında aşırı para verirdi
-const cevirSn = (o, i) => CEVIR[i] * 60 / CAG_GELIR[cagi(o) - 1];
+// Age 2'den sonra süre 20'ye bölünür, yoksa önceki Age'den kalan eşyalar yeni
+// Age'in başında aşırı para verirdi
+const cevirSn = (o, i) => CEVIR[i] * 60 / (cagi(o) > 1 ? 20 : 1);
 const cevirAltin = (o, i) => gelir(o) * cevirSn(o, i);
 // Görevler 3 saatte bir yenilenir. Ödül: kasa sayısı ve kaç saniyelik altın
 const GOREV_MS = 3 * 3600000;
@@ -104,7 +109,7 @@ function yeniOyun(son) {
 }
 
 // Yeni çağa geçiş: yalnız ordu, para, güç ve fetih başa döner
-const cagHazir = o => cagi(o) < CAG_SON && fethedildi(o) && o.guc >= CAG_GUC;
+const cagHazir = o => cagi(o) < CAG_SON && fethedildi(o) && (cagi(o) > 1 || o.guc >= CAG_GUC);
 function cagAtla(o) {
   const {para, ordu, ham, harc, yuzde} = yeniOyun(0);
   return {para, ordu, ham, harc, yuzde, guc: ham * (1 + o.gb / 100), cag: cagi(o) + 1};
@@ -137,8 +142,9 @@ function birlikEkle(o) {
 const fiyat = (o, i) => birlikler[i][1] * Math.pow(1.07, o.ordu[i]);
 // n tanesinin toplam fiyatı ve paranın en çok kaç tanesine yettiği
 const topluFiyat = (o, i, n) => fiyat(o, i) * (Math.pow(1.07, n) - 1) / 0.07;
-const alinir = (o, i, n) => topluFiyat(o, i, n) * (1 + 1e-9) + 0.01 <= o.para;
+const alinir = (o, i, n) => birlikAcik(o, i) && topluFiyat(o, i, n) * (1 + 1e-9) + 0.01 <= o.para;
 function enCok(o, i) {
+  if (!birlikAcik(o, i)) return 0;
   let n = Math.max(0, Math.floor(Math.log1p(o.para * 0.07 / fiyat(o, i)) / Math.log(1.07)));
   while (n > 0 && !alinir(o, i, n)) n--;
   return n;
@@ -151,7 +157,7 @@ const cevrilir = (o, i) => cevirSayisi(o, i) === turSayisi(i);
 const cevirHakki = (o, i) => Math.min(...esyaAdlari(i).map(k => o.kol[k] || 0)) - 1;
 const gorevNo = ms => Math.floor(ms / GOREV_MS); // kaçıncı 3 saatlik dönem
 const fethedildi = o => o.yuzde >= 100;
-// Dünya fethedilince ve Age 2'den sonra kasalar daha hızlı düşer
+// Dünya fethedilince ve Age 2'den itibaren kasalar daha hızlı düşer
 const kasaSuresi = o => fethedildi(o) || cagi(o) > 1 ? KASA_SN_FETIH : KASA_SN;
 const kasaBoyu = o => kasaSuresi(o) * 1000 * ARKA_KASA;
 // Eşiklerden sonra kazanç daha dik artar, yoksa pahalı birliklere para yetişmiyor
@@ -239,5 +245,7 @@ function askerAl(o, alim) {
 // Ekranda paradan üç, güçten iki sıfır atılır. Yalnızca gösterimdir: kayıtlar,
 // fiyatlar ve kurallar eski sayılarla hesaplanır, bu yüzden hiçbir oran değişmez.
 const PARA_BOLEN = 1000, GUC_BOLEN = 100;
-// Age 2'de sayılar katrilyona çıkmasın diye ikisinden de üç sıfır daha atılır
-const birim = d => d && cagi(d) > 1 ? 1000 : 1;
+// Sonraki Age'lerde sayılar katrilyona çıkmasın diye ikisinden de sıfır atılmaya
+// devam eder: Age 2'de üç, Age 3'te dokuz sıfır daha
+const CAG_BIRIM = [1, 1e3, 1e9];
+const birim = d => d ? CAG_BIRIM[cagi(d) - 1] : 1;

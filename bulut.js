@@ -1,6 +1,6 @@
 // Firebase bağlantısı: kimlik, sunucu kaydı, tek oturum ve liderlik sorguları.
 // Kaydı firestore.rules denetler; buradaki hiçbir değer kendiliğinden kabul edilmez.
-import {ayar, AD_ALANI} from "./firebase-ayar.js?v=32";
+import {ayar, AD_ALANI} from "./firebase-ayar.js?v=33";
 
 const SURUM = "https://www.gstatic.com/firebasejs/12.0.0/firebase-";
 const HAMLE_ARASI = 25000;  // hamleler en geç bu kadar sonra gönderilir
@@ -26,6 +26,7 @@ const durumAl = d => { // sunucu kaydından oyunun durumu
   const y = {};
   for (const k of Object.keys(yeniOyun(0))) y[k] = d[k];
   y.gk = d.gk || 0; // hiç birleştirmemiş oyuncunun kaydında yoktur
+  y.ordu = birlikler.map((_, i) => d.ordu[i] || 0);
   y.cag = cagi(d);  // Age 1'de kayıtta yoktur
   return y;
 };
@@ -40,6 +41,8 @@ function veri(temel, adim, sira) {
   if (adim.tur === "x" || (adim.tur === "m" || adim.tur === "d" && adim.alan.gk) && !temel.gt) y.gt = db.serverTimestamp();
   if (!y.gt) delete y.gk;
   if (!(y.cag > 1)) delete y.cag;
+  // Özel birlik alınmadıkça listede yerleri de yoktur
+  if (y.ordu.slice(OZEL_ILK).every(n => !n)) y.ordu = y.ordu.slice(0, OZEL_ILK);
   return y;
 }
 
@@ -222,7 +225,7 @@ async function baglan() {
     await db.setDoc(oyunBelgesi(), veri(d, {tur: "g", alan: {oturum}}, d.sira + 1));
     d = await sunucudanOku();
   }
-  if (d.ordu.length < birlikler.length) { // yeni birliklerden önceki kayıt
+  if (d.ordu.length < OZEL_ILK) { // yeni birliklerden önceki kayıt
     await db.setDoc(oyunBelgesi(), veri(d, {tur: "a", alan: birlikEkle(durumAl(d))}, d.sira + 1));
     d = await sunucudanOku();
   }
@@ -492,7 +495,7 @@ window.Bulut = {
     await adimEkle("s", yeniOyun(Math.max(belge.son, Kayit.simdi())), {yenile: true});
     Kayit.kur(durumAl(belge), belge.tohum.toMillis());
   },
-  // Age 2: şartlar sunucudaki kayıtta da tamamsa geçer, yoksa false
+  // Sonraki Age: şartlar sunucudaki kayıtta da tamamsa geçer, yoksa false
   async cagAtla() {
     await esitle();
     if (atildi || !belge || !cagHazir(durumAl(belge))) return false;
