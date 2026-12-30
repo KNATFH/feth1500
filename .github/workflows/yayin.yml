@@ -1,0 +1,38 @@
+name: Siteyi yayinla
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  yayinla:
+    strategy:
+      fail-fast: false
+      matrix:
+        makine: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, macos-latest]
+    runs-on: ${{ matrix.makine }}
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - name: Baska makine yayinladi mi
+        id: bak
+        shell: bash
+        run: |
+          curl -s "https://knatfh.github.io/feth1500/index.html?t=$RANDOM" | tr -d '\r' > canli.txt
+          tr -d '\r' < index.html > yeni.txt
+          if cmp -s canli.txt yeni.txt; then echo "gerek=hayir" >> "$GITHUB_OUTPUT"; else echo "gerek=evet" >> "$GITHUB_OUTPUT"; fi
+          rm canli.txt yeni.txt
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.bak.outputs.gerek == 'evet'
+        with:
+          name: site-${{ matrix.makine }}
+          path: .
+      - uses: actions/deploy-pages@v4
+        if: steps.bak.outputs.gerek == 'evet'
+        with:
+          artifact_name: site-${{ matrix.makine }}
