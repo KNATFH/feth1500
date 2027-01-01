@@ -55,7 +55,7 @@ const Gunluk = (() => {
         p.close();
         kutla({baslik: m.gunluk + " · " + m.gunlukGun(s.sira + 1), renk: renk(x) || undefined,
           alt: esyalar.length ? "+ " + esyalar.map(([i, t]) => m.nadir[i] + " " + m.tur[t]).join(", ")
-            : s.tur === "sn" ? m.ekAltin(paraYaz(s.altin)) : "+" + yazi(x),
+            : s.tur === "sn" ? kazancYaz(s) : "+" + yazi(x),
           resimler: esyalar.length ? esyalar.map(([i, t]) => Cizim.kucuk(i, t)) : [resim(x), resim(x), resim(x)]});
       }
     } catch (e) { if (!atildi) bildir(m.kayitHata); }

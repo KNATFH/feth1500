@@ -9,9 +9,9 @@ const Unvan = (() => {
     {ad: n => ["Beginner Finder", "Case Finder", "Professional Finder", "Experienced Finder", "Master Finder", "Empire of Case", "God's Finder"][n - 1],
       sinir: [10, 100, 250, 500, 1000, 5000, 10000], simge: () => ik("canta"), sayi: k => k.acilan + (k.ga || 0)},
     {ad: n => ["Starting Army", "Advanced Army", "Royal Army", "Imperial Army"][n - 1],
-      sinir: [25, 100, 250, 500], simge: () => ik("guc"), sayi: k => Math.max(...k.ordu)},
+      sinir: [25, 100, 250, 500], simge: () => ik("guc"), sayi: k => Math.max(...k.ordu, ...(k.el || []))},
     {ad: n => n > 4 ? "Insanely Outgoing" : "Outgoing " + n, sinir: [1, 5, 10, 25, 99], simge: () => ik("sosyal"), sayi: () => Sosyal.dostSayisi()},
-    {ad: n => ["Second Age", "Third Age"][n - 1], sinir: [1, 2], simge: () => ik("dunya"), sayi: k => cagi(k) - 1},
+    {ad: n => ["Second Age", "Third Age", "Fourth Age"][n - 1], sinir: [1, 2, 3], simge: () => ik("dunya"), sayi: k => cagi(k) - 1},
     {ad: () => "THE ULTRA", sinir: [1], simge: () => Cizim.ultra(), sayi: k => k.ultra ? 1 : 0}];
   const BOS = TURLER.map(() => 0);
   const ik = ad => `<svg class="ik"><use href="#ik-${ad}"/></svg>`;
@@ -67,7 +67,7 @@ const Unvan = (() => {
   function ciz(zorla) {
     const k = Bulut.kisi();
     if (!k || !o || al("p-unvan").offsetParent === null) return;
-    const canli = Object.assign({}, k, {yuzde: o.yuzde, acilan: o.acilan, ordu: o.ordu, ultra: o.ultra, cag: o.cag});
+    const canli = Object.assign({}, k, {yuzde: o.yuzde, acilan: o.acilan, ordu: o.ordu, el: o.el, ultra: o.ultra, cag: o.cag});
     const sayilar = TURLER.map(t => t.sayi(canli));
     const iz = JSON.stringify([dil, k.ut, k.un, sayilar.map((n, i) => sayiYaz(i, n))]);
     if (!zorla && iz === cizilen) return;

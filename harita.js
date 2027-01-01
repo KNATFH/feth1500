@@ -77,7 +77,8 @@ const Harita = (() => {
   // [yeni alınan sınır, bizim, kara, kara (dama), başkent halkası]
   const RENK = [["#ff6a3d", "#e02a24", "#b39a62", "#a58c56", "#ffe27a"],
     ["#fff29a", "#ffc814", "#6f7d5c", "#667353", "#ff5a3d"],
-    ["#c4ffa0", "#1fc24a", "#a08a72", "#947e68", "#ffe27a"]];
+    ["#c4ffa0", "#1fc24a", "#a08a72", "#947e68", "#ffe27a"],
+    ["#b9ecff", "#2b7bff", "#b39a62", "#a58c56", "#ffe27a"]];
   const gorunumler = [];
   let sonYuzde = 0, sonCag = 1;
 

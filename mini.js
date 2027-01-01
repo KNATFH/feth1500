@@ -400,9 +400,9 @@ const Mini = (() => {
     al("miniDugme").disabled = true; // son anda basılan parmak sonucu kapatmasın
     setTimeout(() => { al("miniDugme").disabled = false; }, 700);
     try {
-      const altin = await Bulut.miniAl(d, g, sn);
-      sonuc = {ad, sn, altin};
-      al("miniYazi").textContent = sn ? m.ekAltin(paraYaz(altin)) : "";
+      const k = await Bulut.miniAl(d, g, sn);
+      sonuc = {ad, sn, k};
+      al("miniYazi").textContent = sn ? kazancYaz(k) : "";
       guncelle();
       if (!p.open) goster();
     } catch (e) {
@@ -417,7 +417,7 @@ const Mini = (() => {
     sonuc = null;
     if (!s || atildi) return;
     if (!s.sn) return bildir(m.miniSifir);
-    kutla({baslik: m.miniAd[s.ad] + " · " + m.miniDk(dk(s.sn)), alt: m.ekAltin(paraYaz(s.altin)), resimler: [RESIM[s.ad], RESIM[s.ad], RESIM[s.ad]]});
+    kutla({baslik: m.miniAd[s.ad] + " · " + m.miniDk(dk(s.sn)), alt: kazancYaz(s.k), resimler: [RESIM[s.ad], RESIM[s.ad], RESIM[s.ad]]});
   }
   p.addEventListener("close", () => {
     clearTimeout(saat);

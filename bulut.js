@@ -1,6 +1,6 @@
 // Firebase bağlantısı: kimlik, sunucu kaydı, tek oturum ve liderlik sorguları.
 // Kaydı firestore.rules denetler; buradaki hiçbir değer kendiliğinden kabul edilmez.
-import {ayar, AD_ALANI} from "./firebase-ayar.js?v=35";
+import {ayar, AD_ALANI} from "./firebase-ayar.js?v=36";
 
 const SURUM = "https://www.gstatic.com/firebasejs/12.0.0/firebase-";
 const HAMLE_ARASI = 25000;  // hamleler en geç bu kadar sonra gönderilir
@@ -28,6 +28,8 @@ const durumAl = d => { // sunucu kaydından oyunun durumu
   y.gk = d.gk || 0; // hiç birleştirmemiş oyuncunun kaydında yoktur
   y.ordu = birlikler.map((_, i) => d.ordu[i] || 0);
   y.cag = cagi(d);  // Age 1'de kayıtta yoktur
+  y.el = d.el || elmaslar.map(() => 0); // Diamond alanları ilk Diamond birliğine kadar yoktur
+  for (const k of ["et", "es", "ev"]) y[k] = d[k] || 0;
   return y;
 };
 
@@ -42,8 +44,11 @@ function veri(temel, adim, sira) {
   if (adim.tur === "x" || (adim.tur === "m" || adim.tur === "d" && adim.alan.gk) && !temel.gt) y.gt = db.serverTimestamp();
   if (!y.gt) delete y.gk;
   if (!(y.cag > 1)) delete y.cag;
-  // Özel birlik alınmadıkça listede yerleri de yoktur
-  if (y.ordu.slice(OZEL_ILK).every(n => !n)) y.ordu = y.ordu.slice(0, OZEL_ILK);
+  if (!(y.el && y.el[0])) for (const k of ["el", "et", "es", "ev"]) delete y[k];
+  // Özel birlik alınmadıkça listede yerleri de yoktur. Diamond'ı olanın ordusu ilk asker
+  // alımında 24'e uzar ve öyle kalır; başka adımlar listenin boyuna dokunamaz
+  const uzun = adim.tur === "a" ? !!temel.el : !"su".includes(adim.tur) && !!temel.ordu && temel.ordu.length > OZEL_ILK;
+  if (!uzun && y.ordu.slice(OZEL_ILK).every(n => !n)) y.ordu = y.ordu.slice(0, OZEL_ILK);
   return y;
 }
 
@@ -145,7 +150,7 @@ const adimEkle = (tur, alan, ek) => new Promise((tamam, hata) => {
   isle();
 });
 
-// Kayit.ozel adımlarını gönderir; sunucu onaylayınca kazanılan altını verir
+// Kayit.ozel adımlarını gönderir; sunucu onaylayınca kazanılanı verir: {altin, elmas}
 function ozelGonder(tur, f) {
   clearTimeout(istek);
   istek = null;
@@ -512,7 +517,7 @@ window.Bulut = {
   cevir: i => ozelGonder("c", y => {
     y.kol = Object.assign({}, y.kol);
     esyaAdlari(i).forEach(k => { y.kol[k]--; });
-    y.para += cevirAltin(y, i);
+    kazandir(y, cevirSn(y, i));
     y.acik = [i];
   }),
   // n kez BIRLESTIR kasa verip n Golden Case alır
@@ -526,23 +531,20 @@ window.Bulut = {
     if (atildi || !belge || !belge.gt || !(belge.gk > 0)) return null;
     const [i, t] = altinCikan(Math.floor(belge.gt.toMillis())), k = i + "-" + t;
     const vardi = !!belge.kol[k], ultra = belge.ultra;
-    let altin = 0;
-    await ozelGonder("x", y => {
-      const hiz = gelir(y);
-      altin = hiz * esyaEkle(y, [k]);
-      y.para += altin;
+    const k2 = await ozelGonder("x", (y, once) => {
+      kazandir(y, esyaEkle(y, [k]), once);
       y.gk--;
       y.acik = [k];
       return {ga: (belge.ga || 0) + 1};
     });
-    return {i, t, n: belge.kol[k], altin: vardi ? Math.floor(altin) : 0, ultra: belge.ultra && !ultra};
+    return {i, t, n: belge.kol[k], altin: vardi ? Math.floor(k2.altin) : 0, elmas: k2.elmas, ultra: belge.ultra && !ultra};
   },
   // Bu dönemde ödülü alınan görevlerin yerleri
   alinan: gun => belge && belge.gun === gun ? belge.odul : [],
   odulAl(gun, yer) {
     const odul = this.alinan(gun).concat(yer);
     return ozelGonder("h", y => {
-      y.para += gelir(y) * ODUL_SN;
+      kazandir(y, ODUL_SN);
       y.kasa = Math.min(EN_COK_KASA, y.kasa + ODUL_KASA);
       return {gun, odul};
     });
@@ -559,7 +561,7 @@ window.Bulut = {
   miniAl(d, oyun, sn) {
     const mo = (d.bas ? belge.mo : d.liste).concat(oyun);
     return ozelGonder("o", y => {
-      y.para += gelir(y) * sn;
+      kazandir(y, sn);
       y.acik = [oyun, sn];
       return {mo};
     });
@@ -571,16 +573,15 @@ window.Bulut = {
     const g = this.gunluk();
     if (atildi || !g || g.kalan > 0) return null;
     const [tur, n] = GUNLUK[g.sira], esyalar = gunlukEsya(g.sira, belge.gz ? Math.floor(belge.gz.toMillis()) : 0);
-    const altin = await ozelGonder("d", (y, once) => {
-      const hiz = gelir(y);
-      if (tur === "sn") y.para += hiz * n;
+    const k = await ozelGonder("d", (y, once) => {
+      if (tur === "sn") kazandir(y, n);
       // Ödül kasaları sınırı aşabilir, boşa gitmez
       if (tur === "kasa") y.kasa = Math.min(y.kasa + n, Math.max(EN_COK_KASA, once.kasa + n));
       if (tur === "altin") y.gk += n;
-      if (esyalar.length) { y.para += hiz * esyaEkle(y, esyalar); y.acik = esyalar; }
+      if (esyalar.length) { kazandir(y, esyaEkle(y, esyalar), once); y.acik = esyalar; }
       return {gn: (g.sira + 1) % GUNLUK.length};
     });
-    return {sira: g.sira, tur, n, altin, esyalar};
+    return Object.assign({sira: g.sira, tur, n, esyalar}, k);
   },
   // ---------- Arkadaşlık ve mesajlar ----------
   async oyuncuOku(uid) {

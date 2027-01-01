@@ -82,7 +82,7 @@ const Devlet = (() => {
   const rozet = y => `<div class="devletRozet">${cizim(no(y))}<span><small>${m.devletBoyutu}</small><b>${m.devlet[no(y)]}</b><small>${aralik(no(y))}</small></span></div>`;
   const kalan = () => {
     const n = no(o.yuzde), hedef = devletler[n + 1];
-    return hedef ? m.devletKalan(m.devlet[n + 1], oran(Math.max(0.001, hedef - o.yuzde)), sureYaz((hedef - o.yuzde) / fetihHizi(o))) : m.devletSon;
+    return hedef && !fetihHizi(o) ? m.elmasLazim(m.elBirlik[0]) : hedef ? m.devletKalan(m.devlet[n + 1], oran(Math.max(0.001, hedef - o.yuzde)), sureYaz((hedef - o.yuzde) / fetihHizi(o))) : m.devletSon;
   };
 
   // ---------- Pencere ----------

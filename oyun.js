@@ -16,6 +16,10 @@ function kusurat(n, yukari) {
 // Her oyuncu herkesin sayısını kendi Age'inin birimiyle görür: tabloda sıra ve oranlar bozulmaz
 const paraYaz = (n, yukari) => kusurat(n / PARA_BOLEN / birim(o), yukari);
 const gucYaz = n => kusurat(n / GUC_BOLEN / birim(o));
+// Diamond'dan sıfır atılmaz. kazancYaz: altın ve varsa Diamond; kazancSn: sn saniyelik kazanç
+const elmasYaz = (n, yukari) => kusurat(n, yukari);
+const kazancYaz = k => [k.altin >= 1 && m.ekAltin(paraYaz(k.altin)), k.elmas > 0 && m.ekElmas(elmasYaz(k.elmas))].filter(Boolean).join(" · ");
+const kazancSn = sn => ({altin: gelir(o) * sn, elmas: elmasGelir(o) * sn});
 // Trilyondan sonrası: katrilyon, kentilyon... en sonunda 1,23e40
 const buyukYaz = n => {
   const b = Math.floor(Math.log10(n) / 3 + 1e-9), ad = m.buyuk[b - 5];
@@ -150,7 +154,7 @@ function cevirKutu(i) {
   const n = cevirSayisi(o, i), h = turSayisi(i);
   if (n < h) return `<p class="cevirNot" style="--renk:${nadir[i][2]}">${m.cevirKalan(n, h)}</p>`;
   return `<button type="button" class="cevir" data-cevir="${i}" style="--renk:${nadir[i][2]}"${cevriliyor >= 0 ? " disabled" : ""}>
-    <svg class="ik"><use href="#ik-altin"/></svg><b>${m.cevir}<i>${m.cevirHak(cevirHakki(o, i))}</i></b><span>${m.cevirPay(kisaSure(cevirSn(o, i)), paraYaz(cevirAltin(o, i)))}</span></button>`;
+    <svg class="ik"><use href="#ik-altin"/></svg><b>${m.cevir}<i>${m.cevirHak(cevirHakki(o, i))}</i></b><span>${m.cevirPay(kisaSure(cevirSn(o, i)), kazancYaz(kazancSn(cevirSn(o, i))))}</span></button>`;
 }
 async function cevir(i) {
   if (duruyor || cevriliyor >= 0 || !cevrilir(Kayit.canli(), i)) return;
@@ -158,10 +162,10 @@ async function cevir(i) {
   cantaCiz();
   const resimler = esyaAdlari(i).map(k => Cizim.kucuk(...k.split("-")));
   try {
-    const altin = await Bulut.cevir(i);
+    const k = await Bulut.cevir(i);
     cevriliyor = -1;
     guncelle();
-    kutla({baslik: m.cevrildi(m.nadir[i], kisaSure(cevirSn(o, i))), alt: m.ekAltin(paraYaz(altin)), resimler, renk: nadir[i][2]});
+    kutla({baslik: m.cevrildi(m.nadir[i], kisaSure(cevirSn(o, i))), alt: kazancYaz(k), resimler, renk: nadir[i][2]});
   } catch (e) {
     cevriliyor = -1;
     if (!atildi) bildir(m.kayitHata);
@@ -338,6 +342,54 @@ const dugmeler = BIRLIK_SIRASI.map(i => {
   return d;
 });
 
+// Diamond birlikleri: ilki altınla ve bir kez, ötekiler Diamond'la alınır
+const elmasDugmeler = elmaslar.map((b, i) => {
+  const d = document.createElement("button"), ikon = ad => `<svg class="ik"><use href="#ik-${ad}"/></svg>`;
+  d.type = "button";
+  d.innerHTML = `${Cizim.birlik(birlikler.length + i)}<b></b><em></em><small>${ikon(i ? "elmas" : "altin")} <span></span></small><small>${ikon("elmas")} <span></span></small>`;
+  d.onclick = () => {
+    if (duruyor || !o) return;
+    const n = !i ? 1 : gorunum.adet === "max" ? elmasEnCok(Kayit.canli(), i) : gorunum.adet;
+    if (!Kayit.elmasAl(i, n)) return;
+    if (gorunum.adet === 10 && i) Gorev.olay("onlu");
+    d.animate([{filter: "brightness(1.7)"}, {filter: "none"}], 220);
+    o = Kayit.canli();
+    if (i) Bulut.iste();
+    else { // Diamond üretimi hemen başlasın
+      Bulut.esitle();
+      profilDegisti();
+      kutla({baslik: m.elmasAcildi, alt: m.ekElmas(elmasYaz(elmasGelir(o))) + "/" + m.sn, renk: "#5cc8ff", simge: "elmas",
+        resimler: [0, 0, 0, 0].map(() => Cizim.birlik(birlikler.length))});
+    }
+    ciz();
+  };
+  al("elmasMarket").appendChild(d);
+  return d;
+});
+function elmasCiz() {
+  const acik = cagi(o) >= ELMAS_CAG, var_ = elmasVar(o);
+  al("elmasKutu").hidden = !var_;
+  al("p-ordu").classList.toggle("elmasUst", var_);
+  if (var_) {
+    al("elmas").textContent = elmasYaz(elmasi(o));
+    al("elmasGelir").textContent = m.gelir(elmasYaz(elmasGelir(o)));
+  }
+  al("elmasNot").textContent = !acik ? m.cagAcilir(ELMAS_CAG) : var_ ? m.elmasNot : m.elmasIlk(m.elBirlik[0]);
+  elmasDugmeler.forEach((d, i) => {
+    const n = !i ? 1 : gorunum.adet === "max" ? Math.max(1, elmasEnCok(o, i)) : gorunum.adet, f = elmasFiyat(o, i, n);
+    const alindi = !i && var_, kilitli = !acik || i > 0 && !var_;
+    d.classList.toggle("kilitli", kilitli || alindi);
+    d.children[1].textContent = m.elBirlik[i] + (n > 1 && !kilitli ? " +" + n : "");
+    d.children[2].textContent = alindi ? "✓" : kilitli ? "🔒" : i ? yaz(o.el[i]) : "";
+    d.children[3].lastChild.textContent = alindi ? m.elmasAlindi : !acik ? m.cagAcilir(ELMAS_CAG) : kilitli ? m.elmasKilit(m.elBirlik[0])
+      : i ? elmasYaz(f, true) : paraYaz(f, true);
+    d.children[4].lastChild.textContent = `+${yaz(elmaslar[i][2])}/${m.sn}`;
+    d.title = m.guc + ": " + gucYaz(elmaslar[i][2] * ELMAS_GUC);
+    d.disabled = !elmasAlinir(o, i, n);
+    d.style.setProperty("--pay", alindi || kilitli ? "0%" : Math.min(100, (i ? elmasi(o) : o.para) / f * 100).toFixed(1) + "%");
+  });
+}
+
 // Tek seferde 1, 10 ya da paranın yettiği kadar asker
 const adetCiz = () => al("adet").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.adet === String(gorunum.adet)));
 al("adet").onclick = e => {
@@ -403,6 +455,7 @@ function ciz() {
     d.disabled = !alinir(o, i, n);
     d.style.setProperty("--pay", Math.min(100, o.para / f * 100).toFixed(1) + "%"); // paranın ne kadarı birikti
   });
+  elmasCiz();
   kasalariCiz();
   rozetCiz();
   profilSay();
@@ -411,7 +464,7 @@ function ciz() {
   Mini.ciz();
   document.querySelectorAll("[data-cevir] span").forEach(s => {
     const i = Number(s.parentElement.dataset.cevir);
-    s.textContent = m.cevirPay(kisaSure(cevirSn(o, i)), paraYaz(cevirAltin(o, i)));
+    s.textContent = m.cevirPay(kisaSure(cevirSn(o, i)), kazancYaz(kazancSn(cevirSn(o, i))));
   });
   if (al("haritaTam").open) {
     al("tamYuzde").innerHTML = m.dunya(bitti ? oran(100) : yuzdeYaz(o.yuzde));
@@ -425,7 +478,8 @@ let cizilenCag = "";
 function cagCiz() {
   const c = cagi(o), son = c >= CAG_SON, hazir = cagHazir(o), dunya = fethedildi(o), guc = o.guc >= CAG_GUC;
   // Güç yalnız Age 2'ye geçerken istenir
-  const anahtar = [dil, c, hazir, dunya, guc].join();
+  const fetheden = c < ELMAS_CAG || dunya ? "" : !elmasFethi(o) ? "elmasSinir" : elmasVar(o) ? "elmasFeth" : "elmasDurdu";
+  const anahtar = [dil, c, hazir, dunya, guc, fetheden].join();
   if (anahtar === cizilenCag) return;
   cizilenCag = anahtar;
   document.body.dataset.cag = c;
@@ -437,6 +491,10 @@ function cagCiz() {
   al("cagGuc").hidden = c > 1;
   sart("cagGuc", m.cagGuc(gucYaz(CAG_GUC)), guc);
   sart("cagDunya", son && dunya ? m.cagBitti : m.cagDunya, dunya);
+  // Age 4: %10'dan sonra yalnız Diamond birlikleri fetheder
+  al("cagElmas").hidden = !fetheden;
+  al("cagElmas").textContent = fetheden && m[fetheden](oran(ELMAS_PAY));
+  al("cagElmas").className = fetheden === "elmasDurdu" ? "uyar" : "";
   al("cagGec").hidden = son;
   al("cagGec").textContent = m.cagGec(c + 1);
   al("cagGec").disabled = !hazir;
@@ -446,7 +504,7 @@ al("cagGec").onclick = () => {
   if (!o || duruyor || !cagHazir(o)) return;
   const n = cagi(o) + 1, liste = (sinif, ad, l) => `<section class="${sinif}"><h3>${ad}</h3><ul>${l.map(x => `<li>${x}</li>`).join("")}</ul></section>`;
   al("cagBaslik").textContent = m.cagSor(n);
-  al("cagIc").innerHTML = liste("kalan", m.cagKalir, m.cagKalan) + liste("giden", m.cagGider, m.cagGiden) + liste("yeni", m.cagGelir, m.cagYeni(cagKat(n), n === OZEL_CAG ? birlikler.length - OZEL_ILK : 0));
+  al("cagIc").innerHTML = liste("kalan", m.cagKalir, m.cagKalan) + liste("giden", m.cagGider, m.cagGiden) + liste("yeni", m.cagGelir, m.cagYeni(cagKat(n), n === OZEL_CAG ? birlikler.length - OZEL_ILK : 0, n === ELMAS_CAG ? elmaslar.length : 0));
   al("cagTamam").textContent = m.cagGec(n);
   pencereAc(al("cagPencere"));
 };
@@ -464,8 +522,8 @@ al("cagTamam").onclick = async () => {
   liderBellek = {};
   profilDegisti();
   if (!oldu) return bildir(hata);
-  kutla({baslik: m.cagOldu(cagi(o)), alt: m.cagOlduAlt(cagKat(cagi(o))), renk: cagi(o) > 2 ? "#5fe36a" : "#ffd23f",
-    resimler: BIRLIK_SIRASI.filter(i => birlikAcik(o, i)).slice(-10).map(i => Cizim.birlik(i))});
+  kutla({baslik: m.cagOldu(cagi(o)), alt: m.cagOlduAlt(cagKat(cagi(o))), renk: ["#ffd23f", "#5fe36a", "#5cc8ff"][cagi(o) - 2],
+    resimler: (cagi(o) >= ELMAS_CAG ? elmaslar.map((_, i) => birlikler.length + i) : BIRLIK_SIRASI.filter(i => birlikAcik(o, i)).slice(-10)).map(i => Cizim.birlik(i))});
 };
 
 let bildirimSaati;
@@ -477,7 +535,7 @@ function bildir(yazi) {
 }
 
 // Kutlama: eşyalar ortada toplanır, altına dönüşüp üstteki para kutusuna uçar
-function kutla({baslik, alt, resimler, renk = "#f2c45c"}) {
+function kutla({baslik, alt, resimler, renk = "#f2c45c", simge = "altin"}) {
   const k = al("kutlama"), sakin = azHareket.matches;
   k.innerHTML = `<div class="isik"></div><div class="kutlaYazi"><b></b><strong></strong></div>`;
   k.style.setProperty("--renk", renk);
@@ -488,7 +546,7 @@ function kutla({baslik, alt, resimler, renk = "#f2c45c"}) {
   [523, 659, 784, 1047, 1319].forEach((f, i) => bip(f, 0.3, 0.08, 0.35 + i * 0.07));
   if (sakin) return;
   const x = innerWidth / 2, y = innerHeight * 0.44, r = Math.min(innerWidth, innerHeight) * 0.36;
-  const hedef = al("para").getBoundingClientRect(), hx = hedef.left - 12, hy = hedef.top + hedef.height / 2;
+  const hedef = al(simge === "elmas" ? "elmas" : "para").getBoundingClientRect(), hx = hedef.left - 12, hy = hedef.top + hedef.height / 2;
   const koy = (html, sinif) => {
     const e = document.createElement("i");
     e.className = sinif;
@@ -510,7 +568,7 @@ function kutla({baslik, alt, resimler, renk = "#f2c45c"}) {
   for (let i = 0; i < 26; i++) {
     const a = Math.random() * 2 * Math.PI, u = r * (0.35 + Math.random() * 0.6);
     const px = x + u * Math.cos(a), py = y + u * Math.sin(a);
-    koy('<svg class="ik"><use href="#ik-altin"/></svg>', "ucanAltin").animate([
+    koy(`<svg class="ik"><use href="#ik-${simge === "elmas" || elmasVar(o) && i % 2 ? "elmas" : "altin"}"/></svg>`, "ucanAltin").animate([
       {transform: yer(x, y, 0.3), opacity: 0},
       {transform: yer(px, py, 1.15, 160), opacity: 1, offset: 0.4, easing: "cubic-bezier(.5,0,.8,.5)"},
       {transform: yer(hx, hy, 0.5, 420), opacity: 0.9}], {duration: 950, delay: 560 + i * 16, fill: "both", easing: "cubic-bezier(.1,.8,.3,1)"});
@@ -528,6 +586,7 @@ function raporla(once, sonra) {
   const dk = Math.floor(sn / 60);
   al("raporSure").textContent = m.raporSure(Math.floor(dk / 60), dk % 60);
   al("raporListe").innerHTML = [['<svg class="cizim"><use href="#ik-altin"/></svg>', m.altin, paraYaz(sonra.para - once.para)],
+    ...(elmasVar(once) ? [['<svg class="cizim"><use href="#ik-elmas"/></svg>', "Diamond", elmasYaz(sonra.et - once.et)]] : []),
     [Cizim.kasa(), m.kasa, yaz(sonra.kasa - once.kasa)],
     ['<svg class="cizim"><use href="#ik-dunya"/></svg>', m.fetih, oran(sonra.yuzde - once.yuzde, 3)]].map(([i, ad, n]) =>
     `<li><span>${i}</span>${ad}<b>+${n}</b></li>`).join("");
@@ -541,11 +600,12 @@ function guncelle() {
 }
 function kontrol() {
   if (duruyor || !Kayit.hazir()) return;
-  const onceFetih = o && fethedildi(o);
+  const onceFetih = o && fethedildi(o), oncePay = o && elmasFethi(o), onceKim = o && cagi(o);
   Gorev.tik();
   Kayit.tik(!document.hidden);
   o = Kayit.canli();
   if (!onceFetih && fethedildi(o)) bildir(m.fethedildi);
+  else if (onceKim === cagi(o) && !oncePay && elmasFethi(o)) bildir(elmasVar(o) ? m.elmasGecis(oran(ELMAS_PAY)) : m.elmasDurdu(oran(ELMAS_PAY)));
   Bulut.nabiz();
   if (!document.hidden && !donen) ciz(); // dönerken çıkan eşya sayılardan belli olmasın
 }
@@ -778,7 +838,7 @@ function kasaBitir() {
     ${Cizim.buyuk(s.i, s.t)}
     <b>${m.nadir[s.i]} ${m.tur[s.t]}</b>
     ${m.sans(oran(sansi(s.i, altinMi)))} · ${s.n === 1 ? m.yeni
-      : yaz(s.n) + "x" + (s.altin ? " · " + m.ekAltin(paraYaz(s.altin)) : "")}<br><span class="etki">${etki(s.i)}</span></div>${ultraKutla(s.ultra)}`;
+      : yaz(s.n) + "x" + (s.altin ? " · " + kazancYaz(s) : "")}<br><span class="etki">${etki(s.i)}</span></div>${ultraKutla(s.ultra)}`;
   // Nadir eşyada daha uzun ezgi
   const nota = [523, 659, 784, 1047, 1319, 1568];
   nota.slice(0, 2 + Math.floor(s.i / 2)).forEach((f, i) => bip(f, 0.35, 0.09, i * 0.1));
@@ -794,7 +854,7 @@ async function hepsiniAc() {
   dur = altinMi = false;
   pencere.classList.remove("altinPencere");
   const hedef = o.kasa, cikan = {};
-  let adet = 0, altin = 0, yeni = 0, ultra = false;
+  let adet = 0, altin = 0, elmas = 0, yeni = 0, ultra = false;
   al("cark").hidden = true;
   al("tekrar").hidden = true;
   al("kapat").textContent = m.dur;
@@ -808,6 +868,7 @@ async function hepsiniAc() {
     cikan[k].adet++;
     if (s.n === 1) { cikan[k].yeni = true; yeni++; }
     altin += s.altin;
+    elmas += s.elmas;
     ultra = ultra || s.ultra;
     adet++;
     al("ilerleme").textContent = m.aciliyor(adet, hedef);
@@ -819,7 +880,7 @@ async function hepsiniAc() {
   Bulut.iste();
   o = Kayit.canli();
   al("sonuc").innerHTML = `<h3>${m.acildi(yaz(adet))}</h3>
-    ${m.yeniEsya(yeni)}${altin ? " · " + m.ekAltin(paraYaz(altin)) : ""}${ultraKutla(ultra)}
+    ${m.yeniEsya(yeni)}${altin ? " · " + kazancYaz({altin, elmas}) : ""}${ultraKutla(ultra)}
     <div class="esyalar">${Object.values(cikan)
       .sort((a, b) => b.i - a.i || a.t - b.t)
       .map(c => kart(c.i, c.t, c.adet > 1 ? `<em>${c.adet}x</em>` : "",

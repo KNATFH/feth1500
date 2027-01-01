@@ -125,10 +125,10 @@ function kimlikAc({zorunlu, k}) {
   if (!zorunlu) {
     al("bioGir").value = k.bio;
     secilenResim = k.resim;
-    al("resimler").innerHTML = Array.from({length: birlikler.length + 1}, (_, i) => {
-      const n = i ? BIRLIK_SIRASI[i - 1] + 1 : 0;
+    al("resimler").innerHTML = Array.from({length: birlikler.length + elmaslar.length + 1}, (_, i) => {
+      const n = i > birlikler.length ? i : i ? BIRLIK_SIRASI[i - 1] + 1 : 0; // sonda Diamond birlikleri
       return `<button type="button" role="radio" data-resim="${n}" aria-checked="${n === secilenResim}"
-        aria-label="${n ? m.birlik[n - 1] : m.varsayilanResim}">${resim(n)}</button>`;
+        aria-label="${n ? m.birlik.concat(m.elBirlik)[n - 1] : m.varsayilanResim}">${resim(n)}</button>`;
     }).join("");
   }
   if (zorunlu) { if (!kimlik.open) kimlik.showModal(); } else pencereAc(kimlik);
@@ -197,7 +197,7 @@ function kayitSec(hesap, misafir) {
 // Age 2 ve sonrası ismin yanında küçük bir etiketle görünür
 const cagRozet = d => cagi(d) > 1 ? ` <small class="cagRozet c${cagi(d)}">Age ${cagi(d)}</small>` : "";
 // ---------- Profil ----------
-const istatistik = d => [[m.para, paraYaz(d.para)], [m.guc, gucYaz(d.guc)], [m.esya, `${d.esya}/${TOPLAM_ESYA + 1}`]];
+const istatistik = d => [...(elmasVar(d) ? [["Diamond", elmasYaz(elmasi(d))]] : []), [m.para, paraYaz(d.para)], [m.guc, gucYaz(d.guc)], [m.esya, `${d.esya}/${TOPLAM_ESYA + 1}`]];
 function profilIc(d, benim) {
   const esyalar = [];
   if (d.ultra) esyalar.push(`<li class="var ultraKutu" style="--renk:#ffe9b0">${Cizim.ultra()}<span>Ultra Item</span></li>`);
@@ -210,7 +210,7 @@ function profilIc(d, benim) {
       <div><h3>${kacis(d.isim)}${cagRozet(d)}</h3>${Unvan.etiket(d)}<p class="bio">${d.bio ? kacis(d.bio) : benim ? m.bioYok : ""}</p>
       ${benim ? `<button type="button" id="profilDuzenle" class="ikincil">${m.profilDuzenle}</button>` : ""}</div>
     </div>
-    <dl class="sayilar">${istatistik(d).map(([ad, n]) => `<div><dt>${ad}</dt><dd>${n}</dd></div>`).join("")}</dl>
+    <dl class="sayilar${elmasVar(d) ? " elmasli" : ""}">${istatistik(d).map(([ad, n]) => `<div><dt>${ad}</dt><dd>${n}</dd></div>`).join("")}</dl>
     <div class="dunyaPay cag${cagi(d)}"><p>${m.dunyaPay(yuzdeYaz(d.yuzde))}</p><div class="bar"><div style="width:${d.yuzde}%"></div></div></div>
     ${Devlet.rozet(d.yuzde)}
     <details class="profilCanta"${benim && gorunum.grup.profil ? " open" : ""}><summary><b>${m.envanter}</b><span>${d.esya}/${TOPLAM_ESYA + 1}</span><i>${enNadir(d)}</i></summary>
@@ -245,7 +245,14 @@ function oyuncuAc(d) {
 al("oyuncuKapat").onclick = () => al("oyuncu").close();
 
 // ---------- Liderlik tablosu ----------
-const TABLOLAR = [["guc", "ik-guc", gucYaz], ["esya", "ik-canta", n => `${n}/${TOPLAM_ESYA + 1}`], ["maxPara", "ik-altin", n => paraYaz(n)]];
+const TABLOLAR = [["guc", "ik-guc", gucYaz], ["esya", "ik-canta", n => `${n}/${TOPLAM_ESYA + 1}`], ["maxPara", "ik-altin", (n, d) => d.et > 0 ? `<svg class="ik"><use href="#ik-elmas"/></svg> ${elmasYaz(d.et)}` : paraYaz(n)]];
+// Para tablosunda önce Diamond kazananlar (kazandıkları Diamond'a göre), altta altınlar
+async function paraSirala(boy) {
+  const elmasli = (await Bulut.siralama("et", boy)).filter(d => d.et > 0);
+  if (elmasli.length >= boy) return elmasli;
+  const var_ = new Set(elmasli.map(d => d.uid));
+  return elmasli.concat((await Bulut.siralama("maxPara", boy)).filter(d => !var_.has(d.uid))).slice(0, boy);
+}
 const BOYLAR = [5, 20, 100];
 let liderBellek = {}, liderBoy = {guc: 0, esya: 0, maxPara: 0}, liderIstek = 0;
 
@@ -255,13 +262,13 @@ function liderCiz() {
     const b = liderBellek[alan], boy = BOYLAR[liderBoy[alan]];
     const satir = (d, sira) => `<li${ben && d.uid === ben.uid ? ' class="ben"' : ""}><button type="button" data-tablo="${alan}" data-sira="${sira}">
       <span class="sira s${sira + 1}">${sira + 1}</span><span class="kucukResim">${resim(d.resim)}</span>
-      <span class="ad"><span>${kacis(d.isim)}</span>${cagRozet(d)}${Unvan.etiket(d)}</span><b>${goster(d[alan])}</b></button></li>`;
+      <span class="ad"><span>${kacis(d.isim)}</span>${cagRozet(d)}${Unvan.etiket(d)}</span><b>${goster(d[alan], d)}</b></button></li>`;
     const liste = b && b.veri.slice(0, boy);
     const icinde = ben && liste && liste.some(d => d.uid === ben.uid);
     const daha = b && b.veri.length >= boy && liderBoy[alan] < BOYLAR.length - 1;
     return `<section class="tablo"><h3><svg class="ik"><use href="#${simge}"/></svg>${m.tablo[alan]}<small>${m.ilk(boy)}</small></h3>
       ${!b ? `<p class="bosYazi">${m.yukleniyor}</p>` : b.hata ? `<p class="bosYazi">${m.tabloHata}</p>` : `<ol>${liste.map(satir).join("")}</ol>`}
-      ${ben && b && !b.hata && !icinde ? `<p class="benAlt">${kacis(ben.isim)} <b>${goster(ben[alan])}</b></p>` : ""}
+      ${ben && b && !b.hata && !icinde ? `<p class="benAlt">${kacis(ben.isim)} <b>${goster(ben[alan], ben)}</b></p>` : ""}
       ${b && !b.hata && (daha || liderBoy[alan]) ? `<div class="dugmeler">
         ${daha ? `<button type="button" class="ikincil" data-genis="${alan}">${m.genislet(BOYLAR[liderBoy[alan] + 1])}</button>` : ""}
         ${liderBoy[alan] ? `<button type="button" class="ikincil" data-dar="${alan}">${m.daralt}</button>` : ""}</div>` : ""}</section>`;
@@ -275,7 +282,7 @@ async function liderYukle() {
   await Promise.all(TABLOLAR.map(async ([alan]) => {
     const boy = BOYLAR[liderBoy[alan]], b = liderBellek[alan];
     if (b && !b.hata && b.boy >= boy && Date.now() - b.zaman < 60000) return;
-    try { liderBellek[alan] = {boy, zaman: Date.now(), veri: await Bulut.siralama(alan, boy)}; }
+    try { liderBellek[alan] = {boy, zaman: Date.now(), veri: await (alan === "maxPara" ? paraSirala(boy) : Bulut.siralama(alan, boy))}; }
     catch (e) {
       console.warn("Tablo okunamadı:", e);
       if (!b) liderBellek[alan] = {boy, zaman: 0, hata: true, veri: []};

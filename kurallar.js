@@ -41,11 +41,36 @@ const BIRLIK_SIRASI = birlikler.map((_, i) => i)
 // Çağlar (Age). Güç ve dünya şartı tamamlanınca oyuncu isterse bir sonrakine
 // geçer: ordu, para ve fetih sıfırlanır, eşyalar ve kasalar kalır. Yeni çağda
 // altın çok daha hızlı gelir ama aynı güçle dünya daha yavaş fethedilir.
-const CAG_SON = 3;
-const CAG_GUC = 8e12; // yalnız Age 2'ye geçerken istenir; Age 3 için dünyanın %100'ü yeter
-const CAG_GELIR = [1, 20, 100], CAG_FETIH = [1, 0.3, 0.11];
+const CAG_SON = 4;
+const CAG_GUC = 8e12; // yalnız Age 2'ye geçerken istenir; sonrakiler için dünyanın %100'ü yeter
+const CAG_GELIR = [1, 20, 100, 500], CAG_FETIH = [1, 0.3, 0.11, 0.06];
 const cagi = o => o.cag || 1;
 const birlikAcik = (o, i) => i < OZEL_ILK || cagi(o) >= OZEL_CAG;
+
+// Diamond birlikleri, yalnız Age 4'te: ad, fiyat, saniyede ürettiği Diamond. İlki altınla ve
+// bir kez alınır, Diamond'ı o başlatır; ötekilerin fiyatı Diamond'dır. Güçleri üretimleriyle
+// orantılıdır. Kayıttaki alanlar: el birlik sayıları, ev toplam üretim (bonussuz), et bugüne
+// kadar kazanılan, es harcanan Diamond. Dördü de ilk birlik alınana kadar kayıtta yoktur.
+const ELMAS_CAG = 4, ELMAS_GUC = 2e21;
+const elmaslar = [
+  ["Elmas Öncü", 1.5e22, 1], ["Kristal Muhafız", 250, 2], ["Safir Süvari", 20000, 15],
+  ["Prizma Golem", 700000, 110], ["Elmas Ejder", 1.5e7, 800], ["Elmas İmparator", 2e8, 5000]];
+// Age 4'te dünyanın bu yüzdesinden sonra yalnız Diamond birlikleri fetheder
+const ELMAS_PAY = 10, ELMAS_FETIH = 0.00015, ELMAS_USSU = 0.16;
+const elmasVar = o => o.ev > 0;
+const elmasi = o => elmasVar(o) ? Math.max(0, o.et - o.es) : 0;
+const elmasGelir = o => elmasVar(o) ? o.ev * (1 + o.ab / 100) : 0;
+const elmasUretim = el => elmaslar.reduce((t, b, i) => t + b[2] * el[i], 0);
+// i. Diamond birliğinden n tane: toplam fiyatı ve paranın yetip yetmediği
+const elmasFiyat = (o, i, n) => elmaslar[i][1] * Math.pow(1.07, i ? o.el[i] : 0) * (Math.pow(1.07, n) - 1) / 0.07;
+const elmasAlinir = (o, i, n) => cagi(o) >= ELMAS_CAG && (i ? elmasVar(o)
+  && elmasFiyat(o, i, n) * (1 + 1e-9) + 0.001 <= elmasi(o) : n === 1 && !elmasVar(o) && elmaslar[0][1] <= o.para);
+function elmasEnCok(o, i) {
+  if (!i || !elmasVar(o)) return elmasAlinir(o, i, 1) ? 1 : 0;
+  let n = Math.max(0, Math.floor(Math.log1p(elmasi(o) * 0.07 / elmasFiyat(o, i, 1)) / Math.log(1.07)));
+  while (n > 0 && !elmasAlinir(o, i, n)) n--;
+  return n;
+}
 
 // Devlet boyutları: dünyanın yüzde kaçında başlar (adları dil.js, çizimleri devlet.js)
 const devletler = [0.001, 0.1, 1, 3, 8, 13, 20, 30, 40, 50, 70, 85, 100];
@@ -75,7 +100,6 @@ const CEVIR = [3, 5, 7, 11, 14, 18, 24, 48, 120, 300];
 // Age 2'den sonra süre 20'ye bölünür, yoksa önceki Age'den kalan eşyalar yeni
 // Age'in başında aşırı para verirdi
 const cevirSn = (o, i) => CEVIR[i] * 60 / (cagi(o) > 1 ? 20 : 1);
-const cevirAltin = (o, i) => gelir(o) * cevirSn(o, i);
 // Görevler 3 saatte bir yenilenir. Ödül: kasa sayısı ve kaç saniyelik altın
 const GOREV_MS = 3 * 3600000;
 const ODUL_KASA = 10, ODUL_SN = 600;
@@ -123,7 +147,8 @@ function yeniOyun(son) {
   const ordu = birlikler.map((_, i) => i ? 0 : 10);
   return {para: 100, maxPara: 100, ordu, ham: 10, harc: toplamBedel(ordu), guc: 10,
     kol: {}, gb: 0, ab: 0, esya: 0, ultra: false, yuzde: 0.001,
-    kasa: 0, gk: 0, sayac: 0, acilan: 0, son, a: 0, b: 0, acik: [], cag: 1};
+    kasa: 0, gk: 0, sayac: 0, acilan: 0, son, a: 0, b: 0, acik: [], cag: 1,
+    el: elmaslar.map(() => 0), et: 0, es: 0, ev: 0};
 }
 
 // Yeni çağa geçiş: yalnız ordu, para, güç ve fetih başa döner
@@ -187,8 +212,22 @@ const gucGeliri = g => g <= GELIR_ESIK ? 7.2 * Math.pow(g, 0.6) : g <= GELIR_ESI
 const gelir = o => (120 + gucGeliri(o.guc)) * (1 + o.ab / 100) * CAG_GELIR[cagi(o) - 1];
 const fetihGucu = g => g <= FETIH_ESIK ? Math.pow(g, FETIH_USSU)
   : Math.pow(FETIH_ESIK, FETIH_USSU) * Math.pow(g / FETIH_ESIK, FETIH_USSU_SON);
-const fetihHizi = o => fethedildi(o) ? 0
-  : FETIH_HIZI * fetihGucu(o.guc) * (1 - o.yuzde / 200) * CAG_FETIH[cagi(o) - 1];
+const elmasFethi = o => cagi(o) >= ELMAS_CAG && o.yuzde >= ELMAS_PAY; // yalnız Diamond birlikleri mi fethediyor
+const fetihHizi = o => fethedildi(o) ? 0 : (1 - o.yuzde / 200) * (elmasFethi(o)
+  ? ELMAS_FETIH * Math.pow((o.ev || 0) * (1 + o.gb / 100), ELMAS_USSU)
+  : FETIH_HIZI * fetihGucu(o.guc) * CAG_FETIH[cagi(o) - 1]);
+// Age 4'te normal birliklerin duracağı yüzdeye kaç ms kaldı; bu süre içinde varılmıyorsa 0
+function gecisMs(o, ms) {
+  if (cagi(o) < ELMAS_CAG || o.yuzde >= ELMAS_PAY) return 0;
+  const t = Math.ceil((ELMAS_PAY - o.yuzde) / fetihHizi(o) * 1000);
+  return t <= ms ? t : 0;
+}
+function fetihSonu(o, ms) {
+  const t = gecisMs(o, ms);
+  if (t) return fetihSonu(Object.assign({}, o, {yuzde: ELMAS_PAY}), ms - t);
+  const y = o.yuzde + fetihHizi(o) * ms / 1000;
+  return Math.min(100, elmasFethi(o) || cagi(o) < ELMAS_CAG ? y : Math.min(y, ELMAS_PAY));
+}
 
 // Kasadan çıkacak eşya: sunucunun önceden yazdığı tohum (ms) ve kasanın sırası
 // belirler. Math.random yok, çünkü sonucu sunucu da aynı hesapla denetler.
@@ -230,18 +269,26 @@ function esyaEkle(y, acik) {
   return ek;
 }
 
+// sn saniyelik kazancı verir: altın ve varsa Diamond. Hız, hiz durumundan alınır
+function kazandir(y, sn, hiz = y) {
+  const altin = gelir(hiz) * sn, elmas = elmasGelir(hiz) * sn;
+  y.para += altin;
+  if (elmasVar(y)) y.et += elmas;
+  return {altin, elmas};
+}
+
 // Durumu ilerletir: a ms açık, b ms kapalı süre, ardından acik eşyalarının
 // çıktığı kasalar. Sonuç yeni bir durumdur, eskisi değişmez.
 function ilerlet(o, a, b, acik = [], son = o.son + a + b) {
-  const y = Object.assign({}, o, {a, b, acik, son}), hiz = gelir(o);
+  const y = Object.assign({}, o, {a, b, acik, son});
   let ek = 0;
   if (acik.length) {
     ek = esyaEkle(y, acik);
     y.acilan += acik.length;
   }
-  y.para = o.para + hiz * ((a + b / ARKA_ALTIN) / 1000 + ek);
+  kazandir(y, (a + b / ARKA_ALTIN) / 1000 + ek, o);
   y.maxPara = Math.max(o.maxPara, y.para);
-  y.yuzde = Math.min(100, o.yuzde + fetihHizi(o) * (a + b) / 1000);
+  y.yuzde = fetihSonu(o, a + b);
   const sayac = o.sayac + a * ARKA_KASA + b, boy = kasaBoyu(o);
   // Envanter doluysa yeni kasa düşmez (eskiden kalan fazlalar durur)
   const toplam = o.kasa + Math.floor(sayac / boy), tavan = Math.max(EN_COK_KASA, o.kasa);
@@ -253,10 +300,20 @@ function ilerlet(o, a, b, acik = [], son = o.son + a + b) {
 // alim: her birlikten kaç tane alındı
 function askerAl(o, alim) {
   const y = Object.assign({}, o, {ordu: o.ordu.map((n, i) => n + alim[i])});
-  y.ham = hamGuc(y.ordu);
+  y.ham = hamGuc(y.ordu) + (o.ev || 0) * ELMAS_GUC;
   y.harc = toplamBedel(y.ordu);
   y.guc = y.ham * (1 + y.gb / 100);
-  y.para = o.para - (y.harc - o.harc);
+  y.para = Math.max(0, o.para - (y.harc - o.harc)); // çok büyük sayıların yuvarlaması eksiye düşürmesin
+  return y;
+}
+// alim: her Diamond birliğinden kaç tane alındı; ilki altınla, ötekiler Diamond'la ödenir
+function elmasAl(o, alim) {
+  const y = Object.assign({}, o, {el: o.el.map((n, i) => n + alim[i])});
+  y.ev = elmasUretim(y.el);
+  y.ham = o.ham + (y.ev - o.ev) * ELMAS_GUC;
+  y.guc = y.ham * (1 + y.gb / 100);
+  if (alim[0]) y.para = o.para - elmaslar[0][1];
+  y.es = Math.min(o.et, o.es + alim.reduce((t, n, i) => i ? t + elmasFiyat(o, i, n) : t, 0));
   return y;
 }
 
@@ -264,6 +321,6 @@ function askerAl(o, alim) {
 // fiyatlar ve kurallar eski sayılarla hesaplanır, bu yüzden hiçbir oran değişmez.
 const PARA_BOLEN = 1000, GUC_BOLEN = 100;
 // Sonraki Age'lerde sayılar katrilyona çıkmasın diye ikisinden de sıfır atılmaya
-// devam eder: Age 2'de üç, Age 3'te dokuz sıfır daha
-const CAG_BIRIM = [1, 1e3, 1e9];
+// devam eder: Age 2'de üç, Age 3'te dokuz, Age 4'te on bir sıfır daha. Diamond'dan atılmaz
+const CAG_BIRIM = [1, 1e3, 1e9, 1e11];
 const birim = d => d ? CAG_BIRIM[cagi(d) - 1] : 1;

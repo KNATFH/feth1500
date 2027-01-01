@@ -2,7 +2,7 @@
 // hesabı askıya alır ya da açar ve uyarı gönderir.
 // Kimin açabileceğine bu dosya değil firestore.rules karar verir: yetkisiz bir
 // hesap bu sayfayı açsa da sunucu ona oyuncu kimliklerini vermez.
-import {ayar, AD_ALANI} from "./firebase-ayar.js?v=35";
+import {ayar, AD_ALANI} from "./firebase-ayar.js?v=36";
 
 const SURUM = "https://www.gstatic.com/firebasejs/12.0.0/firebase-";
 const SAYFA = 100;
@@ -113,7 +113,8 @@ function ayrintiAc(d) {
   const k = kimlikler.get(d.uid), z = d.zaman.toMillis();
   const satirlar = l => `<dl class="cift">${l.map(([ad, n]) => `<div><dt>${ad}</dt><dd>${n}</dd></div>`).join("")}</dl>`;
   const ordu = BIRLIK_SIRASI.filter(i => d.ordu[i]).map(i =>
-    `<li>${Cizim.birlik(i)}<span>${birlikler[i][0]}</span><b>${tam(d.ordu[i])}</b></li>`).join("");
+    `<li>${Cizim.birlik(i)}<span>${birlikler[i][0]}</span><b>${tam(d.ordu[i])}</b></li>`)
+    .concat((d.el || []).map((n, i) => n ? `<li>${Cizim.birlik(birlikler.length + i)}<span>${elmaslar[i][0]}</span><b>${tam(n)}</b></li>` : "")).join("");
   const esyalar = nadir.map((n, i) => {
     const l = [];
     for (let t = 0; t < turSayisi(i); t++) {
@@ -134,6 +135,7 @@ function ayrintiAc(d) {
       ["Son kayıt", tarih(z)], ["Oyuncu kimliği", `<code>${kacis(d.uid)}</code>`]])}
     <h3>Oyun</h3>
     ${satirlar([["Para", ondalik(d.para / PARA_BOLEN / birim(d))], ["En yüksek para", ondalik(d.maxPara / PARA_BOLEN / birim(d))], ["Saniyelik kazanç", ondalik(gelir(d) / PARA_BOLEN / birim(d))],
+      ...(elmasVar(d) ? [["Diamond", ondalik(elmasi(d))], ["Kazanılan Diamond", ondalik(d.et)], ["Saniyelik Diamond", ondalik(elmasGelir(d))]] : []),
       ["Age", cagi(d)], ["Güç", ondalik(d.guc / GUC_BOLEN / birim(d))], ["Dünya", yuzde(d.yuzde)], ["Eşya", `${d.esya}/${TOPLAM_ESYA + 1}${d.ultra ? " (Ultra Item var)" : ""}`],
       ["Eşya bonusu", `+%${tam(d.gb)} güç, +%${d.ab.toLocaleString("tr-TR")} altın`],
       ["Bekleyen kasa", tam(d.kasa)], ["Bekleyen Golden Case", tam(d.gk || 0)], ["Açılan kasa", tam(d.acilan)], ["Açılan Golden Case", tam(d.ga || 0)]])}
