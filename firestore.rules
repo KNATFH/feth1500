@@ -344,6 +344,27 @@ service cloud.firestore {
           + (e.size() - yeni) * (g == 6 ? 40 : 100), [0, -5, 0, -15, 0, -30, 0, 0, 0, 0, 0, 0, 0, 0, 0][g], 0);
     }
 
+    // ---------- Mini oyunlar ----------
+    // 30 dakikada bir 6 oyundan 3'ü gelir, her biri dönemde bir kez oynanır. mg: dönemin
+    // numarası, mo: o dönemde oynananlar, acik: [oyun, kaç saniyelik kazanç]. Oyun tarayıcıda
+    // oynanır, sunucu puanı göremez: hangi oyunların açık olduğunu ve en yüksek ödülü denetler.
+    // Dönem biterken başlayan oyun 5 dakika içinde kaydedilebilir.
+    function miniNo(ms) { return int(math.floor(ms / 1800000.0)); }
+    function miniAdimi(n, o) {
+      let eski = n.mg == o.get('mg', 0) ? o.mo : [];
+      let k = eski.size();
+      let g = n.acik[0];
+      let sn = n.acik[1];
+      return n.acik.size() == 2 && g is int && g >= 0 && g <= 5 && sn is int
+        && sn >= 0 && sn <= [360, 420, 420, 600, 420, 660][g]
+        && n.mg is int && n.mg >= o.get('mg', 0)
+        && n.mg <= miniNo(request.time.toMillis()) && n.mg >= miniNo(request.time.toMillis() - 300000)
+        && n.mo.size() == k + 1 && (k == 0 || n.mo[0:k] == eski) && n.mo[k] == g && !(g in eski)
+        && (g in [[0, 1, 2], [0, 3, 4], [0, 1, 5], [0, 2, 3], [0, 4, 5], [0, 1, 3], [0, 2, 4], [0, 3, 5],
+          [0, 1, 4], [0, 2, 5]][int(math.floor(n.mg / 2.0)) % 10]) == (n.mg % 2 == 0)
+        && ilerleme(n, o, sn, 0, 0);
+    }
+
     // ---------- Unvanlar (Titles) ----------
     // ut: her türde ulaşılan basamak [devlet, kasa, ordu, arkadaş, Age, Ultra]. Kazanılan
     // unvan geri gitmez. un: kullanılan unvan, tür * 100 + basamak (0: yok).
@@ -378,9 +399,10 @@ service cloud.firestore {
       return n.keys().hasOnly(['isim', 'bio', 'resim', 'para', 'maxPara', 'ordu', 'ham', 'harc',
           'guc', 'kol', 'gb', 'ab', 'esya', 'ultra', 'yuzde', 'kasa', 'sayac', 'acilan', 'tohum',
           'son', 'zaman', 'a', 'b', 'acik', 'sira', 'oturum', 'tur', 'gun', 'odul', 'gk', 'gt', 'cag', 'gn', 'gz',
-          'ga', 'ut', 'un'])
+          'ga', 'ut', 'un', 'mg', 'mo'])
         && n.keys().size() == 27 + ('gun' in n ? 2 : 0) + ('gk' in n ? 2 : 0) + ('cag' in n ? 1 : 0)
-          + ('gn' in n ? 2 : 0) + ('ga' in n ? 1 : 0) + ('ut' in n ? 2 : 0);
+          + ('gn' in n ? 2 : 0) + ('ga' in n ? 1 : 0) + ('ut' in n ? 2 : 0)
+          + ('mg' in n ? 2 : 0);
     }
     function sifirdan(n) {
       return alanlar(n) && !('cag' in n)
@@ -416,7 +438,7 @@ service cloud.firestore {
       return harc >= 0 && harc >= t * 0.999999999999 - 0.001 && harc <= t * 1.000000000001 + 0.001;
     }
     function eskiden(n, k) {
-      return alanlar(n) && !('gk' in n) && !('cag' in n) && !('gn' in n) && !('ga' in n) && !('ut' in n)
+      return alanlar(n) && !('gk' in n) && !('cag' in n) && !('gn' in n) && !('ga' in n) && !('ut' in n) && !('mg' in n)
         && n.para == k.para && n.maxPara == k.para && n.yuzde == k.yuzde
         && n.ordu.size() in [18, 20]
         && n.ordu == k.ordu.concat([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])[0:n.ordu.size()]
@@ -446,7 +468,7 @@ service cloud.firestore {
     function degisen(n, o) { return n.diff(o).affectedKeys(); }
     function guncelleme(n, o) {
       return n.tur == 'k' ? n.size() == o.size()
-          && !degisen(n, o).hasAny(['oturum', 'isim', 'bio', 'resim', 'ordu', 'ham', 'harc', 'gun', 'odul', 'gk', 'gt', 'cag', 'gn', 'gz', 'ga', 'ut', 'un'])
+          && !degisen(n, o).hasAny(['oturum', 'isim', 'bio', 'resim', 'ordu', 'ham', 'harc', 'gun', 'odul', 'gk', 'gt', 'cag', 'gn', 'gz', 'ga', 'ut', 'un', 'mg', 'mo'])
           && kasaAdimi(n, o)
         : n.tur == 'a' ? n.oturum == o.oturum
           && degisen(n, o).hasOnly(['para', 'maxPara', 'ordu', 'ham', 'harc', 'guc', 'yuzde',
@@ -458,7 +480,7 @@ service cloud.firestore {
           && degisen(n, o).hasOnly(['isim', 'bio', 'resim', 'zaman', 'sira', 'tur'])
           && (n.isim == o.isim || !isimKilitli())
         : n.tur == 's' ? n.oturum == o.oturum && sifirdan(n)
-          && !degisen(n, o).hasAny(['isim', 'bio', 'resim', 'gun', 'odul', 'gt', 'gn', 'gz', 'ga', 'ut', 'un'])
+          && !degisen(n, o).hasAny(['isim', 'bio', 'resim', 'gun', 'odul', 'gt', 'gn', 'gz', 'ga', 'ut', 'un', 'mg', 'mo'])
         : n.tur == 'n' ? n.oturum == o.oturum
           && degisen(n, o).hasOnly(['ut', 'un', 'zaman', 'sira', 'tur']) && unvanAdimi(n, o)
         : n.tur == 'c' ? n.oturum == o.oturum
@@ -485,13 +507,17 @@ service cloud.firestore {
           && degisen(n, o).hasOnly(['para', 'ordu', 'ham', 'harc', 'guc', 'yuzde', 'cag',
             'zaman', 'sira', 'tur'])
           && cagAdimi(n, o)
+        : n.tur == 'o' ? n.oturum == o.oturum
+          && degisen(n, o).hasOnly(['para', 'maxPara', 'yuzde', 'kasa', 'sayac', 'son',
+            'zaman', 'a', 'b', 'acik', 'sira', 'tur', 'mg', 'mo'])
+          && miniAdimi(n, o)
         : n.tur == 't' && !misafir() && misafirden(n)
           && !degisen(n, o).hasAny(['isim', 'bio', 'resim', 'oturum']);
     }
     function olusturma(n, uid) {
       return !misafir() && n.sira == 1 && n.oturum is string && n.oturum.size() <= 40
         && profilUygun(n)
-        && (n.tur == 's' ? sifirdan(n) && !n.keys().hasAny(['gk', 'gn', 'ga', 'ut'])
+        && (n.tur == 's' ? sifirdan(n) && !n.keys().hasAny(['gk', 'gn', 'ga', 'ut', 'mg'])
           : n.tur == 'e' ? eskiden(n, get(/databases/$(database)/documents/oyuncular/$(uid)).data.kayit)
           : n.tur == 't' && misafirden(n));
     }

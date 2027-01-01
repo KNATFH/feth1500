@@ -1,6 +1,6 @@
 // Firebase bağlantısı: kimlik, sunucu kaydı, tek oturum ve liderlik sorguları.
 // Kaydı firestore.rules denetler; buradaki hiçbir değer kendiliğinden kabul edilmez.
-import {ayar, AD_ALANI} from "./firebase-ayar.js?v=33";
+import {ayar, AD_ALANI} from "./firebase-ayar.js?v=34";
 
 const SURUM = "https://www.gstatic.com/firebasejs/12.0.0/firebase-";
 const HAMLE_ARASI = 25000;  // hamleler en geç bu kadar sonra gönderilir
@@ -544,6 +544,16 @@ window.Bulut = {
       y.para += gelir(y) * ODUL_SN;
       y.kasa = Math.min(EN_COK_KASA, y.kasa + ODUL_KASA);
       return {gun, odul};
+    });
+  },
+  // Bu 30 dakikada oynanan mini oyunlar
+  miniOynanan: no => belge && belge.mg === no ? belge.mo : [],
+  miniAl(no, oyun, sn) {
+    const mo = this.miniOynanan(no).concat(oyun);
+    return ozelGonder("o", y => {
+      y.para += gelir(y) * sn;
+      y.acik = [oyun, sn];
+      return {mg: no, mo};
     });
   },
   // Sıradaki günlük ödül ve gelmesine kalan süre (ms); 0 ya da eksi: hazır

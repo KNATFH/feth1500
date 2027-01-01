@@ -223,7 +223,7 @@ function pencereCiz() {
     p.classList.toggle("kapali", kapali);
     const d = p.querySelector(".katla");
     d.setAttribute("aria-expanded", !kapali);
-    d.setAttribute("aria-label", (kapali ? m.ac : m.kapatPencere) + ": " + m[{gorev: "gorevler", harita: "fetih", kasa: "kasalar", ordu: "ordu", esya: "envanter", unvan: "unvanlar", devlet: "devletBoyutu", lider: "liderlik", arkadas: "arkadaslar", profil: "profil", ayar: "ayarlar"}[ad]]);
+    d.setAttribute("aria-label", (kapali ? m.ac : m.kapatPencere) + ": " + m[{gorev: "gorevler", harita: "fetih", kasa: "kasalar", mini: "miniler", ordu: "ordu", esya: "envanter", unvan: "unvanlar", devlet: "devletBoyutu", lider: "liderlik", arkadas: "arkadaslar", profil: "profil", ayar: "ayarlar"}[ad]]);
   });
   for (const id of ["canta", "koleksiyon"]) {
     al(id).hidden = gorunum.liste !== id;
@@ -408,6 +408,7 @@ function ciz() {
   profilSay();
   Devlet.ciz();
   Gorev.ciz();
+  Mini.ciz();
   document.querySelectorAll("[data-cevir] span").forEach(s => {
     const i = Number(s.parentElement.dataset.cevir);
     s.textContent = m.cevirPay(kisaSure(cevirSn(o, i)), paraYaz(cevirAltin(o, i)));
