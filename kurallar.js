@@ -9,7 +9,7 @@ const EN_FAZLA_MS = 8 * 3600000; // oyun kapalıyken en fazla 8 saat işler
 const AKTIF_MS = 300000;       // tek kayıtta en fazla bu kadar açık süre sayılır
 const ARKA_KASA = 2;           // oyun arka plandayken/kapalıyken kasalar 2 kat yavaş
 const EN_COK_KASA = 99;        // envanterde açılmadan durabilen kasa
-const BIRLESTIR = 10;          // kaç kasa 1 Golden Case olur
+const BIRLESTIR = 7;          // kaç kasa 1 Golden Case olur
 const EN_COK_ALTIN_KASA = 99;  // envanterde durabilen Golden Case
 const ARKA_ALTIN = 10;         // altın ise 10 kat yavaş gelir
 const TOHUM_KASA = 3;          // sunucu her 3 kasada bir yeni şans tohumu verir
@@ -324,3 +324,6 @@ const PARA_BOLEN = 1000, GUC_BOLEN = 100;
 // devam eder: Age 2'de üç, Age 3'te dokuz, Age 4'te on bir sıfır daha. Diamond'dan atılmaz
 const CAG_BIRIM = [1, 1e3, 1e9, 1e11];
 const birim = d => d ? CAG_BIRIM[cagi(d) - 1] : 1;
+
+// Klanlar: kişi sınırı, katılma ve kurma için gereken Age (firestore.rules ile aynı)
+const KLAN_KISI = 15, KLAN_KATIL = 2, KLAN_KUR = 3;

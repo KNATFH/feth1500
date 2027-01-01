@@ -213,7 +213,7 @@ al("grupHepsi").onclick = () => {
   gorunumKaydet();
 };
 
-const SOSYAL = ["lider", "arkadas", "profil"]; // Sosyal bölümünün sekmeleri
+const SOSYAL = ["lider", "arkadas", "klan", "profil"]; // Sosyal bölümünün sekmeleri
 const CANTA = ["esya", "unvan"]; // Envanter bölümünün sekmeleri
 const grubu = ad => SOSYAL.includes(ad) ? "sosyal" : CANTA.includes(ad) ? "esya" : ad;
 const SEKMELER = ["dunya", ...CANTA, ...SOSYAL, "ayar"]; // yana kaydırma sırası
@@ -227,7 +227,7 @@ function pencereCiz() {
     p.classList.toggle("kapali", kapali);
     const d = p.querySelector(".katla");
     d.setAttribute("aria-expanded", !kapali);
-    d.setAttribute("aria-label", (kapali ? m.ac : m.kapatPencere) + ": " + m[{gorev: "gorevler", harita: "fetih", kasa: "kasalar", mini: "miniler", ordu: "ordu", esya: "envanter", unvan: "unvanlar", devlet: "devletBoyutu", lider: "liderlik", arkadas: "arkadaslar", profil: "profil", ayar: "ayarlar"}[ad]]);
+    d.setAttribute("aria-label", (kapali ? m.ac : m.kapatPencere) + ": " + m[{gorev: "gorevler", harita: "fetih", kasa: "kasalar", mini: "miniler", ordu: "ordu", esya: "envanter", unvan: "unvanlar", devlet: "devletBoyutu", lider: "liderlik", arkadas: "arkadaslar", klan: "klan", profil: "profil", ayar: "ayarlar"}[ad]]);
   });
   for (const id of ["canta", "koleksiyon"]) {
     al(id).hidden = gorunum.liste !== id;
@@ -257,6 +257,7 @@ function sekmeAc(ad, geri) {
     profilDegisti();
     liderYukle();
     Sosyal.ac();
+    Klan.sekme();
     Unvan.ciz(true);
   }
   if (once !== ad) ana.scrollTop = ad === "dunya" ? anaKayma : 0;

@@ -1,6 +1,6 @@
 // Firebase bağlantısı: kimlik, sunucu kaydı, tek oturum ve liderlik sorguları.
 // Kaydı firestore.rules denetler; buradaki hiçbir değer kendiliğinden kabul edilmez.
-import {ayar, AD_ALANI} from "./firebase-ayar.js?v=36";
+import {ayar, AD_ALANI} from "./firebase-ayar.js?v=37";
 
 const SURUM = "https://www.gstatic.com/firebasejs/12.0.0/firebase-";
 const HAMLE_ARASI = 25000;  // hamleler en geç bu kadar sonra gönderilir
@@ -12,7 +12,7 @@ const ASKI = "ASKI"; // sahibin askıya aldığı hesabın oturumu
 const askidaMi = d => !!d && d.oturum === ASKI;
 
 let yetki, db, uyg, auth, depo;
-let kullanici = null, belge = null, dinleme = null, varlikDinleme = null, uyariDinleme = null, kilitDinleme = null, dostDinleme = null, isimKilitli = false, kuyruk = [], calisiyor = null, istek = null;
+let kullanici = null, belge = null, dinleme = null, varlikDinleme = null, uyariDinleme = null, kilitDinleme = null, dostDinleme = null, klanDinleme = null, isimKilitli = false, kuyruk = [], calisiyor = null, istek = null;
 let sonNabiz = Date.now(), deneme = 0, baglaniyor = null, tasinacak = null;
 
 const oyunBelgesi = (uid = kullanici.uid, d = depo) => db.doc(d, "oyun", uid);
@@ -302,7 +302,71 @@ function dinle() {
   dostDinleme = db.onSnapshot(db.query(db.collection(depo, "dost"), db.where("uyeler", "array-contains", kullanici.uid)),
     s => Sosyal.geldi(s.docs.map(b => Object.assign({id: b.id}, b.data({serverTimestamps: "estimate"})))),
     e => console.warn("Arkadaş listesi okunamadı:", e));
+  klanDinleme = klanDinle();
 }
+// ---------- Klan ----------
+const klanBelgesi = id => db.doc(depo, "klan", id);
+const uyelikBelgesi = uid => db.doc(depo, "klanUye", uid);
+const davetBelgesi = (id, uid) => db.doc(depo, "klanDavet", id + "~" + uid);
+// Oyuncunun klanı, klanına gelen istekler (yalnız lidere) ve oyuncuya gelen davetler
+function klanDinle() {
+  const ben = kullanici.uid, kesin = {includeMetadataChanges: true};
+  let klanKes = null, istekKes = null, simdiki = "";
+  const istekBirak = () => { if (istekKes) istekKes(); istekKes = null; };
+  const klanBirak = () => { if (klanKes) klanKes(); klanKes = null; istekBirak(); };
+  const uyeKes = db.onSnapshot(uyelikBelgesi(ben), kesin, b => {
+    if (b.metadata.hasPendingWrites || b.metadata.fromCache) return;
+    const id = b.exists() ? b.data().klan : "";
+    if (id && id === simdiki) return;
+    simdiki = id;
+    klanBirak();
+    if (!id) return Klan.geldi(null);
+    klanKes = db.onSnapshot(klanBelgesi(id), kesin, k => {
+      if (k.metadata.hasPendingWrites || k.metadata.fromCache || !k.exists()) return;
+      const d = Object.assign({id}, k.data());
+      if (d.lider !== ben) istekBirak();
+      else if (!istekKes) istekKes = db.onSnapshot(db.collection(depo, "klan", id, "istek"),
+        s => Klan.istekler(s.docs.map(x => x.id)), e => console.warn("Klan istekleri okunamadı:", e));
+      Klan.geldi(d);
+    }, e => console.warn("Klan okunamadı:", e));
+  }, e => console.warn("Klan üyeliği okunamadı:", e));
+  const davetKes = db.onSnapshot(db.query(db.collection(depo, "klanDavet"), db.where("uid", "==", ben)),
+    s => Klan.davetler(s.docs.map(b => b.data())), e => console.warn("Klan davetleri okunamadı:", e));
+  return () => { klanBirak(); uyeKes(); davetKes(); };
+}
+async function klanOku(id) {
+  const b = await db.getDocFromServer(klanBelgesi(id));
+  return b.exists() ? Object.assign({id}, b.data()) : null;
+}
+const gucOku = async uid => (await db.getDocFromServer(oyunBelgesi(uid))).data().guc;
+const toplamGuc = uye => Object.values(uye).reduce((a, b) => a + b, 0);
+// Klan belgesini değiştirir. Aynı anda başka biri de yazmışsa ya da güç değişmişse
+// sunucu reddeder; güncel kayıtla yeniden denenir. f: yeni hali verir, null: gerek kalmadı
+async function klanYaz(id, f) {
+  for (let n = 0; ; n++) {
+    const o = await klanOku(id);
+    if (!o) return false;
+    const b = db.writeBatch(depo), y = await f(Object.assign({}, o, {uye: Object.assign({}, o.uye)}), b);
+    if (!y) return false;
+    delete y.id;
+    y.toplam = toplamGuc(y.uye);
+    b.set(klanBelgesi(id), y);
+    try { await b.commit(); return true; }
+    catch (e) {
+      if (e.code !== "permission-denied" || n > 1) throw e;
+      await bekle(400 + Math.random() * 600);
+    }
+  }
+}
+const klanaEkle = (id, uid, ek) => klanYaz(id, async (y, b) => {
+  if (y.uye[uid] !== undefined) return null;
+  if (Object.keys(y.uye).length >= KLAN_KISI) throw Object.assign(Error("klan dolu"), {code: "dolu"});
+  y.uye[uid] = await gucOku(uid);
+  y.son = uid;
+  b.set(uyelikBelgesi(uid), {klan: id});
+  if (ek) ek(b);
+  return y;
+});
 // Askıdaki hesap oynayamaz; askı kalkınca oyun kendiliğinden açılır
 function askida() {
   birak();
@@ -336,8 +400,10 @@ function birak() {
   if (uyariDinleme) uyariDinleme();
   if (kilitDinleme) kilitDinleme();
   if (dostDinleme) dostDinleme();
-  dinleme = varlikDinleme = uyariDinleme = kilitDinleme = dostDinleme = null;
+  if (klanDinleme) klanDinleme();
+  dinleme = varlikDinleme = uyariDinleme = kilitDinleme = dostDinleme = klanDinleme = null;
   Sosyal.temizle();
+  Klan.temizle();
   isimKilitli = false;
   uyariGoster(null);
   belge = null;
@@ -634,6 +700,72 @@ window.Bulut = {
   mesajDinle: (id, geldi, hata) => db.onSnapshot(db.query(db.collection(depo, "dost", id, "mesaj"),
     db.orderBy("zaman", "desc"), db.limit(50)), s => geldi(s.docs.map(b => Object.assign({id: b.id,
     bekliyor: b.metadata.hasPendingWrites}, b.data({serverTimestamps: "estimate"}))).reverse()), hata),
+  // ---------- Klan ----------
+  klanOku,
+  async uyelik(uid) {
+    const b = await db.getDocFromServer(uyelikBelgesi(uid));
+    return b.exists() ? b.data().klan : "";
+  },
+  // İsim alınmışsa false döner
+  async klanKur(id, ayar) {
+    if (await klanOku(id)) return false;
+    const ben = kullanici.uid, guc = await gucOku(ben), b = db.writeBatch(depo);
+    b.set(klanBelgesi(id), Object.assign({lider: ben, uye: {[ben]: guc}, toplam: guc, son: ben, zaman: db.serverTimestamp()}, ayar));
+    b.set(uyelikBelgesi(ben), {klan: id});
+    await b.commit();
+    return true;
+  },
+  klanGir: id => klanaEkle(id, kullanici.uid),
+  klanKabul: (id, uid) => klanaEkle(id, uid, b => b.delete(db.doc(depo, "klan", id, "istek", uid))),
+  klanAyar: (id, ayar) => klanYaz(id, y => Object.assign(y, ayar, {son: kullanici.uid})),
+  klanTazele: (id, uid) => klanYaz(id, async y => {
+    const guc = await gucOku(uid);
+    if (y.uye[uid] === undefined || y.uye[uid] === guc) return null;
+    y.uye[uid] = guc;
+    y.son = uid;
+    return y;
+  }),
+  // Ayrılma ya da çıkarma. Ayrılan liderin yerine en güçlü üye geçer; tek kalan klanı kapatır
+  async klanCikar(id, uid) {
+    const k = await klanOku(id);
+    if (k && Object.keys(k.uye).length === 1 && k.uye[uid] !== undefined) {
+      const istekler = await db.getDocsFromServer(db.collection(depo, "klan", id, "istek"));
+      await Promise.all(istekler.docs.map(x => db.deleteDoc(db.doc(depo, "klan", id, "istek", x.id)).catch(() => {})));
+      const b = db.writeBatch(depo);
+      b.delete(klanBelgesi(id));
+      b.delete(uyelikBelgesi(uid));
+      return b.commit();
+    }
+    return klanYaz(id, (y, b) => {
+      if (y.uye[uid] === undefined) return null;
+      delete y.uye[uid];
+      y.son = uid;
+      if (y.lider === uid) y.lider = Object.keys(y.uye).sort((a, b) => y.uye[b] - y.uye[a])[0];
+      b.delete(uyelikBelgesi(uid));
+      return y;
+    });
+  },
+  klanIstedi: async id => (await db.getDocFromServer(db.doc(depo, "klan", id, "istek", kullanici.uid))).exists(),
+  klanIste: id => db.setDoc(db.doc(depo, "klan", id, "istek", kullanici.uid), {zaman: db.serverTimestamp()}),
+  klanIstekSil: (id, uid = kullanici.uid) => db.deleteDoc(db.doc(depo, "klan", id, "istek", uid)),
+  klanDavetli: async (id, uid) => {
+    const b = await db.getDocFromServer(davetBelgesi(id, uid));
+    return b.exists() && b.data().lider === kullanici.uid;
+  },
+  async klanDavet(id, uid) {
+    await db.deleteDoc(davetBelgesi(id, uid)); // eski liderden kalan davet
+    await db.setDoc(davetBelgesi(id, uid), {klan: id, uid, lider: kullanici.uid, zaman: db.serverTimestamp()});
+  },
+  klanDavetSil: (id, uid = kullanici.uid) => db.deleteDoc(davetBelgesi(id, uid)),
+  async klanSirala(adet) {
+    const s = await db.getDocsFromServer(db.query(db.collection(depo, "klan"), db.orderBy("toplam", "desc"), db.limit(adet)));
+    return s.docs.map(b => Object.assign({id: b.id}, b.data()));
+  },
+  async klanAra(ad) {
+    const s = await db.getDocsFromServer(db.query(db.collection(depo, "klan"),
+      db.where(db.documentId(), ">=", ad), db.where(db.documentId(), "<", ad + "\uf8ff"), db.limit(10)));
+    return s.docs.map(b => Object.assign({id: b.id}, b.data()));
+  },
   async siralama(alan, adet) {
     const s = await db.getDocsFromServer(db.query(db.collection(depo, "oyun"),
       db.orderBy(alan, "desc"), db.limit(adet)));

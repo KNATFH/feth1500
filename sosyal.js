@@ -62,8 +62,9 @@ const Sosyal = (() => {
     if (await kisileriOku(dostlar.map(oteki))) { ciz(); sohbetUst(); }
   }
   function rozet() {
-    const n = (dostlar || []).filter(c => gelen(c) || okunmadi(c)).length;
-    document.querySelectorAll(".r-sosyal").forEach(r => { r.textContent = n || ""; });
+    const n = (dostlar || []).filter(c => gelen(c) || okunmadi(c)).length, k = Klan.bekleyen();
+    for (const [sinif, sayi] of [["r-sosyal", n + k], ["r-arkadas", n], ["r-klan", k]])
+      document.querySelectorAll("." + sinif).forEach(r => { r.textContent = sayi || ""; });
   }
 
   // Düğmeler: hem listede hem oyuncu profilinde
@@ -380,7 +381,9 @@ const Sosyal = (() => {
   setInterval(() => { if (!document.hidden && panelAcik()) yenile(); }, 65000);
 
   return {
-    geldi, rozet, profileEkle, dostSayisi: () => tanis ? tanis.length : 0,
+    geldi, rozet, profileEkle, kisi, kisileriOku, portre, isimli,
+    arkadaslar: () => (dostlar || []).filter(c => c.kabul).map(c => kisi(oteki(c))).filter(Boolean),
+    arkadaslariOku: () => kisileriOku((dostlar || []).filter(c => c.kabul).map(oteki), 300000), dostSayisi: () => tanis ? tanis.length : 0,
     ac: () => { if (panelAcik()) yenile(); },
     temizle() { // çıkış yapıldı ya da bağlantı bırakıldı
       dostlar = bulunan = profildeki = tanis = sikayetlenen = null;

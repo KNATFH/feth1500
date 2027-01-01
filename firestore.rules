@@ -120,7 +120,7 @@ service cloud.firestore {
     }
 
     // ---------- Golden Case ----------
-    // gk: açılmamış Golden Case, gt: sıradakinin tohumu. 10 kasa 1 Golden Case olur.
+    // gk: açılmamış Golden Case, gt: sıradakinin tohumu. 7 kasa 1 Golden Case olur.
     // ga: bugüne kadar açılan Golden Case (unvanlar için; eski sayfalar artırmaz).
     // Tohumu ilk birleştirme ve her açılış yeniler; başka hiçbir hamle değiştiremez,
     // yoksa oyuncu iyi bir sonuç gelene kadar yeniden deneyebilirdi.
@@ -128,7 +128,7 @@ service cloud.firestore {
       let j = n.gk - o.get('gk', 0);
       return n.gk is int && j >= 1 && n.gk <= 99
         && n.gt == ('gt' in o ? o.gt : request.time)
-        && n.acik == [] && ilerleme(n, o, 0, 10 * j, 0);
+        && n.acik == [] && ilerleme(n, o, 0, 7 * j, 0);
     }
     function altinAdimi(n, o) {
       let x = (o.gt.toMillis() + 117649) % 2147483647;
@@ -759,6 +759,104 @@ service cloud.firestore {
         && n.metin is string && n.metin.size() > 0 && n.metin.size() <= 300
         && c.son.id == id && c.son.zaman == request.time;
     }
+    // ---------- Klanlar ----------
+    // Klan belgesinin adı, isminin sade halidir: aynı isimde iki klan olmaz.
+    // uye: oyuncu -> klana yazılan gücü (en çok 15), toplam: bunların toplamı.
+    // son: bu adımın ilgili olduğu oyuncu; her adım yalnız onun payını değiştirebilir.
+    // /klanUye/{uid} oyuncunun tek klanını tutar ve klanla birlikte yazılır.
+    function klanYolu(id) { return /databases/$(database)/documents/klan/$(id); }
+    function klanUyesi(uid) { return /databases/$(database)/documents/klanUye/$(uid); }
+    function oyuncusu(uid) { return get(/databases/$(database)/documents/oyun/$(uid)).data; }
+    function klanAdi(isim) {
+      return isim.replace('[çÇ]', 'c').replace('[ğĞ]', 'g').replace('[ıİ]', 'i').replace('[öÖ]', 'o')
+        .replace('[şŞ]', 's').replace('[üÜ]', 'u').lower().replace('[ _.-]+', '_');
+    }
+    function klanGorunum(n) {
+      return n.acik is bool
+        && n.desen in [0, 1, 2, 3, 4, 5] && n.simge in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        && n.renk is list && n.renk.size() >= 1 && n.renk.size() <= 3
+        && n.renk.hasOnly([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) && n.renk.toSet().size() == n.renk.size();
+    }
+    function pay(l, i) { return i < l.size() ? l[i] : 0; }
+    function klanToplam(n) {
+      let l = n.uye.values();
+      let t = pay(l, 0) + pay(l, 1) + pay(l, 2) + pay(l, 3) + pay(l, 4) + pay(l, 5) + pay(l, 6) + pay(l, 7)
+        + pay(l, 8) + pay(l, 9) + pay(l, 10) + pay(l, 11) + pay(l, 12) + pay(l, 13) + pay(l, 14);
+      return l.size() >= 1 && l.size() <= 15 && n.toplam >= t * 0.999999 && n.toplam <= t * 1.000001;
+    }
+    // Yazılan güç oyuncunun kaydındakinden fazla olamaz; kayıt o sırada büyümüş olabilir
+    function klanGucu(n, d) { return n.uye[n.son] <= d.guc && n.uye[n.son] >= d.guc * 0.5; }
+    function klanKur(n, id) {
+      let ben = request.auth.uid;
+      let d = oyuncusu(ben);
+      return d.get('cag', 1) >= 3 && klanGorunum(n) && klanToplam(n) && klanGucu(n, d)
+        && n.keys().hasOnly(['isim', 'desen', 'simge', 'renk', 'acik', 'lider', 'uye', 'toplam', 'son', 'zaman']) && n.keys().size() == 10
+        && n.isim is string && id.size() >= 3 && id == klanAdi(n.isim)
+        && n.isim.matches('^[A-Za-z0-9ÇĞİÖŞÜçğıöşü_.-]([A-Za-z0-9ÇĞİÖŞÜçğıöşü _.-]{1,14})[A-Za-z0-9ÇĞİÖŞÜçğıöşü_.-]$')
+        && n.lider == ben && n.son == ben && n.uye.keys().hasOnly([ben]) && n.zaman == request.time
+        && getAfter(klanUyesi(ben)).data.klan == id;
+    }
+    function klanAdimi(n, o, id) {
+      let ben = request.auth.uid;
+      let d = n.diff(o).affectedKeys();
+      return n.son is string && n.uye.diff(o.uye).affectedKeys().hasOnly([n.son]) && klanToplam(n)
+        && (!(n.son in o.uye) ? d.hasOnly(['uye', 'toplam', 'son']) && klanaGiris(n, o, id)
+          : n.son in n.uye
+            // Gücü tazeleme: her üye her üye için yapabilir. Ayarları yalnız lider değiştirir
+            ? ben in o.uye && klanGucu(n, oyuncusu(n.son)) && klanGorunum(n)
+              && d.hasOnly(ben == o.lider ? ['uye', 'toplam', 'son', 'acik', 'desen', 'simge', 'renk'] : ['uye', 'toplam', 'son'])
+            // Ayrılan liderin yerine bir üye geçer; lider başkasını çıkarabilir
+            : d.hasOnly(['uye', 'toplam', 'son', 'lider']) && !existsAfter(klanUyesi(n.son))
+              && (n.son == ben || ben == o.lider)
+              && (n.son == o.lider ? n.lider in n.uye : n.lider == o.lider));
+    }
+    // Açık klana herkes girer. Davetli klana liderin davetiyle ya da liderin kabul ettiği istekle girilir
+    function klanaGiris(n, o, id) {
+      let ben = request.auth.uid;
+      let d = oyuncusu(n.son);
+      return n.son in n.uye && d.get('cag', 1) >= 2 && klanGucu(n, d)
+        && getAfter(klanUyesi(n.son)).data.klan == id
+        && (n.son == ben
+          ? o.acik == true || get(/databases/$(database)/documents/klanDavet/$(id + '~' + ben)).data.lider == o.lider
+          : ben == o.lider && exists(/databases/$(database)/documents/klan/$(id)/istek/$(n.son)));
+    }
+    match /klan/{id} {
+      allow get: if girisli();
+      allow list: if girisli() && request.query.limit <= 100;
+      allow create: if oynar() && klanKur(request.resource.data, id);
+      allow update: if oynar() && klanAdimi(request.resource.data, resource.data, id);
+      allow delete: if oynar() && resource.data.lider == request.auth.uid
+        && resource.data.uye.size() == 1 && !existsAfter(klanUyesi(request.auth.uid));
+    }
+    match /klanUye/{uid} {
+      allow get: if girisli();
+      allow create: if oynar() && request.resource.data.keys().hasOnly(['klan'])
+        && uid in getAfter(klanYolu(request.resource.data.klan)).data.uye;
+      allow delete: if oynar() && (!existsAfter(klanYolu(resource.data.klan))
+        || !(uid in getAfter(klanYolu(resource.data.klan)).data.uye));
+    }
+    // Davetli klana katılma isteği; yalnız isteyen ve klanın lideri görür
+    match /klan/{id}/istek/{uid} {
+      allow get, delete: if girisli() && (request.auth.uid == uid || get(klanYolu(id)).data.lider == request.auth.uid);
+      allow list: if girisli() && get(klanYolu(id)).data.lider == request.auth.uid;
+      allow create: if oynar() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['zaman']) && request.resource.data.zaman == request.time
+        && oyuncusu(uid).get('cag', 1) >= 2 && exists(klanYolu(id)) && !exists(klanUyesi(uid));
+    }
+    // Liderin daveti. Belge adı: klan~oyuncu. Lider değişirse eski davet geçmez
+    match /klanDavet/{no} {
+      allow get, delete: if girisli()
+        && (no.split('~')[1] == request.auth.uid || get(klanYolu(no.split('~')[0])).data.lider == request.auth.uid);
+      allow list: if girisli() && resource.data.uid == request.auth.uid;
+      allow create: if oynar() && davetUygun(request.resource.data, no);
+    }
+    function davetUygun(n, no) {
+      return n.keys().hasOnly(['klan', 'uid', 'lider', 'zaman']) && n.keys().size() == 4
+        && no == n.klan + '~' + n.uid && n.lider == request.auth.uid && n.zaman == request.time
+        && get(klanYolu(n.klan)).data.lider == request.auth.uid
+        && oyuncusu(n.uid).get('cag', 1) >= 2 && !exists(klanUyesi(n.uid));
+    }
+
 
     match /aktarim/{hedef} {
       allow get: if girisli() && request.auth.uid == hedef;

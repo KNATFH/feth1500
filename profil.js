@@ -210,6 +210,7 @@ function profilIc(d, benim) {
       <div><h3>${kacis(d.isim)}${cagRozet(d)}</h3>${Unvan.etiket(d)}<p class="bio">${d.bio ? kacis(d.bio) : benim ? m.bioYok : ""}</p>
       ${benim ? `<button type="button" id="profilDuzenle" class="ikincil">${m.profilDuzenle}</button>` : ""}</div>
     </div>
+    <div class="klanYer"></div>
     <dl class="sayilar${elmasVar(d) ? " elmasli" : ""}">${istatistik(d).map(([ad, n]) => `<div><dt>${ad}</dt><dd>${n}</dd></div>`).join("")}</dl>
     <div class="dunyaPay cag${cagi(d)}"><p>${m.dunyaPay(yuzdeYaz(d.yuzde))}</p><div class="bar"><div style="width:${d.yuzde}%"></div></div></div>
     ${Devlet.rozet(d.yuzde)}
@@ -227,6 +228,7 @@ function profilDegisti() {
   const k = Bulut.kisi();
   if (!k || !o || !profilAcik()) return;
   al("profil").innerHTML = profilIc(Object.assign({}, k, o), true);
+  Klan.profileYaz(al("profil").querySelector(".klanYer"), k);
   al("profilDuzenle").onclick = al("resimDegis").onclick = profilDuzenle;
   al("profil").querySelector(".profilCanta").ontoggle = e => { gorunum.grup.profil = e.target.open; gorunumKaydet(); };
 }
@@ -240,12 +242,14 @@ function oyuncuAc(d) {
   if (d.uid !== Bulut.kisi().uid) Gorev.olay("bak");
   al("oyuncuIc").innerHTML = profilIc(d, false);
   Sosyal.profileEkle(d);
+  Klan.profileYaz(al("oyuncuIc").querySelector(".klanYer"), d);
   pencereAc(al("oyuncu"), true);
 }
 al("oyuncuKapat").onclick = () => al("oyuncu").close();
 
 // ---------- Liderlik tablosu ----------
-const TABLOLAR = [["guc", "ik-guc", gucYaz], ["esya", "ik-canta", n => `${n}/${TOPLAM_ESYA + 1}`], ["maxPara", "ik-altin", (n, d) => d.et > 0 ? `<svg class="ik"><use href="#ik-elmas"/></svg> ${elmasYaz(d.et)}` : paraYaz(n)]];
+const TABLOLAR = [["guc", "ik-guc", gucYaz], ["esya", "ik-canta", n => `${n}/${TOPLAM_ESYA + 1}`], ["maxPara", "ik-altin", (n, d) => d.et > 0 ? `<svg class="ik"><use href="#ik-elmas"/></svg> ${elmasYaz(d.et)}` : paraYaz(n)],
+  ["klan", "ik-klan", (n, k) => gucYaz(k.toplam)]];
 // Para tablosunda önce Diamond kazananlar (kazandıkları Diamond'a göre), altta altınlar
 async function paraSirala(boy) {
   const elmasli = (await Bulut.siralama("et", boy)).filter(d => d.et > 0);
@@ -254,21 +258,22 @@ async function paraSirala(boy) {
   return elmasli.concat((await Bulut.siralama("maxPara", boy)).filter(d => !var_.has(d.uid))).slice(0, boy);
 }
 const BOYLAR = [5, 20, 100];
-let liderBellek = {}, liderBoy = {guc: 0, esya: 0, maxPara: 0}, liderIstek = 0;
+let liderBellek = {}, liderBoy = {guc: 0, esya: 0, maxPara: 0, klan: 0}, liderIstek = 0;
 
 function liderCiz() {
   const ben = Bulut.kisi();
   al("lider").innerHTML = TABLOLAR.map(([alan, simge, goster]) => {
     const b = liderBellek[alan], boy = BOYLAR[liderBoy[alan]];
-    const satir = (d, sira) => `<li${ben && d.uid === ben.uid ? ' class="ben"' : ""}><button type="button" data-tablo="${alan}" data-sira="${sira}">
-      <span class="sira s${sira + 1}">${sira + 1}</span><span class="kucukResim">${resim(d.resim)}</span>
-      <span class="ad"><span>${kacis(d.isim)}</span>${cagRozet(d)}${Unvan.etiket(d)}</span><b>${goster(d[alan], d)}</b></button></li>`;
+    const klan = alan === "klan", bizim = klan && Klan.benimki();
+    const satir = (d, sira) => `<li${(klan ? bizim && d.id === bizim.id : ben && d.uid === ben.uid) ? ' class="ben"' : ""}><button type="button" data-tablo="${alan}" data-sira="${sira}">
+      <span class="sira s${sira + 1}">${sira + 1}</span><span class="kucukResim">${klan ? Arma.svg(d) : resim(d.resim)}</span>
+      <span class="ad"><span>${kacis(d.isim)}</span>${klan ? `<small class="klanKac">${Object.keys(d.uye).length}/${KLAN_KISI}</small>` : cagRozet(d) + Unvan.etiket(d)}</span><b>${goster(d[alan], d)}</b></button></li>`;
     const liste = b && b.veri.slice(0, boy);
-    const icinde = ben && liste && liste.some(d => d.uid === ben.uid);
+    const benimki = klan ? bizim : ben, icinde = benimki && liste && liste.some(d => klan ? d.id === bizim.id : d.uid === ben.uid);
     const daha = b && b.veri.length >= boy && liderBoy[alan] < BOYLAR.length - 1;
     return `<section class="tablo"><h3><svg class="ik"><use href="#${simge}"/></svg>${m.tablo[alan]}<small>${m.ilk(boy)}</small></h3>
-      ${!b ? `<p class="bosYazi">${m.yukleniyor}</p>` : b.hata ? `<p class="bosYazi">${m.tabloHata}</p>` : `<ol>${liste.map(satir).join("")}</ol>`}
-      ${ben && b && !b.hata && !icinde ? `<p class="benAlt">${kacis(ben.isim)} <b>${goster(ben[alan], ben)}</b></p>` : ""}
+      ${!b ? `<p class="bosYazi">${m.yukleniyor}</p>` : b.hata ? `<p class="bosYazi">${m.tabloHata}</p>` : liste.length ? `<ol>${liste.map(satir).join("")}</ol>` : `<p class="bosYazi">${m.klanYok}</p>`}
+      ${benimki && b && !b.hata && !icinde ? `<p class="benAlt">${kacis(benimki.isim)} <b>${goster(benimki[alan], benimki)}</b></p>` : ""}
       ${b && !b.hata && (daha || liderBoy[alan]) ? `<div class="dugmeler">
         ${daha ? `<button type="button" class="ikincil" data-genis="${alan}">${m.genislet(BOYLAR[liderBoy[alan] + 1])}</button>` : ""}
         ${liderBoy[alan] ? `<button type="button" class="ikincil" data-dar="${alan}">${m.daralt}</button>` : ""}</div>` : ""}</section>`;
@@ -282,7 +287,7 @@ async function liderYukle() {
   await Promise.all(TABLOLAR.map(async ([alan]) => {
     const boy = BOYLAR[liderBoy[alan]], b = liderBellek[alan];
     if (b && !b.hata && b.boy >= boy && Date.now() - b.zaman < 60000) return;
-    try { liderBellek[alan] = {boy, zaman: Date.now(), veri: await (alan === "maxPara" ? paraSirala(boy) : Bulut.siralama(alan, boy))}; }
+    try { liderBellek[alan] = {boy, zaman: Date.now(), veri: await (alan === "maxPara" ? paraSirala(boy) : alan === "klan" ? Bulut.klanSirala(boy) : Bulut.siralama(alan, boy))}; }
     catch (e) {
       console.warn("Tablo okunamadı:", e);
       if (!b) liderBellek[alan] = {boy, zaman: 0, hata: true, veri: []};
@@ -296,6 +301,7 @@ al("lider").onclick = e => {
   const {genis, dar: kucult, tablo, sira} = d.dataset;
   if (genis) { liderBoy[genis]++; liderYukle(); }
   else if (kucult) { liderBoy[kucult] = 0; liderCiz(); }
+  else if (tablo === "klan") Klan.ac(liderBellek.klan.veri[sira].id);
   else oyuncuAc(liderBellek[tablo].veri[sira]);
 };
 setInterval(() => { if (!document.hidden) liderYukle(); }, 65000);

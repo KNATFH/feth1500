@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fetih 1500</title>
-<link rel="stylesheet" href="style.css?v=36">
+<link rel="stylesheet" href="style.css?v=37">
 </head>
 <body data-yan="esya">
 <header>
@@ -77,7 +77,8 @@
     </div>
     <div class="sosyalBar">
       <button type="button" data-ac="lider" data-m="liderlik"></button>
-      <button type="button" data-ac="arkadas"><span data-m="arkadaslar"></span><i class="r-sosyal"></i></button>
+      <button type="button" data-ac="arkadas"><span data-m="arkadaslar"></span><i class="r-arkadas"></i></button>
+      <button type="button" data-ac="klan"><span data-m="klan"></span><i class="r-klan"></i></button>
       <button type="button" data-ac="profil" data-m="profil"></button>
     </div>
     <section class="panel" id="p-esya">
@@ -101,6 +102,10 @@
     <section class="panel" id="p-arkadas">
       <div class="bas"><h2 data-m="arkadaslar"></h2><button class="katla" type="button"></button></div>
       <div class="govde" id="arkadas"></div>
+    </section>
+    <section class="panel" id="p-klan">
+      <div class="bas"><h2 data-m="klan"></h2><button class="katla" type="button"></button></div>
+      <div class="govde" id="klan"></div>
     </section>
     <section class="panel" id="p-profil">
       <div class="bas"><h2 data-m="profil"></h2><button class="katla" type="button"></button></div>
@@ -130,7 +135,8 @@
 </div>
 <div class="sosyalBar altta">
   <button type="button" data-ac="lider"><svg><use href="#ik-lider"/></svg><span data-m="liderlik"></span></button>
-  <button type="button" data-ac="arkadas"><svg><use href="#ik-sosyal"/></svg><span data-m="arkadaslar"></span><i class="r-sosyal"></i></button>
+  <button type="button" data-ac="arkadas"><svg><use href="#ik-sosyal"/></svg><span data-m="arkadaslar"></span><i class="r-arkadas"></i></button>
+  <button type="button" data-ac="klan"><svg><use href="#ik-klan"/></svg><span data-m="klan"></span><i class="r-klan"></i></button>
   <button type="button" data-ac="profil"><svg><use href="#ik-profil"/></svg><span data-m="profil"></span></button>
 </div>
 <nav>
@@ -187,6 +193,15 @@
 <dialog id="ekle"><button id="ekleKapat" class="carpiDugme" type="button" data-etiket="kapat">✕</button><h2 data-m="arkadasEkle"></h2><p class="not" data-m="ekleNot"></p>
   <form id="ekleForm"><input id="ekleAd" type="text" maxlength="16" autocomplete="off" spellcheck="false" enterkeyhint="search" data-etiket="isim"><button type="submit" data-m="ara"></button></form>
   <div id="ekleSonuc" aria-live="polite"></div></dialog>
+<dialog id="klanPencere"><button id="klanKapat" class="carpiDugme" type="button" data-etiket="kapat">✕</button><div id="klanIc"></div></dialog>
+<dialog id="klanKurma"><form id="klanKurForm" method="dialog"><h2 id="klanKurBaslik"></h2>
+  <div class="klanBas"><div id="klanOnizle"></div><div><label for="klanAd" data-m="klanAdi"></label><input id="klanAd" type="text" maxlength="16" autocomplete="off" spellcheck="false" aria-describedby="klanAdNot klanHata">
+    <small id="klanAdNot" class="not"></small><p id="klanHata" class="hata" role="alert"></p><button id="klanRasgele" class="ikincil" type="button" data-m="klanRasgele"></button></div></div>
+  <div id="klanSecenek"></div>
+  <div class="dugmeler"><button id="klanKurTamam" type="submit"></button><button id="klanKurVazgec" class="ikincil" type="button" data-m="vazgec"></button></div></form></dialog>
+<dialog id="klanDavetPencere"><button id="klanDavetKapat" class="carpiDugme" type="button" data-etiket="kapat">✕</button><h2 data-m="klanDavetEt"></h2><p class="not" data-m="ekleNot"></p>
+  <form id="klanDavetForm"><input id="klanDavetAd" type="text" maxlength="16" autocomplete="off" spellcheck="false" enterkeyhint="search" data-etiket="isim"><button type="submit" data-m="ara"></button></form>
+  <div id="klanDavetSonuc" aria-live="polite"></div></dialog>
 <dialog id="sohbet"><div class="sohbetUst"><button id="sohbetKim" type="button"></button><button id="sikayetAc" class="ikincil" type="button" data-m="sikayetEt"></button><button id="sohbetKapat" class="carpiDugme" type="button" data-etiket="kapat">✕</button></div>
   <div id="mesajlar" role="log" aria-live="polite"></div>
   <form id="mesajForm"><textarea id="mesajGir" rows="1" maxlength="300" data-etiket="mesajYaz" enterkeyhint="send"></textarea><button type="submit" data-m="gonder"></button></form></dialog>
@@ -208,21 +223,22 @@
 <div id="kutlama" role="status"></div>
 <div id="bildirim" role="status"></div>
 
-<script src="kurallar.js?v=36"></script>
-<script src="dil.js?v=36"></script>
-<script src="cizim.js?v=36"></script>
-<script src="harita.js?v=36"></script>
-<script src="kayit.js?v=36"></script>
-<script src="oyun.js?v=36"></script>
-<script src="devlet.js?v=36"></script>
-<script src="profil.js?v=36"></script>
-<script src="sosyal.js?v=36"></script>
-<script src="gorev.js?v=36"></script>
-<script src="mini.js?v=36"></script>
-<script src="unvan.js?v=36"></script>
-<script src="gunluk.js?v=36"></script>
-<script src="gezinme.js?v=36"></script>
-<script src="basla.js?v=36"></script>
-<script type="module" src="bulut.js?v=36"></script>
+<script src="kurallar.js?v=37"></script>
+<script src="dil.js?v=37"></script>
+<script src="cizim.js?v=37"></script>
+<script src="harita.js?v=37"></script>
+<script src="kayit.js?v=37"></script>
+<script src="oyun.js?v=37"></script>
+<script src="devlet.js?v=37"></script>
+<script src="profil.js?v=37"></script>
+<script src="sosyal.js?v=37"></script>
+<script src="klan.js?v=37"></script>
+<script src="gorev.js?v=37"></script>
+<script src="mini.js?v=37"></script>
+<script src="unvan.js?v=37"></script>
+<script src="gunluk.js?v=37"></script>
+<script src="gezinme.js?v=37"></script>
+<script src="basla.js?v=37"></script>
+<script type="module" src="bulut.js?v=37"></script>
 </body>
 </html>
