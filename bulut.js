@@ -1,6 +1,6 @@
 // Firebase bağlantısı: kimlik, sunucu kaydı, tek oturum ve liderlik sorguları.
 // Kaydı firestore.rules denetler; buradaki hiçbir değer kendiliğinden kabul edilmez.
-import {ayar, AD_ALANI} from "./firebase-ayar.js?v=34";
+import {ayar, AD_ALANI} from "./firebase-ayar.js?v=35";
 
 const SURUM = "https://www.gstatic.com/firebasejs/12.0.0/firebase-";
 const HAMLE_ARASI = 25000;  // hamleler en geç bu kadar sonra gönderilir
@@ -38,6 +38,7 @@ function veri(temel, adim, sira) {
     tohum: adim.yenile ? db.serverTimestamp() : temel.tohum,
     zaman: db.serverTimestamp(), sira, tur: adim.tur});
   if (adim.tur === "d") y.gz = db.serverTimestamp();
+  if (adim.tur === "o" && y.mo.length === 4) y.mg = db.serverTimestamp(); // üçlünün ilk oyunu
   if (adim.tur === "x" || (adim.tur === "m" || adim.tur === "d" && adim.alan.gk) && !temel.gt) y.gt = db.serverTimestamp();
   if (!y.gt) delete y.gk;
   if (!(y.cag > 1)) delete y.cag;
@@ -54,7 +55,7 @@ async function sunucudanOku(uid) {
   for (let n = 0; n < 20; n++) {
     const b = await db.getDocFromServer(oyunBelgesi(uid)), d = b.exists() ? b.data() : null;
     // Yazma sürerken sunucu saatleri boş gelir: kesinleşmiş kayıt beklenir
-    if (!d || !b.metadata.hasPendingWrites && d.zaman && d.tohum && d.gt !== null && d.gz !== null) return d;
+    if (!d || !b.metadata.hasPendingWrites && d.zaman && d.tohum && d.gt !== null && d.gz !== null && d.mg !== null) return d;
     await bekle(200);
   }
   throw Error("kayıt kesinleşmedi");
@@ -270,7 +271,7 @@ function dinle() {
   dinleme = db.onSnapshot(oyunBelgesi(), {includeMetadataChanges: true}, b => {
     if (!b.exists() || b.metadata.hasPendingWrites || b.metadata.fromCache) return;
     const d = b.data();
-    if (!d.zaman || !d.tohum || d.gt === null || d.gz === null || !belge || d.sira < belge.sira) return;
+    if (!d.zaman || !d.tohum || d.gt === null || d.gz === null || d.mg === null || !belge || d.sira < belge.sira) return;
     if (d.oturum !== oturum) return devret(d);
     const adi = belge.isim;
     oku(d);
@@ -546,14 +547,21 @@ window.Bulut = {
       return {gun, odul};
     });
   },
-  // Bu 30 dakikada oynanan mini oyunlar
-  miniOynanan: no => belge && belge.mg === no ? belge.mo : [],
-  miniAl(no, oyun, sn) {
-    const mo = this.miniOynanan(no).concat(oyun);
+  // Oyuncunun üçlüsü. bas: ilk oyunun anı, 0: süre daha başlamadı
+  mini() {
+    if (!belge || !kullanici) return null;
+    const bas = belge.mg && belge.mg.toMillis ? Math.floor(belge.mg.toMillis()) : 0;
+    if (bas && Kayit.simdi() < bas + MINI_MS + 1000)
+      return {bas, bitis: bas + MINI_MS + 1000, liste: belge.mo.slice(0, 3), oynanan: belge.mo.slice(3)};
+    return {bas: 0, bitis: 0, oynanan: [], liste: bas ? miniSonraki(bas, belge.mo.slice(0, 3)) : miniIlk(kullanici.uid)};
+  },
+  // d: oyun başlarken mini() ne verdiyse o. Süre oyun sırasında dolsa da ödül o üçlüye yazılır
+  miniAl(d, oyun, sn) {
+    const mo = (d.bas ? belge.mo : d.liste).concat(oyun);
     return ozelGonder("o", y => {
       y.para += gelir(y) * sn;
       y.acik = [oyun, sn];
-      return {mg: no, mo};
+      return {mo};
     });
   },
   // Sıradaki günlük ödül ve gelmesine kalan süre (ms); 0 ya da eksi: hazır

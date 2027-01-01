@@ -348,20 +348,28 @@ service cloud.firestore {
     // 30 dakikada bir 6 oyundan 3'ü gelir, her biri dönemde bir kez oynanır. mg: dönemin
     // numarası, mo: o dönemde oynananlar, acik: [oyun, kaç saniyelik kazanç]. Oyun tarayıcıda
     // oynanır, sunucu puanı göremez: hangi oyunların açık olduğunu ve en yüksek ödülü denetler.
-    // Dönem biterken başlayan oyun 5 dakika içinde kaydedilebilir.
-    function miniNo(ms) { return int(math.floor(ms / 1800000.0)); }
+    // mg: üçlünün ilk oyununun oynandığı an, mo: [üçlü, oynananlar]. 30 dakika dolmadan yeni
+    // üçlü başlamaz. Üçlüyü oyuncu seçemez: önceki başlangıç anından çıkar.
+    function miniTers(l) { return [0, 1, 2, 3, 4, 5].toSet().difference(l); }
+    function miniGrup(i) {
+      return [[0, 1, 2], [0, 3, 4], [0, 1, 5], [0, 2, 3], [0, 4, 5], [0, 1, 3], [0, 2, 4], [0, 3, 5],
+        [0, 1, 4], [0, 2, 5]][i % 10].toSet();
+    }
+    function miniIlk(i) { return i % 20 < 10 ? miniGrup(i) : miniTers(miniGrup(i)); }
+    function miniSonraki(l, onceki) { return l.intersection(onceki).size() < 2 ? l : miniTers(l); }
     function miniAdimi(n, o) {
-      let eski = n.mg == o.get('mg', 0) ? o.mo : [];
-      let k = eski.size();
+      let k = n.mo.size();
       let g = n.acik[0];
       let sn = n.acik[1];
+      let eskiVar = o.get('mg', 0) is timestamp;
       return n.acik.size() == 2 && g is int && g >= 0 && g <= 5 && sn is int
         && sn >= 0 && sn <= [360, 420, 420, 600, 420, 660][g]
-        && n.mg is int && n.mg >= o.get('mg', 0)
-        && n.mg <= miniNo(request.time.toMillis()) && n.mg >= miniNo(request.time.toMillis() - 300000)
-        && n.mo.size() == k + 1 && (k == 0 || n.mo[0:k] == eski) && n.mo[k] == g && !(g in eski)
-        && (g in [[0, 1, 2], [0, 3, 4], [0, 1, 5], [0, 2, 3], [0, 4, 5], [0, 1, 3], [0, 2, 4], [0, 3, 5],
-          [0, 1, 4], [0, 2, 5]][int(math.floor(n.mg / 2.0)) % 10]) == (n.mg % 2 == 0)
+        && k >= 4 && k <= 6 && n.mo[k - 1] == g && g in n.mo[0:3]
+        && (eskiVar && n.mg == o.mg ? k == o.mo.size() + 1 && n.mo[0:k - 1] == o.mo && !(g in o.mo[3:k - 1])
+          : k == 4 && n.mg == request.time && n.mo[0:3].toSet() == (eskiVar
+            ? miniSonraki(miniGrup(o.mg.toMillis()), o.mo[0:3].toSet())
+            : miniIlk('_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'.split(request.auth.uid[0:1])[0].size()))
+            && (!eskiVar || request.time.toMillis() >= o.mg.toMillis() + 1800000))
         && ilerleme(n, o, sn, 0, 0);
     }
 

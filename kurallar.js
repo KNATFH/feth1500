@@ -79,15 +79,24 @@ const cevirAltin = (o, i) => gelir(o) * cevirSn(o, i);
 // Görevler 3 saatte bir yenilenir. Ödül: kasa sayısı ve kaç saniyelik altın
 const GOREV_MS = 3 * 3600000;
 const ODUL_KASA = 10, ODUL_SN = 600;
-// Mini oyunlar: 30 dakikada bir 3 tanesi gelir, her biri bir kez oynanır. Arka arkaya
-// gelen iki dönem birbirini tamamlar: bir saatte 6 oyunun hepsi çıkmış olur.
+// Mini oyunlar: her oyuncuya 3 tanesi gelir, her biri bir kez oynanır. İlk oyun oynanınca 30
+// dakika başlar, dolunca yeni üçlü gelir: öncekiyle en çok bir oyunu aynıdır.
 // ad, en az ve en çok kaç saniyelik altın kazancı
 const MINI_MS = 1800000;
 const MINI = [["zaman", 120, 360], ["sepet", 60, 420], ["elma", 60, 420],
   ["halka", 0, 600], ["hafiza", 60, 420], ["renk", 0, 660]];
 const MINI_GRUP = [[0, 1, 2], [0, 3, 4], [0, 1, 5], [0, 2, 3], [0, 4, 5], [0, 1, 3], [0, 2, 4], [0, 3, 5], [0, 1, 4], [0, 2, 5]];
-const miniNo = ms => Math.floor(ms / MINI_MS);
-const miniOyunlar = no => [0, 1, 2, 3, 4, 5].filter(g => MINI_GRUP[Math.floor(no / 2) % 10].includes(g) === (no % 2 === 0));
+const MINI_HARF = "_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+const miniTers = l => [0, 1, 2, 3, 4, 5].filter(g => !l.includes(g));
+// Hiç oynamamış oyuncunun üçlüsü kimliğinden, sonrakiler önceki üçlünün başladığı andan çıkar
+const miniIlk = uid => {
+  const n = MINI_HARF.split(uid[0])[0].length, l = MINI_GRUP[n % 10];
+  return n % 20 < 10 ? l : miniTers(l);
+};
+const miniSonraki = (ms, onceki) => {
+  const l = MINI_GRUP[ms % 10];
+  return l.filter(g => onceki.includes(g)).length < 2 ? l : miniTers(l);
+};
 // Günlük ödül: alındıktan 24 saat sonra sıradaki gelir, 15. günden sonra başa döner.
 // sn: saniyelik kazanç, kasa, altin: Golden Case, mitik ve sonsuz: rasgele eşya
 const GUNLUK_MS = 24 * 3600000;
