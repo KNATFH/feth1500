@@ -3,7 +3,7 @@
 /* Mürekkep, pirinç ve lake kırmızısı: eski bir sefer haritasının renkleri */
 :root{--altin:#f2c45c;--cizgi:#e0b45a2e;--yazi:#f6eedc;--soluk:#b9b19c;--zemin:#0a1716;--yuzey:#12241f;--yuzey2:#1b342d;
   --kirmizi:#c4372b;--canli:saturate(1.12) brightness(1.04);--baslik:"Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif}
-html{height:100%}
+html{height:100%;color-scheme:dark;scrollbar-color:#4d5a50 transparent}
 /* Sayfa kaymaz; uzun listeler kendi penceresinin içinde kayar */
 body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;
   color:var(--yazi);font-family:system-ui,sans-serif;
