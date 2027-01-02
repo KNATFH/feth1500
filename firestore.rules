@@ -148,7 +148,8 @@ service cloud.firestore {
         && n.esya == n.kol.size() + (n.ultra ? 1 : 0)
         && n.gb == o.gb + (ultra ? 100 : 0) + (yeni ? [1, 2, 3, 5, 7, 10, 14, 20, 30, 50][i] : 0)
         && n.ab == o.ab + (ultra ? 30 : 0) + (yeni ? [0.5, 0.5, 1, 1.5, 2, 3, 4, 6, 9, 15][i] : 0)
-        && ilerleme(n, o, yeni ? 0 : [2, 3, 4, 5, 6, 8, 12, 20, 40, 100][i], 0, 0);
+        // Tekrar gelen eşya normal kasadakinin 10 katı saniye kazandırır
+        && ilerleme(n, o, yeni ? 0 : [20, 30, 40, 50, 60, 80, 120, 200, 400, 1000][i], 0, 0);
     }
 
     // ---------- Asker alma ----------
@@ -397,8 +398,7 @@ service cloud.firestore {
       let l = [0, 1, 2, 3, 4, 5, 6, 7].removeAll(onceki);
       return l.removeAll([l[[0, 0, 0, 0, 1, 1, 1, 2, 2, 3][i]], l[[1, 2, 3, 4, 2, 3, 4, 3, 4, 4][i]]]).toSet();
     }
-    // 39. sürümden önce açılmış sayfalar yalnız ilk 6 oyunu bilir
-    function miniEski(l, onceki) { return l.intersection(onceki).size() < 2 ? l : miniTers(l); }
+
     function miniAdimi(n, o) {
       let k = n.mo.size();
       let g = n.acik[0];
@@ -410,8 +410,7 @@ service cloud.firestore {
         && (eskiVar && n.mg == o.mg ? k == o.mo.size() + 1 && n.mo[0:k - 1] == o.mo && !(g in o.mo[3:k - 1])
           : k == 4 && n.mg == request.time
             && (eskiVar ? request.time.toMillis() >= o.mg.toMillis() + 1800000
-                && (n.mo[0:3].toSet() == miniSonraki(o.mg.toMillis() % 10, o.mo[0:3])
-                  || n.mo[0:3].toSet() == miniEski(miniGrup(o.mg.toMillis()), o.mo[0:3].toSet()))
+                && n.mo[0:3].toSet() == miniSonraki(o.mg.toMillis() % 10, o.mo[0:3])
               : n.mo[0:3].toSet() == miniIlk(harfNo())))
         && ilerleme(n, o, sn, 0, 0);
     }
@@ -450,6 +449,21 @@ service cloud.firestore {
       let t = 'uz' in o ? o.uz.toMillis() : 0;
       return n.uz == request.time && request.time.toMillis() - t >= 120000 && n.acik == []
         && ilerleme(n, o, t % 4 == 3 ? 300 : 60, 0, 0);
+    }
+
+    // ---------- Altın Saat ----------
+    // Her tam saatin ilk 10 dakikasında oyun açıkken geçen süre 3 kat kazandırır. acik[0]: bu
+    // kayıttaki sürenin kaç ms'si o 10 dakikada, açık geçti. Son kayıttan bu yana geçen sürenin
+    // o dakikalara düşen kısmını aşamaz; son ilerlediği için aynı dakika iki kez sayılmaz.
+    // Saatler sonra geriye dönük de istenemez (2 saat, bağlantısı kopan oyuncular için pay).
+    function altinSaatAdimi(n, o) {
+      let h = n.acik[0];
+      let e = n.son % 3600000;
+      let bas = e - (n.son - o.son);
+      return n.acik.size() == 1 && h is int && h >= 1 && h <= n.a
+        && h <= (e < 600000 ? e : 600000) - (bas > 0 ? bas : 0)
+        && request.time.toMillis() - n.son <= 7200000
+        && ilerleme(n, o, h / 500.0, 0, 0);
     }
 
     // ---------- Profil resimleri ----------
@@ -511,10 +525,10 @@ service cloud.firestore {
       return n.keys().hasOnly(['isim', 'bio', 'resim', 'para', 'maxPara', 'ordu', 'ham', 'harc',
           'guc', 'kol', 'gb', 'ab', 'esya', 'ultra', 'yuzde', 'kasa', 'sayac', 'acilan', 'tohum',
           'son', 'zaman', 'a', 'b', 'acik', 'sira', 'oturum', 'tur', 'gun', 'odul', 'gk', 'gt', 'cag', 'gn', 'gz',
-          'ga', 'ut', 'un', 'mg', 'mo', 'el', 'et', 'es', 'ev', 'cz', 'uz', 'rk'])
+          'ga', 'ut', 'un', 'mg', 'mo', 'el', 'et', 'es', 'ev', 'cz', 'uz', 'rk', 'ce'])
         && n.keys().size() == 27 + ('gun' in n ? 2 : 0) + ('gk' in n ? 2 : 0) + ('cag' in n ? 1 : 0)
           + ('gn' in n ? 2 : 0) + ('ga' in n ? 1 : 0) + ('ut' in n ? 2 : 0)
-          + ('mg' in n ? 2 : 0) + ('et' in n ? 4 : 0) + ('cz' in n ? 1 : 0) + ('uz' in n ? 1 : 0) + ('rk' in n ? 1 : 0);
+          + ('mg' in n ? 2 : 0) + ('et' in n ? 4 : 0) + ('cz' in n ? 1 : 0) + ('uz' in n ? 1 : 0) + ('rk' in n ? 1 : 0) + ('ce' in n ? 1 : 0);
     }
     function sifirdan(n) {
       return alanlar(n) && !('cag' in n) && !('et' in n)
@@ -550,7 +564,7 @@ service cloud.firestore {
       return harc >= 0 && harc >= t * 0.999999999999 - 0.001 && harc <= t * 1.000000000001 + 0.001;
     }
     function eskiden(n, k) {
-      return alanlar(n) && !('gk' in n) && !('cag' in n) && !('gn' in n) && !('ga' in n) && !('ut' in n) && !('mg' in n) && !('et' in n) && !n.keys().hasAny(['cz', 'uz', 'rk'])
+      return alanlar(n) && !('gk' in n) && !('cag' in n) && !('gn' in n) && !('ga' in n) && !('ut' in n) && !('mg' in n) && !('et' in n) && !n.keys().hasAny(['cz', 'uz', 'rk', 'ce'])
         && n.para == k.para && n.maxPara == k.para && n.yuzde == k.yuzde
         && n.ordu.size() in [18, 20]
         && n.ordu == k.ordu.concat([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])[0:n.ordu.size()]
@@ -581,7 +595,7 @@ service cloud.firestore {
     function guncelleme(n, o) {
       return n.tur == 'k' ? n.size() == o.size()
           // split: uzun listenin her öğesi ayrı işlem sayılır, kasa adımında o kadar yer yok
-          && !degisen(n, o).hasAny('oturum,isim,bio,resim,ordu,ham,harc,gun,odul,gk,gt,cag,gn,gz,ga,ut,un,mg,mo,el,es,ev,cz,uz,rk'.split(','))
+          && !degisen(n, o).hasAny('oturum,isim,bio,resim,ordu,ham,harc,gun,odul,gk,gt,cag,gn,gz,ga,ut,un,mg,mo,el,es,ev,cz,uz,rk,ce'.split(','))
           && kasaAdimi(n, o)
         : n.tur == 'a' ? n.oturum == o.oturum
           && degisen(n, o).hasOnly('para,maxPara,ordu,ham,harc,guc,yuzde,kasa,sayac,son,zaman,a,b,acik,sira,tur,et'.split(','))
@@ -593,12 +607,14 @@ service cloud.firestore {
         : n.tur == 'g' ? n.oturum is string && n.oturum.size() <= 40
           && degisen(n, o).hasOnly(['oturum', 'zaman', 'sira', 'tur'])
         : n.tur == 'p' ? n.oturum == o.oturum && profilUygun(n)
-          && degisen(n, o).hasOnly(['isim', 'bio', 'resim', 'zaman', 'sira', 'tur'])
+          && degisen(n, o).hasOnly(['isim', 'bio', 'resim', 'ce', 'zaman', 'sira', 'tur'])
+          // Çerçeve: 9 bulunduğu Age'inki, 0 yok, 1-4 yalnız ulaştığı Age'lerden biri
+          && (n.get('ce', 9) == o.get('ce', 9) || n.ce == 9 || (n.ce is int && n.ce >= 0 && n.ce <= o.get('cag', 1)))
           // Kullandığı resim kalır; yenisi açılmış olmalı
           && (n.resim == o.resim || n.resim == 0 || n.resim in o.get('rk', []))
           && (n.isim == o.isim || !isimKilitli())
         : n.tur == 's' ? n.oturum == o.oturum && sifirdan(n)
-          && !degisen(n, o).hasAny(['isim', 'bio', 'resim', 'gun', 'odul', 'gt', 'gn', 'gz', 'ga', 'ut', 'un', 'mg', 'mo', 'cz', 'uz', 'rk'])
+          && !degisen(n, o).hasAny(['isim', 'bio', 'resim', 'gun', 'odul', 'gt', 'gn', 'gz', 'ga', 'ut', 'un', 'mg', 'mo', 'cz', 'uz', 'rk', 'ce'])
         : n.tur == 'n' ? n.oturum == o.oturum
           && degisen(n, o).hasOnly(['ut', 'un', 'zaman', 'sira', 'tur']) && unvanAdimi(n, o)
         : n.tur == 'c' ? n.oturum == o.oturum
@@ -639,13 +655,17 @@ service cloud.firestore {
           && carkAdimi(n, o)
         : n.tur == 'r' ? n.oturum == o.oturum
           && degisen(n, o).hasOnly(['rk', 'zaman', 'sira', 'tur']) && resimAdimi(n, o)
+        : n.tur == 'z' ? n.oturum == o.oturum
+          && degisen(n, o).hasOnly(['para', 'et', 'maxPara', 'yuzde', 'kasa', 'sayac', 'son',
+            'zaman', 'a', 'b', 'acik', 'sira', 'tur'])
+          && altinSaatAdimi(n, o)
         : n.tur == 't' && !misafir() && misafirden(n)
           && !degisen(n, o).hasAny(['isim', 'bio', 'resim', 'oturum']);
     }
     function olusturma(n, uid) {
       return !misafir() && n.sira == 1 && n.oturum is string && n.oturum.size() <= 40
         && profilUygun(n) && n.resim == 0
-        && (n.tur == 's' ? sifirdan(n) && !n.keys().hasAny(['gk', 'gn', 'ga', 'ut', 'mg', 'cz', 'uz', 'rk'])
+        && (n.tur == 's' ? sifirdan(n) && !n.keys().hasAny(['gk', 'gn', 'ga', 'ut', 'mg', 'cz', 'uz', 'rk', 'ce'])
           : n.tur == 'e' ? eskiden(n, get(/databases/$(database)/documents/oyuncular/$(uid)).data.kayit)
           : n.tur == 't' && misafirden(n));
     }

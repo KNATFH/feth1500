@@ -26,7 +26,7 @@ const birlikler = [
   ["Şövalye", 75000, 6000], ["Savaş Fili", 700000, 60000],
   ["Donanma", 7000000, 620000], ["Ejderha", 75000000, 6500000],
   ["Yeniçeri", 25000, 1950], ["Şahi Topu", 2300000, 200000],
-  ["Zümrüdüanka", 900000000, 77000000], ["Cihan Titanı", 16000000000, 1400000000],
+  ["Zümrüdü\u00ADanka", 900000000, 77000000], ["Cihan Titanı", 16000000000, 1400000000],
   ["Buz Devi", 3500000000, 300000000], ["Güneş Hükümdarı", 200000000000, 18000000000],
   ["Fırtına Tanrısı", 1e13, 9.2e11], ["Ay Kraliçesi", 2e14, 1.92e13],
   ["Yıldız Muhafızı", 4e15, 4e14], ["Evren İmparatoru", 8e16, 8.32e15],
@@ -150,6 +150,21 @@ const carkEsya = ms => "8-" + Math.floor(carkSayi(ms) / 1000) % 4;
 // ödül; bunu da önceki yakalamanın anı belirler
 const SANDIK_MS = 120000;
 const sandikSn = ms => ms % 4 === 3 ? 300 : 60;
+// Altın Saat: her tam saatin ilk 10 dakikasında altın ve Diamond 3 kat gelir. Yalnız oyun
+// ekranda açıkken geçen süre sayılır. Saati sunucunun saati belirler
+const SAAT_MS = 3600000, ALTIN_SAAT_MS = 600000, ALTIN_SAAT_KAT = 3;
+const altinSaatMi = ms => ms % SAAT_MS < ALTIN_SAAT_MS;
+// bas ile son arasının, son anın saatindeki Altın Saat'e düşen kısmı (ms)
+function altinPay(bas, son) {
+  const e = son % SAAT_MS;
+  return Math.max(0, Math.min(e, ALTIN_SAAT_MS) - Math.max(0, e - (son - bas)));
+}
+// Golden Case'ten tekrar çıkan eşya, normal kasadakinin 10 katı altın verir
+const ALTIN_KASA_KAT = 10;
+// Profil çerçevesi: her Age'in kendi çerçevesi vardır. 9: hangi Age'deyse onunki (hiç
+// seçmeyende de böyledir), 0: çerçevesiz, 1-4: o Age'in çerçevesi
+const CERCEVE_OTO = 9;
+const cercevesi = d => d.ce === undefined || d.ce === CERCEVE_OTO ? cagi(d) : d.ce;
 // Profil resmi: birlikten bu kadar olunca resmi açılır ve hep açık kalır. Elmas Öncü bir
 // kez alınabildiği için 1 tanesi yeter. Resim numarası, birliğin sırasının bir fazlasıdır
 const RESIM_SAYI = 100;
@@ -302,15 +317,15 @@ function kazandir(y, sn, hiz = y) {
 }
 
 // Durumu ilerletir: a ms açık, b ms kapalı süre, ardından acik eşyalarının
-// çıktığı kasalar. Sonuç yeni bir durumdur, eskisi değişmez.
-function ilerlet(o, a, b, acik = [], son = o.son + a + b) {
+// çıktığı kasalar. Açık sürenin h ms'si Altın Saat'tedir. Sonuç yeni bir durumdur, eskisi değişmez.
+function ilerlet(o, a, b, acik = [], son = o.son + a + b, h = 0) {
   const y = Object.assign({}, o, {a, b, acik, son});
   let ek = 0;
   if (acik.length) {
     ek = esyaEkle(y, acik);
     y.acilan += acik.length;
   }
-  kazandir(y, (a + b / ARKA_ALTIN) / 1000 + ek, o);
+  kazandir(y, (a + h * (ALTIN_SAAT_KAT - 1) + b / ARKA_ALTIN) / 1000 + ek, o);
   y.maxPara = Math.max(o.maxPara, y.para);
   y.yuzde = fetihSonu(o, a + b);
   const sayac = o.sayac + a * ARKA_KASA + b, boy = kasaBoyu(o);

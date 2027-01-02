@@ -34,7 +34,7 @@ const Sosyal = (() => {
   }
 
   // ---------- Arkadaş paneli ----------
-  const portre = d => `<span class="kucukResim${d && cevrimici(d) ? " acik" : ""}">${resim(d ? d.resim : 0)}</span>`;
+  const portre = d => `<span class="kucukResim${d && cevrimici(d) ? " acik" : ""}">${d ? cerceveli(d) : resim(0)}</span>`;
   const isimli = (d, alt) => `<span class="kimAd"><span><b>${d ? kacis(d.isim) : "..."}</b>${d ? cagRozet(d) : ""}</span>${Unvan.etiket(d)}<small>${alt}</small></span>`;
   function satir(c) {
     const uid = oteki(c), d = kisi(uid), yeni = okunmadi(c);

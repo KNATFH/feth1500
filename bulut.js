@@ -1,6 +1,6 @@
 // Firebase bağlantısı: kimlik, sunucu kaydı, tek oturum ve liderlik sorguları.
 // Kaydı firestore.rules denetler; buradaki hiçbir değer kendiliğinden kabul edilmez.
-import {ayar, AD_ALANI} from "./firebase-ayar.js?v=39";
+import {ayar, AD_ALANI} from "./firebase-ayar.js?v=40";
 
 const SURUM = "https://www.gstatic.com/firebasejs/12.0.0/firebase-";
 const HAMLE_ARASI = 25000;  // hamleler en geç bu kadar sonra gönderilir
@@ -643,7 +643,7 @@ window.Bulut = {
     const [i, t] = altinCikan(Math.floor(belge.gt.toMillis())), k = i + "-" + t;
     const vardi = !!belge.kol[k], ultra = belge.ultra;
     const k2 = await ozelGonder("x", (y, once) => {
-      kazandir(y, esyaEkle(y, [k]), once);
+      kazandir(y, esyaEkle(y, [k]) * ALTIN_KASA_KAT, once);
       y.gk--;
       y.acik = [k];
       return {ga: (belge.ga || 0) + 1};

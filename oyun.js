@@ -176,9 +176,17 @@ al("canta").addEventListener("click", e => {
   if (d) cevir(Number(d.dataset.cevir));
 });
 
+// Yüz eşyalık listeler yalnız ekrandayken ve bir şey değiştiyse yeniden çizilir
+let cizilenCanta = "";
 function cantaCiz() {
   if (!o) return;
-  let canta = "", hepsi = "", toplam = 0;
+  profilDegisti();
+  yaziKoy(al("sayi"), `${Object.values(o.kol).filter(Boolean).length}/${TOPLAM_ESYA}`);
+  yaziKoy(al("toplam"), `${o.esya}/${TOPLAM_ESYA + 1}`);
+  const anahtar = [dil, cevriliyor, o.ultra, JSON.stringify(o.kol)].join();
+  if (anahtar === cizilenCanta || al("p-esya").offsetParent === null) return;
+  cizilenCanta = anahtar;
+  let canta = "", hepsi = "";
   for (let i = nadir.length - 1; i >= 0; i--) {
     let sahip = 0, var_ = "", satir = "";
     for (let t = 0; t < turSayisi(i); t++) {
@@ -188,16 +196,12 @@ function cantaCiz() {
       sahip++;
       var_ += esyaKutu(i, t, v, `<small>${m.sans(oran(nadir[i][1]))}</small>`);
     }
-    toplam += sahip;
     if (sahip) canta += grupKutu("c", i, sahip, var_) + (sahip === turSayisi(i) ? cevirKutu(i) : "");
     hepsi += grupKutu("k", i, sahip, satir);
   }
   al("canta").innerHTML = (o.ultra ? ultraKart() : "")
     + (canta || `<p class="bosYazi">${m.bos}</p>`);
   al("koleksiyon").innerHTML = ultraKart() + hepsi;
-  al("sayi").textContent = `${toplam}/${TOPLAM_ESYA}`;
-  al("toplam").textContent = `${o.esya}/${TOPLAM_ESYA + 1}`;
-  profilDegisti();
 }
 for (const id of ["canta", "koleksiyon"]) al(id).addEventListener("click", e => {
   const d = e.target.closest("summary")?.parentElement;
@@ -261,6 +265,8 @@ function sekmeAc(ad, geri) {
   }
   if (once !== ad) ana.scrollTop = ad === "dunya" ? anaKayma : 0;
   if (ad === "esya") yeniSayisi = 0;
+  if (o && ad === "esya") cantaCiz();
+  if (o && once && !duruyor) ciz();
   rozetCiz();
   if (o) Devlet.ciz();
   // Yeni pencere, menüdeki yönünden kayarak gelir
@@ -366,14 +372,15 @@ const elmasDugmeler = elmaslar.map((b, i) => {
   al("elmasMarket").appendChild(d);
   return d;
 });
+function elmasUstCiz(kat) {
+  al("elmasKutu").hidden = !elmasVar(o);
+  if (!elmasVar(o)) return;
+  yaziKoy(al("elmas"), elmasYaz(elmasi(o)));
+  yaziKoy(al("elmasGelir"), m.gelir(elmasYaz(elmasGelir(o) * kat)));
+}
 function elmasCiz() {
   const acik = cagi(o) >= ELMAS_CAG, var_ = elmasVar(o);
-  al("elmasKutu").hidden = !var_;
   al("p-ordu").classList.toggle("elmasUst", var_);
-  if (var_) {
-    yaziKoy(al("elmas"), elmasYaz(elmasi(o)));
-    yaziKoy(al("elmasGelir"), m.gelir(elmasYaz(elmasGelir(o))));
-  }
   yaziKoy(al("elmasNot"), !acik ? m.cagAcilir(ELMAS_CAG) : var_ ? m.elmasNot : m.elmasIlk(m.elBirlik[0]));
   elmasDugmeler.forEach((d, i) => {
     const n = !i ? 1 : gorunum.adet === "max" ? Math.max(1, elmasEnCok(o, i)) : gorunum.adet, f = elmasFiyat(o, i, n);
@@ -426,20 +433,38 @@ const yaziKoy = (e, yazi) => { if (e.textContent !== String(yazi)) e.textContent
 let cizilenDunya = "", sonKasaPay = 0;
 function ciz() {
   if (!o) return;
-  const g = o.guc, bitti = fethedildi(o), sure = kasaSuresi(o);
-  const dunyaYazi = m.dunya(bitti ? oran(100) : yuzdeYaz(o.yuzde));
-  if (dunyaYazi !== cizilenDunya) al("dunya").innerHTML = cizilenDunya = dunyaYazi;
-  al("dolu").style.width = o.yuzde + "%";
-  Harita.ciz(o.yuzde, cagi(o));
-  cagCiz();
+  const g = o.guc, bitti = fethedildi(o);
   yaziKoy(al("para"), paraYaz(o.para));
-  yaziKoy(al("gelir"), m.gelir(paraYaz(gelir(o))).replace("+<", "<"));
+  const kat = window.Bulut && Kayit.hazir() && altinSaatMi(Kayit.simdi()) ? ALTIN_SAAT_KAT : 1; // Altın Saat'te 3
+  yaziKoy(al("gelir"), m.gelir(paraYaz(gelir(o) * kat)).replace("+<", "<"));
   yaziKoy(al("guc"), gucYaz(g));
   yaziKoy(al("bonus"), (dar.matches ? m.bonusKisa : m.bonus)(oran(o.gb)));
   yaziKoy(al("altinBonus"), m.bonus(oran(o.ab)));
   yaziKoy(al("hiz"), bitti ? m.tamam
     : "+" + oran(fetihHizi(o) * 3600, 3));
   yaziKoy(al("durum"), bitti ? m.araniyor : m.saatte);
+  elmasUstCiz(kat);
+  cagCiz();
+  rozetCiz();
+  profilSay();
+  Devlet.ciz();
+  Gorev.ciz(); // biten görevi her sekmede haber verir
+  // Telefonda ana menü görünmüyorsa oradaki harita, kasa ve birlikler boşuna çizilmez
+  if (!dar.matches || document.body.dataset.sekme === "dunya") anaCiz(bitti);
+  Harita.ciz(o.yuzde, cagi(o));
+  document.querySelectorAll("[data-cevir] span").forEach(s => {
+    const i = Number(s.parentElement.dataset.cevir);
+    yaziKoy(s, m.cevirPay(kisaSure(cevirSn(o, i)), kazancYaz(kazancSn(cevirSn(o, i)))));
+  });
+  if (al("haritaTam").open) {
+    al("tamYuzde").innerHTML = m.dunya(bitti ? oran(100) : yuzdeYaz(o.yuzde));
+    yaziKoy(al("tamKalan"), Devlet.kalan());
+  }
+}
+function anaCiz(bitti) {
+  const sure = kasaSuresi(o), dunyaYazi = m.dunya(bitti ? oran(100) : yuzdeYaz(o.yuzde));
+  if (dunyaYazi !== cizilenDunya) al("dunya").innerHTML = cizilenDunya = dunyaYazi;
+  al("dolu").style.width = o.yuzde + "%";
   const dolu = o.kasa >= EN_COK_KASA;
   yaziKoy(al("sure"), dolu ? m.kasaDolu(EN_COK_KASA) : m.sonraki(Math.max(0, Math.ceil(sure - o.sayac / 1000 / ARKA_KASA))));
   const kasaPay = dolu ? 100 : Math.min(100, o.sayac / kasaBoyu(o) * 100);
@@ -460,19 +485,7 @@ function ciz() {
   });
   elmasCiz();
   kasalariCiz();
-  rozetCiz();
-  profilSay();
-  Devlet.ciz();
-  Gorev.ciz();
   Mini.ciz();
-  document.querySelectorAll("[data-cevir] span").forEach(s => {
-    const i = Number(s.parentElement.dataset.cevir);
-    yaziKoy(s, m.cevirPay(kisaSure(cevirSn(o, i)), kazancYaz(kazancSn(cevirSn(o, i)))));
-  });
-  if (al("haritaTam").open) {
-    al("tamYuzde").innerHTML = m.dunya(bitti ? oran(100) : yuzdeYaz(o.yuzde));
-    yaziKoy(al("tamKalan"), Devlet.kalan());
-  }
 }
 
 // Haritanın altındaki şerit: sıradaki çağın iki şartı ve geçiş düğmesi
@@ -568,13 +581,13 @@ function kutla({baslik, alt, resimler, renk = "#f2c45c", simge = "altin"}) {
       {transform: yer(x, y, 0.25, 200), opacity: 0}], {duration: 620, delay: i * 8, fill: "both", easing: "ease-out"});
   });
   // Patlayan altınlar para kutusuna uçar
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 16; i++) {
     const a = Math.random() * 2 * Math.PI, u = r * (0.35 + Math.random() * 0.6);
     const px = x + u * Math.cos(a), py = y + u * Math.sin(a);
     koy(`<svg class="ik"><use href="#ik-${simge === "elmas" || elmasVar(o) && i % 2 ? "elmas" : "altin"}"/></svg>`, "ucanAltin").animate([
       {transform: yer(x, y, 0.3), opacity: 0},
       {transform: yer(px, py, 1.15, 160), opacity: 1, offset: 0.4, easing: "cubic-bezier(.5,0,.8,.5)"},
-      {transform: yer(hx, hy, 0.5, 420), opacity: 0.9}], {duration: 950, delay: 560 + i * 16, fill: "both", easing: "cubic-bezier(.1,.8,.3,1)"});
+      {transform: yer(hx, hy, 0.5, 420), opacity: 0.9}], {duration: 950, delay: 560 + i * 26, fill: "both", easing: "cubic-bezier(.1,.8,.3,1)"});
   }
   al("para").parentElement.animate([{filter: "none"}, {filter: "brightness(1.8)", transform: "scale(1.07)"}, {filter: "none"}],
     {duration: 520, delay: 1480});
@@ -620,7 +633,7 @@ document.addEventListener("visibilitychange", () => {
     gidis = o;
     gidisAni = Date.now();
     Bulut.yedekle();
-    if (Kayit.bekleyen()) Bulut.esitle();
+    if (Kayit.bekleyen() || Kayit.altinVar()) Bulut.esitle();
   } else {
     ciz();
     geriDon();

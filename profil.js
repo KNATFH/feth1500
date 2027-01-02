@@ -8,6 +8,9 @@ const kacis = s => String(s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + "
 const resim = n => n ? Cizim.birlik(n - 1) : `<svg class="cizim" viewBox="0 0 100 100">
   <rect width="100" height="100" fill="#4a423c"/><path d="M50 17c12 0 19 9 19 21 0 7-3 14-7 18v5c0 4 3 6 8 8 12 4 21 10 24 31H6c3-21 12-27 24-31 5-2 8-4 8-8v-5c-4-4-7-11-7-18 0-12 7-21 19-21Z" fill="#a99e92"/></svg>`;
 
+// Resim ve üstüne oturan Age çerçevesi
+const cerceveli = d => resim(d.resim) + Cizim.cerceve(cercevesi(d));
+
 // ---------- Hesap satırı ----------
 function hesapCiz() {
   const k = Bulut.kisi(), misafir = Bulut.misafirMi(), d = Bulut.durum();
@@ -111,7 +114,7 @@ al("girisForm").onsubmit = e => {
 const ISIM = /^[A-Za-z0-9ÇĞİÖŞÜçğıöşü_.-][A-Za-z0-9ÇĞİÖŞÜçğıöşü _.-]{1,14}[A-Za-z0-9ÇĞİÖŞÜçğıöşü_.-]$/;
 const isimHatasi = s => /^guest/i.test(s) ? m.isimGuest : ISIM.test(s) ? "" : m.isimKural;
 const kimlik = al("kimlik");
-let kimlikTamam = null, kimlikZorunlu = false, secilenResim = 0;
+let kimlikTamam = null, kimlikZorunlu = false, secilenResim = 0, secilenCerceve = 0;
 
 // Birlikten yeterince olunca resmi açılır ve hep açık kalır; neyin açıldığını sunucu denetler
 const birlikAdi = n => n > birlikler.length ? m.elBirlik[n - 1 - birlikler.length] : m.birlik[n - 1];
@@ -141,6 +144,25 @@ function resimSec() {
       aria-label="${n ? birlikAdi(n) : m.varsayilanResim}">${resim(n)}${acik ? "" : "<i>🔒</i>"}</button>`;
   }).join("");
 }
+// Ulaşılan Age'lerin çerçeveleri seçilebilir; ilk kutu çerçeveyi çıkarır
+function cerceveSec() {
+  const k = Bulut.kisi(), takili = cercevesi(k);
+  al("cerceveler").innerHTML = Array.from({length: CAG_SON + 1}, (_, n) => {
+    const acik = n <= cagi(k) || n === takili;
+    return `<button type="button" role="radio" data-cerceve="${n}" aria-checked="${n === secilenCerceve}"${acik ? "" : ' class="kilitli" aria-disabled="true"'}
+      aria-label="${n ? "Age " + n : m.cerceveYok}"><span class="cerceveKutu">${resim(secilenResim)}${Cizim.cerceve(n)}</span><small>${n ? "Age " + n : m.cerceveYok}</small>${acik ? "" : "<i>🔒</i>"}</button>`;
+  }).join("");
+}
+al("cerceveler").onclick = e => {
+  const d = e.target.closest("[data-cerceve]");
+  if (!d) return;
+  const n = Number(d.dataset.cerceve), kilitli = d.classList.contains("kilitli");
+  al("cerceveNot").textContent = kilitli ? m.cerceveKilit(n) : m.cerceveNot;
+  al("cerceveNot").className = "not" + (kilitli ? " uyar" : "");
+  if (kilitli) return;
+  secilenCerceve = n;
+  al("cerceveler").querySelectorAll("button").forEach(b => b.setAttribute("aria-checked", b === d));
+};
 
 function kimlikAc({zorunlu, k}) {
   kimlikZorunlu = zorunlu;
@@ -157,6 +179,10 @@ function kimlikAc({zorunlu, k}) {
     al("resimNot").textContent = m.resimNot(RESIM_SAYI);
     al("resimNot").className = "not";
     resimSec();
+    secilenCerceve = cercevesi(k);
+    al("cerceveNot").textContent = m.cerceveNot;
+    al("cerceveNot").className = "not";
+    cerceveSec();
   }
   if (zorunlu) { if (!kimlik.open) kimlik.showModal(); } else pencereAc(kimlik);
   return new Promise(r => { kimlikTamam = r; });
@@ -173,6 +199,7 @@ al("resimler").onclick = e => {
   if (kilitli) return;
   secilenResim = n;
   al("resimler").querySelectorAll("button").forEach(b => b.setAttribute("aria-checked", b === d));
+  cerceveSec(); // çerçeveler yeni resmin üstünde görünsün
 };
 al("kimlikForm").onsubmit = e => {
   e.preventDefault();
@@ -180,7 +207,7 @@ al("kimlikForm").onsubmit = e => {
   al("isimHata").textContent = hata;
   if (hata) return al("isimGir").focus();
   kimlik.close();
-  kimlikTamam({isim, bio: al("bioGir").value.trim().replace(/\s+/g, " ").slice(0, 120), resim: secilenResim});
+  kimlikTamam({isim, bio: al("bioGir").value.trim().replace(/\s+/g, " ").slice(0, 120), resim: secilenResim, cerceve: secilenCerceve});
 };
 al("kimlikVazgec").onclick = () => kimlik.close();
 kimlik.addEventListener("cancel", e => { if (kimlikZorunlu) e.preventDefault(); });
@@ -199,6 +226,8 @@ async function profilDuzenle() {
   // Yalnız değişenler gider: pencere açıkken ismi sahip değiştirdiyse geri alınmaz
   const alan = {};
   for (const a of ["isim", "bio", "resim"]) if (y[a] !== k[a]) alan[a] = y[a];
+  // Bulunduğu Age'in çerçevesini seçen, sonraki Age'e geçince onunkini takar
+  if (y.cerceve !== cercevesi(k)) alan.ce = y.cerceve === cagi(k) ? CERCEVE_OTO : y.cerceve;
   if (!Object.keys(alan).length) return;
   try {
     await Bulut.profilYaz(alan);
@@ -240,8 +269,8 @@ function profilIc(d, benim) {
     const n = d.kol[i + "-" + t];
     if (n) esyalar.push(esyaKutu(i, t, n));
   }
-  return `<div class="profilUst">
-      <${benim ? 'button type="button" id="resimDegis" aria-label="' + m.profilDuzenle + '"' : "div"} class="portre">${resim(d.resim)}</${benim ? "button" : "div"}>
+  return `<div class="profilUst cag${cagi(d)}">
+      <${benim ? 'button type="button" id="resimDegis" aria-label="' + m.profilDuzenle + '"' : "div"} class="portre">${cerceveli(d)}</${benim ? "button" : "div"}>
       <div><h3>${kacis(d.isim)}${cagRozet(d)}</h3>${Unvan.etiket(d)}<p class="bio">${d.bio ? kacis(d.bio) : benim ? m.bioYok : ""}</p>
       ${benim ? `<button type="button" id="profilDuzenle" class="ikincil">${m.profilDuzenle}</button>` : ""}</div>
     </div>
@@ -301,7 +330,7 @@ function liderCiz() {
     const b = liderBellek[alan], boy = BOYLAR[liderBoy[alan]];
     const klan = alan === "klan", bizim = klan && Klan.benimki();
     const satir = (d, sira) => `<li${(klan ? bizim && d.id === bizim.id : ben && d.uid === ben.uid) ? ' class="ben"' : ""}><button type="button" data-tablo="${alan}" data-sira="${sira}">
-      <span class="sira s${sira + 1}">${sira + 1}</span><span class="kucukResim">${klan ? Arma.svg(d) : resim(d.resim)}</span>
+      <span class="sira s${sira + 1}">${sira + 1}</span><span class="kucukResim">${klan ? Arma.svg(d) : cerceveli(d)}</span>
       <span class="ad"><span>${kacis(d.isim)}</span>${klan ? `<small class="klanKac">${Object.keys(d.uye).length}/${KLAN_KISI}</small>` : cagRozet(d) + Unvan.etiket(d)}</span><b>${goster(d[alan], d)}</b></button></li>`;
     const liste = b && b.veri.slice(0, boy);
     const benimki = klan ? bizim : ben, icinde = benimki && liste && liste.some(d => klan ? d.id === bizim.id : d.uid === ben.uid);
