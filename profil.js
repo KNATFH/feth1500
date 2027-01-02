@@ -113,6 +113,35 @@ const isimHatasi = s => /^guest/i.test(s) ? m.isimGuest : ISIM.test(s) ? "" : m.
 const kimlik = al("kimlik");
 let kimlikTamam = null, kimlikZorunlu = false, secilenResim = 0;
 
+// Birlikten yeterince olunca resmi açılır ve hep açık kalır; neyin açıldığını sunucu denetler
+const birlikAdi = n => n > birlikler.length ? m.elBirlik[n - 1 - birlikler.length] : m.birlik[n - 1];
+const resimAcik = (k, n) => !n || n === k.resim || (k.rk || []).includes(n);
+let resimYaziliyor = false, resimBekle = 0;
+async function resimTik() {
+  const k = window.Bulut && Bulut.kisi();
+  if (!k || duruyor || atildi || document.hidden || resimYaziliyor || Date.now() < resimBekle || !resimAcilan(k).length) return;
+  resimYaziliyor = true;
+  try {
+    const yeni = await Bulut.resimAc();
+    if (yeni.length) bildir(yeni.length === 1 ? m.resimYeni(birlikAdi(yeni[0])) : m.resimCok(yeni.length));
+    if (kimlik.open) resimSec();
+  } catch (e) {
+    console.warn("Resim açılamadı:", e);
+    resimBekle = Date.now() + 600000;
+  }
+  resimYaziliyor = false;
+}
+function resimSec() {
+  const k = Bulut.kisi();
+  if (!k) return;
+  al("resimler").innerHTML = Array.from({length: birlikler.length + elmaslar.length + 1}, (_, i) => {
+    const n = i > birlikler.length ? i : i ? BIRLIK_SIRASI[i - 1] + 1 : 0; // sonda Diamond birlikleri
+    const acik = resimAcik(k, n), pay = acik ? 0 : Math.min(1, resimSayi(o || k, n) / resimGerek(n));
+    return `<button type="button" role="radio" data-resim="${n}" aria-checked="${n === secilenResim}"${acik ? "" : ` class="kilitli" aria-disabled="true" style="--pay:${Math.floor(pay * 100)}%"`}
+      aria-label="${n ? birlikAdi(n) : m.varsayilanResim}">${resim(n)}${acik ? "" : "<i>🔒</i>"}</button>`;
+  }).join("");
+}
+
 function kimlikAc({zorunlu, k}) {
   kimlikZorunlu = zorunlu;
   al("kimlikBaslik").textContent = zorunlu ? m.isimSec : m.profilDuzenle;
@@ -125,11 +154,9 @@ function kimlikAc({zorunlu, k}) {
   if (!zorunlu) {
     al("bioGir").value = k.bio;
     secilenResim = k.resim;
-    al("resimler").innerHTML = Array.from({length: birlikler.length + elmaslar.length + 1}, (_, i) => {
-      const n = i > birlikler.length ? i : i ? BIRLIK_SIRASI[i - 1] + 1 : 0; // sonda Diamond birlikleri
-      return `<button type="button" role="radio" data-resim="${n}" aria-checked="${n === secilenResim}"
-        aria-label="${n ? m.birlik.concat(m.elBirlik)[n - 1] : m.varsayilanResim}">${resim(n)}</button>`;
-    }).join("");
+    al("resimNot").textContent = m.resimNot(RESIM_SAYI);
+    al("resimNot").className = "not";
+    resimSec();
   }
   if (zorunlu) { if (!kimlik.open) kimlik.showModal(); } else pencereAc(kimlik);
   return new Promise(r => { kimlikTamam = r; });
@@ -139,7 +166,12 @@ const isimSor = () => kimlikAc({zorunlu: true, k: Bulut.kisi()}).then(s => s.isi
 al("resimler").onclick = e => {
   const d = e.target.closest("[data-resim]");
   if (!d) return;
-  secilenResim = Number(d.dataset.resim);
+  const n = Number(d.dataset.resim), kilitli = d.classList.contains("kilitli");
+  al("resimNot").textContent = !kilitli ? n ? birlikAdi(n) : m.varsayilanResim
+    : m.resimKilit(birlikAdi(n), yaz(Math.min(resimSayi(o, n), resimGerek(n))), resimGerek(n));
+  al("resimNot").className = "not" + (kilitli ? " uyar" : "");
+  if (kilitli) return;
+  secilenResim = n;
   al("resimler").querySelectorAll("button").forEach(b => b.setAttribute("aria-checked", b === d));
 };
 al("kimlikForm").onsubmit = e => {
@@ -158,8 +190,11 @@ kimlik.addEventListener("close", () => {
 });
 
 async function profilDuzenle() {
+  if (!Bulut.kisi() || duruyor || kimlik.open) return;
+  // Son alınan birliklerin resimleri de açılmış olsun
+  await Promise.race([Bulut.esitle().then(resimTik), new Promise(r => setTimeout(r, 1200))]);
   const k = Bulut.kisi();
-  if (!k || duruyor) return;
+  if (!k || duruyor || kimlik.open) return;
   const y = await kimlikAc({k});
   // Yalnız değişenler gider: pencere açıkken ismi sahip değiştirdiyse geri alınmaz
   const alan = {};

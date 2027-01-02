@@ -280,8 +280,8 @@ function ayarAc(ac) {
 function rozetCiz() {
   if (!o) return;
   if (!dar.matches || document.body.dataset.sekme === "esya") yeniSayisi = 0;
-  al("r-kasa").textContent = o.kasa && document.body.dataset.sekme !== "dunya" ? (o.kasa > 99 ? "99+" : o.kasa) : "";
-  al("r-esya").textContent = yeniSayisi || "";
+  yaziKoy(al("r-kasa"), o.kasa && document.body.dataset.sekme !== "dunya" ? (o.kasa > 99 ? "99+" : o.kasa) : "");
+  yaziKoy(al("r-esya"), yeniSayisi || "");
   Sosyal.rozet();
 }
 document.querySelectorAll(".yanSekme,.sosyalBar,.cantaBar").forEach(b => b.onclick = e => {
@@ -371,21 +371,22 @@ function elmasCiz() {
   al("elmasKutu").hidden = !var_;
   al("p-ordu").classList.toggle("elmasUst", var_);
   if (var_) {
-    al("elmas").textContent = elmasYaz(elmasi(o));
-    al("elmasGelir").textContent = m.gelir(elmasYaz(elmasGelir(o)));
+    yaziKoy(al("elmas"), elmasYaz(elmasi(o)));
+    yaziKoy(al("elmasGelir"), m.gelir(elmasYaz(elmasGelir(o))));
   }
-  al("elmasNot").textContent = !acik ? m.cagAcilir(ELMAS_CAG) : var_ ? m.elmasNot : m.elmasIlk(m.elBirlik[0]);
+  yaziKoy(al("elmasNot"), !acik ? m.cagAcilir(ELMAS_CAG) : var_ ? m.elmasNot : m.elmasIlk(m.elBirlik[0]));
   elmasDugmeler.forEach((d, i) => {
     const n = !i ? 1 : gorunum.adet === "max" ? Math.max(1, elmasEnCok(o, i)) : gorunum.adet, f = elmasFiyat(o, i, n);
     const alindi = !i && var_, kilitli = !acik || i > 0 && !var_;
     d.classList.toggle("kilitli", kilitli || alindi);
-    d.children[1].textContent = m.elBirlik[i] + (n > 1 && !kilitli ? " +" + n : "");
-    d.children[2].textContent = alindi ? "✓" : kilitli ? "🔒" : i ? yaz(o.el[i]) : "";
-    d.children[3].lastChild.textContent = alindi ? m.elmasAlindi : !acik ? m.cagAcilir(ELMAS_CAG) : kilitli ? m.elmasKilit(m.elBirlik[0])
-      : i ? elmasYaz(f, true) : paraYaz(f, true);
-    d.children[4].lastChild.textContent = `+${yaz(elmaslar[i][2])}/${m.sn}`;
-    d.title = m.guc + ": " + gucYaz(elmaslar[i][2] * ELMAS_GUC);
-    d.disabled = !elmasAlinir(o, i, n);
+    yaziKoy(d.children[1], m.elBirlik[i] + (n > 1 && !kilitli ? " +" + n : ""));
+    yaziKoy(d.children[2], alindi ? "✓" : kilitli ? "🔒" : i ? yaz(o.el[i]) : "");
+    yaziKoy(d.children[3].lastChild, alindi ? m.elmasAlindi : !acik ? m.cagAcilir(ELMAS_CAG) : kilitli ? m.elmasKilit(m.elBirlik[0])
+      : i ? elmasYaz(f, true) : paraYaz(f, true));
+    yaziKoy(d.children[4].lastChild, `+${yaz(elmaslar[i][2])}/${m.sn}`);
+    const ipucu = m.guc + ": " + gucYaz(elmaslar[i][2] * ELMAS_GUC);
+    if (d.title !== ipucu) d.title = ipucu;
+    if (d.disabled !== !elmasAlinir(o, i, n)) d.disabled = !elmasAlinir(o, i, n);
     d.style.setProperty("--pay", alindi || kilitli ? "0%" : Math.min(100, (i ? elmasi(o) : o.para) / f * 100).toFixed(1) + "%");
   });
 }
@@ -405,7 +406,7 @@ adetCiz();
 let cizilenKasa = -1, birlesiyor = false;
 function kasalariCiz() {
   al("altinKasa").classList.toggle("var", o.gk > 0);
-  al("altinSayi").textContent = "x" + o.gk;
+  yaziKoy(al("altinSayi"), "x" + o.gk);
   al("altinAc").disabled = !o.gk;
   al("birlestir").disabled = birlesiyor || o.kasa < BIRLESTIR || o.gk >= EN_COK_ALTIN_KASA;
   if (cizilenKasa === o.kasa) return;
@@ -415,44 +416,46 @@ function kasalariCiz() {
     `<button type="button" class="kasa${yeni && i === goster - 1 ? " yeni" : ""}" aria-label="${m.kasaAc}">${Cizim.kasa()}</button>`).join("")
     + (o.kasa > goster ? `<span>+${yaz(o.kasa - goster)}</span>` : "")
     || `<p>${m.bekle}</p>`;
-  al("kasaSayi").textContent = m.kasaSayi(yaz(o.kasa));
+  yaziKoy(al("kasaSayi"), m.kasaSayi(yaz(o.kasa)));
   al("ac").disabled = al("hepsiniAc").disabled = !o.kasa;
   cizilenKasa = o.kasa;
 }
 
+// Yarım saniyede bir çağrılır: değişmeyen yazıya dokunmaz, telefon boşuna çalışmaz
+const yaziKoy = (e, yazi) => { if (e.textContent !== String(yazi)) e.textContent = yazi; };
+let cizilenDunya = "", sonKasaPay = 0;
 function ciz() {
   if (!o) return;
   const g = o.guc, bitti = fethedildi(o), sure = kasaSuresi(o);
-  al("dunya").innerHTML = m.dunya(bitti ? oran(100) : yuzdeYaz(o.yuzde));
+  const dunyaYazi = m.dunya(bitti ? oran(100) : yuzdeYaz(o.yuzde));
+  if (dunyaYazi !== cizilenDunya) al("dunya").innerHTML = cizilenDunya = dunyaYazi;
   al("dolu").style.width = o.yuzde + "%";
   Harita.ciz(o.yuzde, cagi(o));
   cagCiz();
-  al("para").textContent = paraYaz(o.para);
-  al("gelir").textContent = m.gelir(paraYaz(gelir(o))).replace("+<", "<");
-  al("guc").textContent = gucYaz(g);
-  al("bonus").textContent = (dar.matches ? m.bonusKisa : m.bonus)(oran(o.gb));
-  al("altinBonus").textContent = m.bonus(oran(o.ab));
-  al("hiz").textContent = bitti ? m.tamam
-    : "+" + oran(fetihHizi(o) * 3600, 3);
-  al("durum").textContent = bitti ? m.araniyor : m.saatte;
+  yaziKoy(al("para"), paraYaz(o.para));
+  yaziKoy(al("gelir"), m.gelir(paraYaz(gelir(o))).replace("+<", "<"));
+  yaziKoy(al("guc"), gucYaz(g));
+  yaziKoy(al("bonus"), (dar.matches ? m.bonusKisa : m.bonus)(oran(o.gb)));
+  yaziKoy(al("altinBonus"), m.bonus(oran(o.ab)));
+  yaziKoy(al("hiz"), bitti ? m.tamam
+    : "+" + oran(fetihHizi(o) * 3600, 3));
+  yaziKoy(al("durum"), bitti ? m.araniyor : m.saatte);
   const dolu = o.kasa >= EN_COK_KASA;
-  al("sure").textContent = dolu ? m.kasaDolu(EN_COK_KASA) : m.sonraki(Math.max(0, Math.ceil(sure - o.sayac / 1000 / ARKA_KASA)));
-  al("kasaDolu").style.width = (dolu ? 100 : Math.min(100, o.sayac / kasaBoyu(o) * 100)) + "%";
+  yaziKoy(al("sure"), dolu ? m.kasaDolu(EN_COK_KASA) : m.sonraki(Math.max(0, Math.ceil(sure - o.sayac / 1000 / ARKA_KASA))));
+  const kasaPay = dolu ? 100 : Math.min(100, o.sayac / kasaBoyu(o) * 100);
+  al("kasaDolu").style.transition = kasaPay < sonKasaPay ? "none" : ""; // yeni kasada çubuk geriye kaymasın
+  al("kasaDolu").style.transform = `translateX(${((sonKasaPay = kasaPay) - 100).toFixed(1)}%)`;
   dugmeler.forEach((d, s) => {
     const i = BIRLIK_SIRASI[s], n = gorunum.adet === "max" ? Math.max(1, enCok(o, i)) : gorunum.adet, f = topluFiyat(o, i, n);
-    d.children[1].textContent = m.birlik[i] + (n > 1 ? " +" + n : "");
-    d.children[2].textContent = yaz(o.ordu[i]);
-    d.children[3].lastChild.textContent = paraYaz(f, true);
-    d.children[4].lastChild.textContent = gucYaz(birlikler[i][2]);
-    const kilitli = !birlikAcik(o, i);
+    const kilitli = !birlikAcik(o, i); // Age 3 birlikleri: fiyat yerine ne zaman açılacağı yazar
+    yaziKoy(d.children[1], m.birlik[i] + (n > 1 && !kilitli ? " +" + n : ""));
+    yaziKoy(d.children[2], kilitli ? "🔒" : yaz(o.ordu[i]));
+    yaziKoy(d.children[3].lastChild, kilitli ? m.cagAcilir(OZEL_CAG) : paraYaz(f, true));
+    yaziKoy(d.children[4].lastChild, gucYaz(birlikler[i][2]));
     d.classList.toggle("ozel", i >= OZEL_ILK);
     d.classList.toggle("kilitli", kilitli);
-    if (kilitli) { // Age 3 birlikleri: fiyat yerine ne zaman açılacağı yazar
-      d.children[1].textContent = m.birlik[i];
-      d.children[2].textContent = "🔒";
-      d.children[3].lastChild.textContent = m.cagAcilir(OZEL_CAG);
-    }
-    d.disabled = !alinir(o, i, n);
+
+    if (d.disabled !== !alinir(o, i, n)) d.disabled = !alinir(o, i, n);
     d.style.setProperty("--pay", Math.min(100, o.para / f * 100).toFixed(1) + "%"); // paranın ne kadarı birikti
   });
   elmasCiz();
@@ -464,11 +467,11 @@ function ciz() {
   Mini.ciz();
   document.querySelectorAll("[data-cevir] span").forEach(s => {
     const i = Number(s.parentElement.dataset.cevir);
-    s.textContent = m.cevirPay(kisaSure(cevirSn(o, i)), kazancYaz(kazancSn(cevirSn(o, i))));
+    yaziKoy(s, m.cevirPay(kisaSure(cevirSn(o, i)), kazancYaz(kazancSn(cevirSn(o, i)))));
   });
   if (al("haritaTam").open) {
     al("tamYuzde").innerHTML = m.dunya(bitti ? oran(100) : yuzdeYaz(o.yuzde));
-    al("tamKalan").textContent = Devlet.kalan();
+    yaziKoy(al("tamKalan"), Devlet.kalan());
   }
 }
 
@@ -579,7 +582,7 @@ function kutla({baslik, alt, resimler, renk = "#f2c45c", simge = "altin"}) {
 
 // Arka planda ya da kapalıyken kazanılanlar; geri dönünce ekranda gösterilir
 const RAPOR_SN = 60;
-let gidis = null; // arka plana geçerkenki durum
+let gidis = null, gidisAni = 0; // arka plana geçerkenki durum ve cihazın saati
 function raporla(once, sonra) {
   const sn = (sonra.son - once.son) / 1000;
   if (sn < RAPOR_SN) return;
@@ -607,7 +610,7 @@ function kontrol() {
   if (!onceFetih && fethedildi(o)) bildir(m.fethedildi);
   else if (onceKim === cagi(o) && !oncePay && elmasFethi(o)) bildir(elmasVar(o) ? m.elmasGecis(oran(ELMAS_PAY)) : m.elmasDurdu(oran(ELMAS_PAY)));
   Bulut.nabiz();
-  if (!document.hidden && !donen) ciz(); // dönerken çıkan eşya sayılardan belli olmasın
+  if (!document.hidden && !donen && !Sans.donuyor()) ciz(); // dönerken çıkan ödül sayılardan belli olmasın
 }
 document.addEventListener("visibilitychange", () => {
   if (duruyor || !Kayit.hazir()) return;
@@ -615,15 +618,27 @@ document.addEventListener("visibilitychange", () => {
   o = Kayit.canli();
   if (document.hidden) {
     gidis = o;
+    gidisAni = Date.now();
     Bulut.yedekle();
     if (Kayit.bekleyen()) Bulut.esitle();
   } else {
-    if (gidis) raporla(gidis, o);
-    gidis = null;
     ciz();
-    Bulut.esitle();
+    geriDon();
   }
 });
+// Kazanılanlar, kayıt sunucudan onaylanınca gösterilir: telefon uyuduysa sayfanın saati geridedir
+async function geriDon() {
+  const once = gidis, ms = gidisAni ? Date.now() - gidisAni : 0;
+  gidis = null;
+  await Bulut.don(ms);
+  if (atildi || duruyor || document.hidden || !Kayit.hazir()) {
+    gidis = gidis || once; // yeniden arkaya alındı: ilk gidişten beri sayılır
+    return;
+  }
+  guncelle();
+  if (once) raporla(once, o);
+  if (ms > 600000) Bulut.surumBak();
+}
 addEventListener("pagehide", () => window.Bulut && Bulut.yedekle());
 
 // Sunucudan kayıt geldi: oyun başlar
@@ -740,6 +755,7 @@ function bip(frekans, sure, siddet, gecikme = 0) {
   if (!sesAcik) return;
   try {
     sesBaglam = sesBaglam || new AudioContext();
+    if (sesBaglam.state !== "running") sesBaglam.resume(); // telefon arkadan dönünce sesi durdurur
     const t = sesBaglam.currentTime + gecikme;
     const ses = sesBaglam.createOscillator(), kazanc = sesBaglam.createGain();
     ses.type = "triangle";
@@ -774,16 +790,25 @@ function kasaOlayi(s) {
   if (s.i === 5) Gorev.olay("kadim");
   if (s.i === 6) Gorev.olay("golge");
 }
-// Sunucu her birkaç kasada bir yeni tohum verir; gerekirse onu bekler
+// Sunucu her birkaç kasada bir yeni tohum verir; gerekirse onu bekler. Cevap gelmezse
+// oyuncuyu kilitlemez, kasa envanterde kalır
+const KASA_BEKLE = 15000;
 async function kasaCek() {
-  for (let n = 0; n < 100 && !duruyor; n++) {
+  const son = performance.now() + KASA_BEKLE, bekle = ms => new Promise(r => setTimeout(r, ms));
+  while (!duruyor && performance.now() < son) {
     const s = Kayit.kasaAc();
     if (s && s !== "bekle") kasaOlayi(s);
     if (s !== "bekle") return s;
-    await Bulut.esitle();
-    await new Promise(r => setTimeout(r, 100));
+    await Promise.race([Bulut.esitle(), bekle(Math.max(100, son - performance.now()))]);
+    await bekle(100);
   }
+  if (!duruyor) bildir(m.kasaBekle);
   return null;
+}
+// Sunucu beklenirken düğmeler dönen bir işaretle bunu belli eder
+function kasaMesgul(d) {
+  cekiyor = d;
+  document.body.classList.toggle("mesgul", d);
 }
 // Şeritteki geçen kartlar yalnız görüntüdür, sonucu etkilemez
 function gorselZar() {
@@ -804,8 +829,8 @@ async function altinCek() {
 }
 async function kasaBaslat(altin = false) {
   if (donen || cekiyor || duruyor || !o || altin && !o.gk) return;
-  cekiyor = true;
-  const sonuc = await (altin ? altinCek() : kasaCek()).finally(() => { cekiyor = false; });
+  kasaMesgul(true);
+  const sonuc = await (altin ? altinCek() : kasaCek()).finally(() => kasaMesgul(false));
   if (!sonuc) return;
   altinMi = altin;
   pencere.classList.toggle("altinPencere", altin);
@@ -860,7 +885,7 @@ function kasaBitir() {
 
 async function hepsiniAc() {
   if (donen || cekiyor || duruyor || !o.kasa) return;
-  cekiyor = true;
+  kasaMesgul(true);
   dur = altinMi = false;
   pencere.classList.remove("altinPencere");
   const hedef = o.kasa, cikan = {};
@@ -884,7 +909,7 @@ async function hepsiniAc() {
     al("ilerleme").textContent = m.aciliyor(adet, hedef);
     al("acilisDolu").style.width = adet / hedef * 100 + "%";
   }
-  cekiyor = false;
+  kasaMesgul(false);
   if (adet >= 10) Gorev.olay("toplu");
   yeniSayisi += yeni;
   Bulut.iste();
@@ -975,6 +1000,7 @@ function dilYaz() {
   pencereCiz();
   cizilenKasa = -1;
   sansCiz();
+  Sans.dilYaz();
   if (window.Bulut) { profilDegisti(); liderCiz(); }
   sesYaz();
   cantaCiz();

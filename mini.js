@@ -1,4 +1,4 @@
-// Mini oyunlar: her oyuncuya 6 oyundan 3'ü gelir, her biri bir kez oynanır.
+// Mini oyunlar: her oyuncuya 8 oyundan 3'ü gelir, her biri bir kez oynanır.
 // İlki oynanınca o oyuncunun 30 dakikası başlar, dolunca yeni üçlü gelir.
 // Ödülün tavanını ve kaç kez alınabileceğini sunucu denetler (firestore.rules miniAdimi).
 "use strict";
@@ -16,8 +16,11 @@ const Mini = (() => {
     elma: ELMA,
     halka: svg(`<circle cx="24" cy="24" r="21" fill="#3f83c9"/><circle cx="24" cy="24" r="14" fill="#f2c45c"/><circle cx="24" cy="24" r="7" fill="#c4372b"/><circle cx="24" cy="24" r="11" fill="none" stroke="#fff" stroke-width="2.500"/>`),
     hafiza: svg([0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => `<rect x="${4 + i % 3 * 14}" y="${4 + Math.floor(i / 3) * 14}" width="12" height="12" rx="2.500" fill="${[1, 3, 8].includes(i) ? "#f2c45c" : "#2f5a4d"}"/>`).join("")),
-    renk: svg(`<rect x="3" y="6" width="42" height="16" rx="4" fill="#d93a2b"/><rect x="3" y="26" width="42" height="16" rx="4" fill="#2f6fe0"/><path d="M12 14h24" stroke="#8fb8ff" stroke-width="5" stroke-linecap="round"/><path d="M12 34h24" stroke="#ffaea4" stroke-width="5" stroke-linecap="round"/>`)
+    renk: svg(`<rect x="3" y="6" width="42" height="16" rx="4" fill="#d93a2b"/><rect x="3" y="26" width="42" height="16" rx="4" fill="#2f6fe0"/><path d="M12 14h24" stroke="#8fb8ff" stroke-width="5" stroke-linecap="round"/><path d="M12 34h24" stroke="#ffaea4" stroke-width="5" stroke-linecap="round"/>`),
+    hesap: svg(`<rect x="7" y="3" width="34" height="42" rx="5" fill="#2b4f73" stroke="#0d2135" stroke-width="2"/><rect x="12" y="8" width="24" height="9" rx="2" fill="#bfe6cf"/><path d="M16 23v8M12 27h8M28 27h8M13 35l6 6M19 35l-6 6M28 36h8M28 40h8" stroke="#ffe08a" stroke-width="2.600" stroke-linecap="round"/>`),
+    bardak: svg(`<path d="M8 38 13 12q1-3 4-3h14q3 0 4 3l5 26Z" fill="#c4372b" stroke="#4a120d" stroke-width="2"/><path d="M10.500 27h27M12.300 17h23.400" stroke="#f2c45c" stroke-width="3"/><rect x="5" y="36" width="38" height="6" rx="3" fill="#e0574a" stroke="#4a120d" stroke-width="2"/><circle cx="39" cy="38" r="7" fill="#f6b92c" stroke="#7a4a08" stroke-width="2"/>`)
   };
+  const BARDAK = `<svg class="cizim" viewBox="0 0 80 92" aria-hidden="true"><defs><linearGradient id="bKizil"><stop offset="0" stop-color="#8d2219"/><stop offset=".35" stop-color="#e2594a"/><stop offset="1" stop-color="#7a1b13"/></linearGradient></defs><path d="M10 82 20 12q1-6 7-6h26q6 0 7 6l10 70Z" fill="url(#bKizil)" stroke="#3c0e09" stroke-width="2.500"/><path d="M14.300 52h51.400M17.300 31h45.400" stroke="#f2c45c" stroke-width="5"/><rect x="5" y="78" width="70" height="11" rx="5.500" fill="url(#bKizil)" stroke="#3c0e09" stroke-width="2.500"/></svg>`;
   const rasgele = (a, b) => a + Math.random() * (b - a);
   const karistir = l => {
     for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; }
@@ -318,6 +321,140 @@ const Mini = (() => {
         oran: () => kazanc / TOPLAM,
         ozet: () => `✓ ${dogru}/5`
       };
+    },
+
+    // 5 işlem; her biri öncekinden zor, doğrusu da öncekinden değerli
+    hesap() {
+      const SURE = [6000, 8000, 8000, 11000, 13000], DAKIKA = [0.5, 1, 1, 1.5, 2], TOPLAM = 6;
+      const tam = (a, b) => Math.floor(rasgele(a, b + 1));
+      const SORU = [
+        () => { const a = tam(3, 9), b = tam(3, 9); return [`${a} + ${b}`, a + b]; },
+        () => { const a = tam(31, 89), b = tam(12, 29); return Math.random() < 0.5 ? [`${a} + ${b}`, a + b] : [`${a} − ${b}`, a - b]; },
+        () => { const a = tam(4, 9), b = tam(4, 9); return [`${a} × ${b}`, a * b]; },
+        () => { const a = tam(5, 9), b = tam(4, 9), c = tam(12, 39); return [`${a} × ${b} + ${c}`, a * b + c]; },
+        () => { const a = tam(13, 19), b = tam(4, 9), c = tam(11, 39); return [`${a} × ${b} − ${c}`, a * b - c]; }];
+      alan.innerHTML = `<div class="rAlan hesapAlan"><ol>${"<li></li>".repeat(5)}</ol><strong></strong><div></div></div>`;
+      const [noktalar, soru, kutu] = alan.firstChild.children;
+      let n = -1, t = 0, mola = 1, cevap = 0, kazanc = 0, dogru = 0;
+      function sor() {
+        n++;
+        t = 0;
+        const [yazi, c] = SORU[n]();
+        cevap = c;
+        // Yanlışlar doğruya yakındır; 10 fark olanı son basamağa bakıp bulmayı engeller
+        const yanlis = karistir([c + 1, c - 1, c + 2, c - 2, c + 3]).filter(x => x > 0).slice(0, 2);
+        const secenek = karistir([c, c > 12 && Math.random() < 0.5 ? c - 10 : c + 10, ...yanlis]);
+        soru.textContent = yazi + " = ?";
+        soru.className = "";
+        noktalar.children[n].className = "simdi";
+        kutu.innerHTML = secenek.map(s => `<button type="button" data-cevap="${s}">${s}</button>`).join("");
+      }
+      function yanit(iyi, yazi) {
+        mola = iyi ? 650 : 1100;
+        if (iyi) { kazanc += DAKIKA[n]; dogru++; isabetSesi(); } else hataSesi();
+        soru.textContent = yazi;
+        soru.className = noktalar.children[n].className = iyi ? "iyi" : "kotu";
+        kutu.querySelectorAll("button").forEach(b => b.classList.toggle("dogru", Number(b.dataset.cevap) === cevap));
+      }
+      const sec = b => {
+        if (!b || mola > 0) return;
+        const iyi = Number(b.dataset.cevap) === cevap;
+        yanit(iyi, iyi ? m.miniDogru : m.miniYanlis);
+      };
+      return {
+        kare(ms) {
+          if (mola > 0) {
+            if ((mola -= ms) <= 0) { if (n >= 4) return false; mola = 0; sor(); }
+          } else if ((t += ms) >= SURE[n]) { t = SURE[n]; yanit(false, m.miniKacti); }
+          hud(m.miniSoru(Math.max(1, n + 1), 5), "✓ " + dogru, 1 - t / SURE[Math.max(0, n)]);
+          return true;
+        },
+        bas(e) { if (e.target.closest) sec(e.target.closest("[data-cevap]")); },
+        tus(e, basili) { if (basili && !e.repeat && e.key >= "1" && e.key <= "4") sec(kutu.children[e.key - 1]); },
+        oran: () => kazanc / TOPLAM,
+        ozet: () => `✓ ${dogru}/5`
+      };
+    },
+
+    // Bul karayı al parayı: 3 el, her elde bir bardak fazla ve daha hızlı karışır
+    bardak() {
+      const SAYI = [2, 3, 4], KARMA = [6, 7, 9], HIZ = [430, 360, 300], DAKIKA = [1, 2, 3], TOPLAM = 6, DUSUN = 8000;
+      alan.innerHTML = `<div class="bAlan"><p></p><div></div></div>`;
+      const yazi = alan.firstChild.firstChild, masa = alan.firstChild.lastChild;
+      // yer[b]: b bardağının masadaki sırası; para hep "dogru" bardağının altındadır
+      let el = -1, faz = "", t = 0, yer = [], dogru = 0, kalan = 0, degisen = null, kazanc = 0, bilinen = 0, bitti = false;
+      const bardaklar = () => [...masa.children];
+      const gec = (f, y, tur = "") => { faz = f; t = 0; if (y !== undefined) { yazi.textContent = y; yazi.className = tur; } };
+      function yeniEl() {
+        el++;
+        yer = Array.from({length: SAYI[el]}, (_, i) => i);
+        dogru = Math.floor(Math.random() * SAYI[el]);
+        kalan = KARMA[el];
+        masa.style.setProperty("--n", SAYI[el]);
+        masa.innerHTML = yer.map(i => `<button type="button" aria-label="${i + 1}"><i>${i === dogru ? RESIM_PARA : ""}</i>${BARDAK}</button>`).join("");
+        yerlestir();
+        bardaklar()[dogru].classList.add("kalkik");
+        gec("goster", m.bardakBak);
+      }
+      const RESIM_PARA = '<svg class="ik"><use href="#ik-altin"/></svg>';
+      function yerlestir(a, b, oran_) {
+        const gen = 100 / SAYI[el];
+        bardaklar().forEach((e, i) => {
+          let x = yer[i] * gen, y = 0, z = 1;
+          if (i === a || i === b) { // ikisi önden ve arkadan geçerek yer değiştirir
+            const k = oran_ < 0.5 ? 2 * oran_ * oran_ : 1 - Math.pow(2 - 2 * oran_, 2) / 2, on = i === a ? 1 : -1;
+            x += (yer[i === a ? b : a] - yer[i]) * gen * k;
+            y = on * Math.sin(Math.PI * k) * 20;
+            z = on > 0 ? 3 : 0;
+          }
+          e.style.transform = `translate(${(x / gen * 100).toFixed(2)}%,${y.toFixed(1)}%)`;
+          e.style.zIndex = z;
+        });
+      }
+      function karistirBas() {
+        // Son elde ikide biri, paranın olduğu bardağı oynatır; aynı ikili üst üste değişmez
+        const n = SAYI[el], once = degisen && degisen.slice().sort().join();
+        let a, b, d = 0;
+        do {
+          a = Math.random() < 0.55 ? dogru : Math.floor(Math.random() * n);
+          do b = Math.floor(Math.random() * n); while (b === a);
+        } while (n > 2 && [a, b].sort().join() === once && d++ < 9);
+        degisen = Math.random() < 0.5 ? [a, b] : [b, a];
+      }
+      function sec(i) {
+        if (faz !== "sec" || i < 0) return;
+        const iyi = i === dogru;
+        if (iyi) { kazanc += DAKIKA[el]; bilinen++; isabetSesi(); } else hataSesi();
+        bardaklar().forEach((e, j) => { e.classList.toggle("kalkik", j === i || j === dogru); e.classList.toggle("dogru", j === dogru); });
+        gec("ac", iyi ? m.bardakBuldun : m.bardakBos, iyi ? "iyi" : "kotu");
+      }
+      yeniEl();
+      return {
+        kare(ms) {
+          t += ms;
+          if (faz === "goster" && t > 1300) { bardaklar()[dogru].classList.remove("kalkik"); gec("indir"); }
+          else if (faz === "indir" && t > 380) { masa.classList.add("gizli"); karistirBas(); gec("karis", m.bardakIzle); }
+          else if (faz === "karis") {
+            const hiz = HIZ[el] * (0.8 + 0.4 * kalan / KARMA[el]), [a, b] = degisen;
+            if (t >= hiz) {
+              [yer[a], yer[b]] = [yer[b], yer[a]];
+              bip(300 + kalan * 18, 0.05, 0.04);
+              yerlestir();
+              if (--kalan) { karistirBas(); t = 0; }
+              else gec("sec", m.bardakSec, "iyi");
+            } else yerlestir(a, b, t / hiz);
+          }
+          else if (faz === "sec" && t > DUSUN) { bardaklar()[dogru].classList.add("kalkik", "dogru"); hataSesi(); gec("ac", m.miniKacti, "kotu"); }
+          if (faz !== "karis" && faz !== "indir") masa.classList.toggle("gizli", faz === "sec");
+          if (faz === "ac" && t > 1500) { if (el >= 2) return false; yeniEl(); }
+          hud(m.miniTur(el + 1, 3), "✓ " + bilinen, faz === "sec" ? 1 - t / DUSUN : 1);
+          return true;
+        },
+        bas(e) { if (e.target.closest) sec(bardaklar().indexOf(e.target.closest(".bAlan button"))); },
+        tus(e, basili) { if (basili && !e.repeat && e.key >= "1" && e.key <= "4") sec(yer.indexOf(e.key - 1)); },
+        oran: () => kazanc / TOPLAM,
+        ozet: () => `✓ ${bilinen}/3`
+      };
     }
   };
 
@@ -458,9 +595,9 @@ const Mini = (() => {
     const d = Bulut.mini();
     if (!d) return;
     const {liste, oynanan} = d;
-    al("miniSayi").textContent = `${oynanan.length}/3`;
+    yaziKoy(al("miniSayi"), `${oynanan.length}/3`);
     const kalan = sureYaz(Math.max(1, (d.bitis - Kayit.simdi()) / 1000 - 1));
-    al("miniSure").textContent = !d.bas ? dar.matches ? "✨ " + m.miniHazirKisa : m.miniHazir : dar.matches ? "⏳ " + kalan : m.miniYeni(kalan);
+    yaziKoy(al("miniSure"), !d.bas ? dar.matches ? "✨ " + m.miniHazirKisa : m.miniHazir : dar.matches ? "⏳ " + kalan : m.miniYeni(kalan));
     al("p-mini").classList.toggle("hazir", oynanan.length < 3);
     [...liste].sort((a, b) => a - b).forEach((g, i) => {
       const [ad, en, cok] = MINI[g], oynandi = oynanan.includes(g), bekliyor = kaydediyor && su.g === g;

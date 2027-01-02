@@ -381,7 +381,7 @@ service cloud.firestore {
     }
 
     // ---------- Mini oyunlar ----------
-    // 30 dakikada bir 6 oyundan 3'ü gelir, her biri dönemde bir kez oynanır. mg: dönemin
+    // 30 dakikada bir 8 oyundan 3'ü gelir, her biri dönemde bir kez oynanır. mg: dönemin
     // numarası, mo: o dönemde oynananlar, acik: [oyun, kaç saniyelik kazanç]. Oyun tarayıcıda
     // oynanır, sunucu puanı göremez: hangi oyunların açık olduğunu ve en yüksek ödülü denetler.
     // mg: üçlünün ilk oyununun oynandığı an, mo: [üçlü, oynananlar]. 30 dakika dolmadan yeni
@@ -392,21 +392,88 @@ service cloud.firestore {
         [0, 1, 4], [0, 2, 5]][i % 10].toSet();
     }
     function miniIlk(i) { return i % 20 < 10 ? miniGrup(i) : miniTers(miniGrup(i)); }
-    function miniSonraki(l, onceki) { return l.intersection(onceki).size() < 2 ? l : miniTers(l); }
+    // Öncekinde olmayan 5 oyundan 2'si çıkarılınca kalan üçlü
+    function miniSonraki(i, onceki) {
+      let l = [0, 1, 2, 3, 4, 5, 6, 7].removeAll(onceki);
+      return l.removeAll([l[[0, 0, 0, 0, 1, 1, 1, 2, 2, 3][i]], l[[1, 2, 3, 4, 2, 3, 4, 3, 4, 4][i]]]).toSet();
+    }
+    // 39. sürümden önce açılmış sayfalar yalnız ilk 6 oyunu bilir
+    function miniEski(l, onceki) { return l.intersection(onceki).size() < 2 ? l : miniTers(l); }
     function miniAdimi(n, o) {
       let k = n.mo.size();
       let g = n.acik[0];
       let sn = n.acik[1];
       let eskiVar = o.get('mg', 0) is timestamp;
-      return n.acik.size() == 2 && g is int && g >= 0 && g <= 5 && sn is int
-        && sn >= 0 && sn <= [360, 420, 420, 600, 420, 660][g]
+      return n.acik.size() == 2 && g is int && g >= 0 && g <= 7 && sn is int
+        && sn >= 0 && sn <= [360, 420, 420, 600, 420, 660, 420, 360][g]
         && k >= 4 && k <= 6 && n.mo[k - 1] == g && g in n.mo[0:3]
         && (eskiVar && n.mg == o.mg ? k == o.mo.size() + 1 && n.mo[0:k - 1] == o.mo && !(g in o.mo[3:k - 1])
-          : k == 4 && n.mg == request.time && n.mo[0:3].toSet() == (eskiVar
-            ? miniSonraki(miniGrup(o.mg.toMillis()), o.mo[0:3].toSet())
-            : miniIlk('_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'.split(request.auth.uid[0:1])[0].size()))
-            && (!eskiVar || request.time.toMillis() >= o.mg.toMillis() + 1800000))
+          : k == 4 && n.mg == request.time
+            && (eskiVar ? request.time.toMillis() >= o.mg.toMillis() + 1800000
+                && (n.mo[0:3].toSet() == miniSonraki(o.mg.toMillis() % 10, o.mo[0:3])
+                  || n.mo[0:3].toSet() == miniEski(miniGrup(o.mg.toMillis()), o.mo[0:3].toSet()))
+              : n.mo[0:3].toSet() == miniIlk(harfNo())))
         && ilerleme(n, o, sn, 0, 0);
+    }
+    // Oyuncunun kimliğinin ilk harfinin sırası: daha sunucu anı yokken şansı o belirler
+    function harfNo() {
+      return '_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'.split(request.auth.uid[0:1])[0].size();
+    }
+
+    // ---------- Şans çarkı ----------
+    // cz: son çevirme anı. 4 saatte bir çevrilir; dilimi bir önceki an belirler, oyuncu seçemez.
+    // Dilimler: 5 dk, 5 kasa, 10 dk, 10 kasa, 1 Golden, 20 dk, 3 Golden, bir Mitik eşya
+    function carkAdimi(n, o) {
+      let t = 'cz' in o ? o.cz.toMillis() : harfNo() * 997;
+      let x = t % 99991 * 16807 % 1000003;
+      let p = x % 1000;
+      let i = p < 660 ? (p < 260 ? 0 : p < 480 ? 1 : 2) : p < 900 ? (p < 790 ? 3 : 4) : p < 960 ? 5 : p < 990 ? 6 : 7;
+      let e = i == 7 ? ['8-' + string(int(x / 1000) % 4)] : [];
+      let yeni = n.kol.size() - o.kol.size();
+      let ultra = n.ultra && !o.ultra;
+      let altin = i == 4 ? 1 : i == 6 ? 3 : 0;
+      return n.cz == request.time && (!('cz' in o) || request.time.toMillis() - t >= 14400000)
+        && n.acik == e && n.kol.diff(o.kol).affectedKeys().hasOnly(e)
+        && (i != 7 || n.kol[e[0]] == o.kol.get(e[0], 0) + 1)
+        && n.ultra == (n.kol.size() == 100)
+        && n.esya == n.kol.size() + (n.ultra ? 1 : 0)
+        && n.gb == o.gb + (ultra ? 100 : 0) + yeni * 30
+        && n.ab == o.ab + (ultra ? 30 : 0) + yeni * 9
+        && n.get('gk', 0) == o.get('gk', 0) + altin
+        && (altin == 0 ? n.get('gt', 0) == o.get('gt', 0) : n.gt == ('gt' in o ? o.gt : request.time))
+        && ilerleme(n, o, i == 7 ? 40 * (1 - yeni) : [300, 0, 600, 0, 0, 1200, 0][i], i == 1 ? -5 : i == 3 ? -10 : 0, 0);
+    }
+
+    // ---------- Uçan sandık ----------
+    // uz: son yakalama anı. En erken 2 dakikada bir; 1 ya da (4'te 1) 5 dakikalık kazanç
+    function sandikAdimi(n, o) {
+      let t = 'uz' in o ? o.uz.toMillis() : 0;
+      return n.uz == request.time && request.time.toMillis() - t >= 120000 && n.acik == []
+        && ilerleme(n, o, t % 4 == 3 ? 300 : 60, 0, 0);
+    }
+
+    // ---------- Profil resimleri ----------
+    // rk: açılmış resimler (birliğin sırası + 1). Birlikten 100 tane olunca açılır, hep açık
+    // kalır. 25 numara bir kez alınabilen Elmas Öncü, 26-30 öteki Diamond birlikleridir.
+    function resimAdimi(n, o) {
+      let e = o.get('rk', []);
+      let y = n.rk.removeAll(e);
+      let b = o.ordu.concat([0, 0, 0, 0]);
+      let d = o.get('el', [0, 0, 0, 0, 0, 0]);
+      return n.rk is list && y.size() >= 1 && n.rk.size() == e.size() + y.size() && n.rk.size() <= 30
+        && (e.size() == 0 || n.rk[0:e.size()] == e)
+        && y.hasOnly([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+          21, 22, 23, 24, 25, 26, 27, 28, 29, 30])
+        && (!(1 in y) || b[0] >= 100) && (!(2 in y) || b[1] >= 100) && (!(3 in y) || b[2] >= 100)
+        && (!(4 in y) || b[3] >= 100) && (!(5 in y) || b[4] >= 100) && (!(6 in y) || b[5] >= 100)
+        && (!(7 in y) || b[6] >= 100) && (!(8 in y) || b[7] >= 100) && (!(9 in y) || b[8] >= 100)
+        && (!(10 in y) || b[9] >= 100) && (!(11 in y) || b[10] >= 100) && (!(12 in y) || b[11] >= 100)
+        && (!(13 in y) || b[12] >= 100) && (!(14 in y) || b[13] >= 100) && (!(15 in y) || b[14] >= 100)
+        && (!(16 in y) || b[15] >= 100) && (!(17 in y) || b[16] >= 100) && (!(18 in y) || b[17] >= 100)
+        && (!(19 in y) || b[18] >= 100) && (!(20 in y) || b[19] >= 100) && (!(21 in y) || b[20] >= 100)
+        && (!(22 in y) || b[21] >= 100) && (!(23 in y) || b[22] >= 100) && (!(24 in y) || b[23] >= 100)
+        && (!(25 in y) || d[0] >= 1) && (!(26 in y) || d[1] >= 100) && (!(27 in y) || d[2] >= 100)
+        && (!(28 in y) || d[3] >= 100) && (!(29 in y) || d[4] >= 100) && (!(30 in y) || d[5] >= 100);
     }
 
     // ---------- Unvanlar (Titles) ----------
@@ -444,10 +511,10 @@ service cloud.firestore {
       return n.keys().hasOnly(['isim', 'bio', 'resim', 'para', 'maxPara', 'ordu', 'ham', 'harc',
           'guc', 'kol', 'gb', 'ab', 'esya', 'ultra', 'yuzde', 'kasa', 'sayac', 'acilan', 'tohum',
           'son', 'zaman', 'a', 'b', 'acik', 'sira', 'oturum', 'tur', 'gun', 'odul', 'gk', 'gt', 'cag', 'gn', 'gz',
-          'ga', 'ut', 'un', 'mg', 'mo', 'el', 'et', 'es', 'ev'])
+          'ga', 'ut', 'un', 'mg', 'mo', 'el', 'et', 'es', 'ev', 'cz', 'uz', 'rk'])
         && n.keys().size() == 27 + ('gun' in n ? 2 : 0) + ('gk' in n ? 2 : 0) + ('cag' in n ? 1 : 0)
           + ('gn' in n ? 2 : 0) + ('ga' in n ? 1 : 0) + ('ut' in n ? 2 : 0)
-          + ('mg' in n ? 2 : 0) + ('et' in n ? 4 : 0);
+          + ('mg' in n ? 2 : 0) + ('et' in n ? 4 : 0) + ('cz' in n ? 1 : 0) + ('uz' in n ? 1 : 0) + ('rk' in n ? 1 : 0);
     }
     function sifirdan(n) {
       return alanlar(n) && !('cag' in n) && !('et' in n)
@@ -483,7 +550,7 @@ service cloud.firestore {
       return harc >= 0 && harc >= t * 0.999999999999 - 0.001 && harc <= t * 1.000000000001 + 0.001;
     }
     function eskiden(n, k) {
-      return alanlar(n) && !('gk' in n) && !('cag' in n) && !('gn' in n) && !('ga' in n) && !('ut' in n) && !('mg' in n) && !('et' in n)
+      return alanlar(n) && !('gk' in n) && !('cag' in n) && !('gn' in n) && !('ga' in n) && !('ut' in n) && !('mg' in n) && !('et' in n) && !n.keys().hasAny(['cz', 'uz', 'rk'])
         && n.para == k.para && n.maxPara == k.para && n.yuzde == k.yuzde
         && n.ordu.size() in [18, 20]
         && n.ordu == k.ordu.concat([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])[0:n.ordu.size()]
@@ -514,7 +581,7 @@ service cloud.firestore {
     function guncelleme(n, o) {
       return n.tur == 'k' ? n.size() == o.size()
           // split: uzun listenin her öğesi ayrı işlem sayılır, kasa adımında o kadar yer yok
-          && !degisen(n, o).hasAny('oturum,isim,bio,resim,ordu,ham,harc,gun,odul,gk,gt,cag,gn,gz,ga,ut,un,mg,mo,el,es,ev'.split(','))
+          && !degisen(n, o).hasAny('oturum,isim,bio,resim,ordu,ham,harc,gun,odul,gk,gt,cag,gn,gz,ga,ut,un,mg,mo,el,es,ev,cz,uz,rk'.split(','))
           && kasaAdimi(n, o)
         : n.tur == 'a' ? n.oturum == o.oturum
           && degisen(n, o).hasOnly('para,maxPara,ordu,ham,harc,guc,yuzde,kasa,sayac,son,zaman,a,b,acik,sira,tur,et'.split(','))
@@ -527,9 +594,11 @@ service cloud.firestore {
           && degisen(n, o).hasOnly(['oturum', 'zaman', 'sira', 'tur'])
         : n.tur == 'p' ? n.oturum == o.oturum && profilUygun(n)
           && degisen(n, o).hasOnly(['isim', 'bio', 'resim', 'zaman', 'sira', 'tur'])
+          // Kullandığı resim kalır; yenisi açılmış olmalı
+          && (n.resim == o.resim || n.resim == 0 || n.resim in o.get('rk', []))
           && (n.isim == o.isim || !isimKilitli())
         : n.tur == 's' ? n.oturum == o.oturum && sifirdan(n)
-          && !degisen(n, o).hasAny(['isim', 'bio', 'resim', 'gun', 'odul', 'gt', 'gn', 'gz', 'ga', 'ut', 'un', 'mg', 'mo'])
+          && !degisen(n, o).hasAny(['isim', 'bio', 'resim', 'gun', 'odul', 'gt', 'gn', 'gz', 'ga', 'ut', 'un', 'mg', 'mo', 'cz', 'uz', 'rk'])
         : n.tur == 'n' ? n.oturum == o.oturum
           && degisen(n, o).hasOnly(['ut', 'un', 'zaman', 'sira', 'tur']) && unvanAdimi(n, o)
         : n.tur == 'c' ? n.oturum == o.oturum
@@ -560,13 +629,23 @@ service cloud.firestore {
           && degisen(n, o).hasOnly(['para', 'et', 'maxPara', 'yuzde', 'kasa', 'sayac', 'son',
             'zaman', 'a', 'b', 'acik', 'sira', 'tur', 'mg', 'mo'])
           && miniAdimi(n, o)
+        : n.tur == 'f' ? n.oturum == o.oturum
+          && degisen(n, o).hasOnly(['para', 'et', 'maxPara', 'yuzde', 'kasa', 'sayac', 'son',
+            'zaman', 'a', 'b', 'acik', 'sira', 'tur', 'uz'])
+          && sandikAdimi(n, o)
+        : n.tur == 'w' ? n.oturum == o.oturum
+          && degisen(n, o).hasOnly(['para', 'et', 'maxPara', 'kol', 'gb', 'ab', 'esya', 'ultra', 'guc',
+            'yuzde', 'kasa', 'sayac', 'son', 'zaman', 'a', 'b', 'acik', 'sira', 'tur', 'gk', 'gt', 'cz'])
+          && carkAdimi(n, o)
+        : n.tur == 'r' ? n.oturum == o.oturum
+          && degisen(n, o).hasOnly(['rk', 'zaman', 'sira', 'tur']) && resimAdimi(n, o)
         : n.tur == 't' && !misafir() && misafirden(n)
           && !degisen(n, o).hasAny(['isim', 'bio', 'resim', 'oturum']);
     }
     function olusturma(n, uid) {
       return !misafir() && n.sira == 1 && n.oturum is string && n.oturum.size() <= 40
-        && profilUygun(n)
-        && (n.tur == 's' ? sifirdan(n) && !n.keys().hasAny(['gk', 'gn', 'ga', 'ut', 'mg'])
+        && profilUygun(n) && n.resim == 0
+        && (n.tur == 's' ? sifirdan(n) && !n.keys().hasAny(['gk', 'gn', 'ga', 'ut', 'mg', 'cz', 'uz', 'rk'])
           : n.tur == 'e' ? eskiden(n, get(/databases/$(database)/documents/oyuncular/$(uid)).data.kayit)
           : n.tur == 't' && misafirden(n));
     }

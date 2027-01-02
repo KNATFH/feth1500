@@ -104,22 +104,24 @@ const cevirSn = (o, i) => CEVIR[i] * 60 / (cagi(o) > 1 ? 20 : 1);
 const GOREV_MS = 3 * 3600000;
 const ODUL_KASA = 10, ODUL_SN = 600;
 // Mini oyunlar: her oyuncuya 3 tanesi gelir, her biri bir kez oynanır. İlk oyun oynanınca 30
-// dakika başlar, dolunca yeni üçlü gelir: öncekiyle en çok bir oyunu aynıdır.
+// dakika başlar, dolunca öncekinden tamamen farklı bir üçlü gelir.
 // ad, en az ve en çok kaç saniyelik altın kazancı
 const MINI_MS = 1800000;
 const MINI = [["zaman", 120, 360], ["sepet", 60, 420], ["elma", 60, 420],
-  ["halka", 0, 600], ["hafiza", 60, 420], ["renk", 0, 660]];
+  ["halka", 0, 600], ["hafiza", 60, 420], ["renk", 0, 660], ["hesap", 60, 420], ["bardak", 0, 360]];
 const MINI_GRUP = [[0, 1, 2], [0, 3, 4], [0, 1, 5], [0, 2, 3], [0, 4, 5], [0, 1, 3], [0, 2, 4], [0, 3, 5], [0, 1, 4], [0, 2, 5]];
 const MINI_HARF = "_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 const miniTers = l => [0, 1, 2, 3, 4, 5].filter(g => !l.includes(g));
+const harfNo = uid => MINI_HARF.split(uid[0])[0].length;
 // Hiç oynamamış oyuncunun üçlüsü kimliğinden, sonrakiler önceki üçlünün başladığı andan çıkar
 const miniIlk = uid => {
-  const n = MINI_HARF.split(uid[0])[0].length, l = MINI_GRUP[n % 10];
+  const n = harfNo(uid), l = MINI_GRUP[n % 10];
   return n % 20 < 10 ? l : miniTers(l);
 };
+// Yeni üçlü, öncekinde olmayan 5 oyundan 2'si çıkarılınca kalandır: aynı oyun üst üste gelmez
 const miniSonraki = (ms, onceki) => {
-  const l = MINI_GRUP[ms % 10];
-  return l.filter(g => onceki.includes(g)).length < 2 ? l : miniTers(l);
+  const l = MINI.map((_, g) => g).filter(g => !onceki.includes(g)), n = ms % 10;
+  return l.filter((_, i) => i !== [0, 0, 0, 0, 1, 1, 1, 2, 2, 3][n] && i !== [1, 2, 3, 4, 2, 3, 4, 3, 4, 4][n]);
 };
 // Günlük ödül: alındıktan 24 saat sonra sıradaki gelir, 15. günden sonra başa döner.
 // sn: saniyelik kazanç, kasa, altin: Golden Case, mitik ve sonsuz: rasgele eşya
@@ -133,6 +135,28 @@ function gunlukEsya(sira, ms) {
   return tur === "sonsuz" ? ["9-" + x % 3]
     : tur === "mitik" ? [0, 1, 2, 3].filter(t => t !== x % 4).map(t => "8-" + t) : [];
 }
+// Şans çarkı: 4 saatte bir bedava çevrilir. Dilimler: ödül, miktarı, 1000'de kaç çıktığı.
+// Hangi dilimin geleceğini bir önceki çevirmenin sunucudaki anı belirler (ilkinde oyuncunun kimliği)
+const CARK_ARA = 4 * 3600000;
+const CARK = [["sn", 300, 260], ["kasa", 5, 220], ["sn", 600, 180], ["kasa", 10, 130],
+  ["altin", 1, 110], ["sn", 1200, 60], ["altin", 3, 30], ["mitik", 1, 10]];
+const carkSayi = ms => ms % 99991 * 16807 % 1000003;
+function carkDilim(ms) {
+  let n = carkSayi(ms) % 1000;
+  return CARK.findIndex(d => (n -= d[2]) < 0);
+}
+const carkEsya = ms => "8-" + Math.floor(carkSayi(ms) / 1000) % 4;
+// Uçan sandık: yakalanınca bir sonraki en erken 2 dakika sonra ödül verir. 4'te 1 ihtimalle büyük
+// ödül; bunu da önceki yakalamanın anı belirler
+const SANDIK_MS = 120000;
+const sandikSn = ms => ms % 4 === 3 ? 300 : 60;
+// Profil resmi: birlikten bu kadar olunca resmi açılır ve hep açık kalır. Elmas Öncü bir
+// kez alınabildiği için 1 tanesi yeter. Resim numarası, birliğin sırasının bir fazlasıdır
+const RESIM_SAYI = 100;
+const resimGerek = n => n === birlikler.length + 1 ? 1 : RESIM_SAYI;
+const resimSayi = (d, n) => (n > birlikler.length ? (d.el || [])[n - 1 - birlikler.length] : d.ordu[n - 1]) || 0;
+const resimAcilan = d => Array.from({length: birlikler.length + elmaslar.length}, (_, i) => i + 1)
+  .filter(n => resimSayi(d, n) >= resimGerek(n) && !(d.rk || []).includes(n));
 const ULTRA_GUC = 100, ULTRA_ALTIN = 30;
 
 // ---------- Oyunun durumu ----------

@@ -1,6 +1,6 @@
 // Firebase bağlantısı: kimlik, sunucu kaydı, tek oturum ve liderlik sorguları.
 // Kaydı firestore.rules denetler; buradaki hiçbir değer kendiliğinden kabul edilmez.
-import {ayar, AD_ALANI} from "./firebase-ayar.js?v=38";
+import {ayar, AD_ALANI} from "./firebase-ayar.js?v=39";
 
 const SURUM = "https://www.gstatic.com/firebasejs/12.0.0/firebase-";
 const HAMLE_ARASI = 25000;  // hamleler en geç bu kadar sonra gönderilir
@@ -13,7 +13,7 @@ const askidaMi = d => !!d && d.oturum === ASKI;
 
 let yetki, db, uyg, auth, depo;
 let kullanici = null, belge = null, dinleme = null, varlikDinleme = null, uyariDinleme = null, kilitDinleme = null, dostDinleme = null, klanDinleme = null, isimKilitli = false, kuyruk = [], calisiyor = null, istek = null;
-let sonNabiz = Date.now(), deneme = 0, baglaniyor = null, tasinacak = null;
+let sonNabiz = Date.now(), deneme = 0, baglaniyor = null, tasinacak = null, tazeleniyor = false;
 
 const oyunBelgesi = (uid = kullanici.uid, d = depo) => db.doc(d, "oyun", uid);
 const varlikBelgesi = () => db.doc(depo, "varlik", kullanici.uid);
@@ -40,8 +40,10 @@ function veri(temel, adim, sira) {
     tohum: adim.yenile ? db.serverTimestamp() : temel.tohum,
     zaman: db.serverTimestamp(), sira, tur: adim.tur});
   if (adim.tur === "d") y.gz = db.serverTimestamp();
+  if (adim.tur === "w") y.cz = db.serverTimestamp();
+  if (adim.tur === "f") y.uz = db.serverTimestamp();
   if (adim.tur === "o" && y.mo.length === 4) y.mg = db.serverTimestamp(); // üçlünün ilk oyunu
-  if (adim.tur === "x" || (adim.tur === "m" || adim.tur === "d" && adim.alan.gk) && !temel.gt) y.gt = db.serverTimestamp();
+  if (adim.tur === "x" || (adim.tur === "m" || "dw".includes(adim.tur) && adim.alan.gk) && !temel.gt) y.gt = db.serverTimestamp();
   if (!y.gt) delete y.gk;
   if (!(y.cag > 1)) delete y.cag;
   if (!(y.el && y.el[0])) for (const k of ["el", "et", "es", "ev"]) delete y[k];
@@ -56,19 +58,39 @@ function oku(d) { // sunucudan gelen kayıt
   belge = d;
   if (d.zaman) Kayit.saat(d.zaman.toMillis());
 }
+// Yazma sürerken sunucu saatleri boş gelir: kesinleşmiş kayıt beklenir
+const SAATLER = ["zaman", "tohum", "gt", "gz", "mg", "cz", "uz"];
+const kesin = (b, d) => !b.metadata.hasPendingWrites && d.zaman && d.tohum && SAATLER.every(k => d[k] !== null);
 async function sunucudanOku(uid) {
   for (let n = 0; n < 20; n++) {
     const b = await db.getDocFromServer(oyunBelgesi(uid)), d = b.exists() ? b.data() : null;
-    // Yazma sürerken sunucu saatleri boş gelir: kesinleşmiş kayıt beklenir
-    if (!d || !b.metadata.hasPendingWrites && d.zaman && d.tohum && d.gt !== null && d.gz !== null && d.mg !== null) return d;
+    if (!d || kesin(b, d)) return d;
     await bekle(200);
   }
   throw Error("kayıt kesinleşmedi");
 }
 
+// Telefon uyuyunca ya da sekme arkada kalınca bağlantı haber vermeden ölebilir; o zaman yazılan
+// hiçbir şeye cevap gelmez ve oyun donar. Bağlantı kapatılıp yeniden açılır, bekleyen yazmalar
+// yeni bağlantıdan gider. Aynı yazma iki kez ulaşırsa ikincisini sıra numarası durdurur.
+async function tazele() {
+  if (tazeleniyor || !depo) return;
+  tazeleniyor = true;
+  try {
+    await db.disableNetwork(depo);
+  } catch (e) { console.warn("Bağlantı kapatılamadı:", e); }
+  try {
+    await db.enableNetwork(depo);
+  } catch (e) { console.warn("Bağlantı açılamadı:", e); }
+  tazeleniyor = false;
+}
 async function gonder(adim) {
   const hedef = belge.sira + 1;
-  const gec = setTimeout(() => durumYaz("cevrimdisi"), 8000);
+  let gec = setTimeout(function bekledi() {
+    durumYaz("cevrimdisi");
+    if (!document.hidden) tazele();
+    gec = setTimeout(bekledi, 20000);
+  }, 7000);
   try {
     await db.setDoc(oyunBelgesi(), veri(belge, adim, hedef));
   } finally { clearTimeout(gec); }
@@ -112,6 +134,7 @@ function isle() {
             atilan.forEach(a => a.hata && a.hata(e));
             bildir(m.esitlendi);
             guncelle();
+            surumBak(); // sayfa eskiyse sunucunun yeni kurallarını bilmiyordur
             break;
           }
           oku(d);
@@ -161,6 +184,26 @@ function ozelGonder(tur, f) {
     kuyruk.push(...adimlar);
     isle();
   });
+}
+
+// Ekrana dönüldü. Uzun aradan sonra bağlantı yenilenir; kaydın cevabı sunucunun saatini de
+// getirir (telefon uyurken sayfanın kendi saati durur), böylece biriken kasalar hemen görünür
+async function don(ms) {
+  if (ms > 8000) await tazele();
+  await Promise.race([esitle(), bekle(8000)]);
+}
+// Yeni sürüm yayınlandıysa sayfayı bir kez yeniler
+async function surumBak() {
+  try {
+    const no = s => Number((/bulut\.js\?v=(\d+)/.exec(s) || [])[1]) || 0;
+    const y = await fetch("index.html?surum=" + Date.now(), {cache: "no-store"});
+    const yeni = y.ok ? no(await y.text()) : 0;
+    if (yeni <= no(import.meta.url) || !no(import.meta.url) || sessionStorage.getItem("fetihSurum") === String(yeni)) return;
+    sessionStorage.setItem("fetihSurum", yeni);
+    await Promise.race([esitle(), bekle(4000)]);
+    yedekle();
+    location.reload();
+  } catch (e) { console.warn("Sürüm bakılamadı:", e); }
 }
 
 // ---------- Yedek ----------
@@ -274,9 +317,9 @@ async function adVer() {
 
 function dinle() {
   dinleme = db.onSnapshot(oyunBelgesi(), {includeMetadataChanges: true}, b => {
-    if (!b.exists() || b.metadata.hasPendingWrites || b.metadata.fromCache) return;
+    if (!b.exists() || b.metadata.fromCache) return;
     const d = b.data();
-    if (!d.zaman || !d.tohum || d.gt === null || d.gz === null || d.mg === null || !belge || d.sira < belge.sira) return;
+    if (!kesin(b, d) || !belge || d.sira < belge.sira) return;
     if (d.oturum !== oturum) return devret(d);
     const adi = belge.isim;
     oku(d);
@@ -550,7 +593,7 @@ async function cikisYap() {
 }
 
 window.Bulut = {
-  iste, esitle, yedekle, hesapAc, adlaGir, googleGir, cikisYap, misafirMi, girisEkrani,
+  iste, esitle, yedekle, don, surumBak, hesapAc, adlaGir, googleGir, cikisYap, misafirMi, girisEkrani,
   // Ad ve şifreyle açılan hesabın giriş adı; Google hesabında boş
   girisAdi: () => kullanici && (kullanici.email || "").endsWith(AD_ALANI) ? kullanici.email.slice(2, -AD_ALANI.length) : "",
   isimKilitli: () => isimKilitli,
@@ -563,7 +606,8 @@ window.Bulut = {
   async unvanYaz(ut, un) { await adimEkle("n", {ut, un}); },
   async sifirla() {
     await esitle();
-    await Unvan.kazan(); // unvanlar sıfırlanınca da kalır
+    await Unvan.kazan(); // unvanlar ve açılan resimler sıfırlanınca da kalır
+    await this.resimAc();
     await adimEkle("s", yeniOyun(Math.max(belge.son, Kayit.simdi())), {yenile: true});
     Kayit.kur(durumAl(belge), belge.tohum.toMillis());
   },
@@ -571,7 +615,8 @@ window.Bulut = {
   async cagAtla() {
     await esitle();
     if (atildi || !belge || !cagHazir(durumAl(belge))) return false;
-    await Unvan.kazan(); // birlik unvanları, ordu sıfırlanmadan yazılsın
+    await Unvan.kazan(); // birlik unvanları ve resimleri, ordu sıfırlanmadan yazılsın
+    await this.resimAc();
     if (atildi || !belge) return false;
     await adimEkle("u", cagAtla(durumAl(belge)));
     Kayit.kur(durumAl(belge), belge.tohum.toMillis());
@@ -648,6 +693,33 @@ window.Bulut = {
       return {gn: (g.sira + 1) % GUNLUK.length};
     });
     return Object.assign({sira: g.sira, tur, n, esyalar}, k);
+  },
+  // Çarkın gelmesine kalan süre (ms); 0 ya da eksi: hazır
+  carkKalan: () => !belge ? null : belge.cz ? belge.cz.toMillis() + CARK_ARA - Kayit.simdi() : 0,
+  async carkCevir() {
+    await esitle();
+    if (atildi || !belge || this.carkKalan() > 0) return null;
+    const ms = belge.cz ? Math.floor(belge.cz.toMillis()) : harfNo(kullanici.uid) * 997, dilim = carkDilim(ms);
+    const [tur, n] = CARK[dilim], esyalar = tur === "mitik" ? [carkEsya(ms)] : [];
+    const k = await ozelGonder("w", (y, once) => {
+      if (tur === "sn") kazandir(y, n);
+      if (tur === "kasa") y.kasa = Math.min(y.kasa + n, Math.max(EN_COK_KASA, once.kasa + n));
+      if (tur === "altin") y.gk += n;
+      if (esyalar.length) { kazandir(y, esyaEkle(y, esyalar), once); y.acik = esyalar; }
+    });
+    return Object.assign({dilim, tur, n, esyalar}, k);
+  },
+  // Uçan sandığın yeniden gelebilmesine kalan süre (ms)
+  sandikKalan: () => !belge ? null : belge.uz ? belge.uz.toMillis() + SANDIK_MS + 1000 - Kayit.simdi() : 0,
+  async sandikAl() {
+    const sn = sandikSn(belge.uz ? Math.floor(belge.uz.toMillis()) : 0);
+    return Object.assign({sn}, await ozelGonder("f", y => { kazandir(y, sn); }));
+  },
+  // Sunucudaki kayda göre hak edilen profil resimlerini açar; yeni açılanları verir
+  async resimAc() {
+    const yeni = atildi || !belge ? [] : resimAcilan(belge);
+    if (yeni.length) await adimEkle("r", {rk: (belge.rk || []).concat(yeni)});
+    return yeni;
   },
   // ---------- Arkadaşlık ve mesajlar ----------
   async oyuncuOku(uid) {

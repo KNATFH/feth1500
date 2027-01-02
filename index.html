@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fetih 1500</title>
-<link rel="stylesheet" href="style.css?v=38">
+<link rel="stylesheet" href="style.css?v=39">
 </head>
 <body data-yan="esya">
 <header>
@@ -53,6 +53,7 @@
           <button id="birlestir" class="ikincil" type="button" data-m="birlestir"></button>
           <button id="altinAc" type="button" data-m="altinAc"></button>
         </div>
+        <div id="carkSatir"><span class="miniCark" aria-hidden="true"></span><div><b data-m="cark"></b><small id="carkSure"></small></div><button id="carkAc" type="button"></button></div>
       </div>
     </section>
     <section class="panel" id="p-mini">
@@ -117,13 +118,17 @@
     <div class="bas"><h2 data-m="ayarlar"></h2><button class="katla carpi" type="button"></button></div>
     <div class="govde">
       <h3 class="ayarBaslik" data-m="hesapAyar"></h3>
-      <div class="satir"><span><small data-m="isim"></small><b id="isimYazi"></b></span><button id="isimDegis" type="button"></button></div>
+      <div class="ayarKart">
+      <div class="satir"><span><small data-m="isim"></small><b id="isimYazi"></b></span><button id="isimDegis" type="button" data-m="degistir"></button></div>
       <p id="girisAdi" class="not"></p>
       <div class="satir" id="hesapYeri"></div>
+      </div>
       <a id="panelYolu" class="dugme" href="yonetim.html" data-m="panelAc" hidden></a>
       <h3 class="ayarBaslik" data-m="oyunAyar"></h3>
+      <div class="ayarKart">
       <div class="satir"><span data-m="dilYazi"></span><button id="dil" type="button"></button></div>
       <div class="satir"><span data-m="sesYazi"></span><button id="ses" type="button"></button></div>
+      </div>
       <button id="sifir" type="button" data-m="bastan"></button>
     </div>
   </section>
@@ -157,6 +162,8 @@
 <dialog id="sanslar"><button id="sansKapat" class="carpiDugme" type="button" data-etiket="kapat">✕</button><h2 data-m="sanslar"></h2><p class="not" data-m="birlestirNot"></p><table id="sansTablo"></table></dialog>
 <dialog id="gunluk"><button id="gunlukKapat" class="carpiDugme" type="button" data-etiket="kapat">✕</button><h2 data-m="gunluk"></h2><p class="not" data-m="gunlukNot"></p>
   <ol id="gunlukListe"></ol><button id="gunlukAl" type="button"></button></dialog>
+<dialog id="sansCarki"><button id="carkKapat" class="carpiDugme" type="button" data-etiket="kapat">✕</button><h2 data-m="cark"></h2><p class="not" data-m="carkNot"></p>
+  <div class="carkYuva"><i id="carkOk"></i><div id="carkDisk"></div><i class="carkGobek"></i></div><button id="carkDon" type="button"></button><ul id="carkListe"></ul></dialog>
 <dialog id="mini"><div class="miniUst"><h2 id="miniAd"></h2><button id="miniKapat" class="carpiDugme" type="button" data-etiket="kapat">✕</button></div>
   <div id="miniHud" hidden><span id="miniSol"></span><div class="bar"><div id="miniKalan"></div></div><span id="miniSag"></span></div>
   <div id="miniAlan" tabindex="-1"></div><p id="miniYazi" aria-live="polite"></p><button id="miniDugme" type="button"></button></dialog>
@@ -170,7 +177,7 @@
   <p id="isimHata" class="hata" role="alert"></p>
   <div id="kimlikEk">
     <label for="bioGir" data-m="bio"></label><textarea id="bioGir" maxlength="120" rows="3"></textarea>
-    <p class="etiket" data-m="resimSec"></p><div id="resimler" role="radiogroup"></div>
+    <p class="etiket" data-m="resimSec"></p><p id="resimNot" class="not" role="status"></p><div id="resimler" role="radiogroup"></div>
   </div>
   <div class="dugmeler"><button type="submit" data-m="kaydet"></button><button id="kimlikVazgec" class="ikincil" type="button" data-m="vazgec"></button></div>
 </form></dialog>
@@ -224,22 +231,23 @@
 <div id="kutlama" role="status"></div>
 <div id="bildirim" role="status"></div>
 
-<script src="kurallar.js?v=38"></script>
-<script src="dil.js?v=38"></script>
-<script src="cizim.js?v=38"></script>
-<script src="harita.js?v=38"></script>
-<script src="kayit.js?v=38"></script>
-<script src="oyun.js?v=38"></script>
-<script src="devlet.js?v=38"></script>
-<script src="profil.js?v=38"></script>
-<script src="sosyal.js?v=38"></script>
-<script src="klan.js?v=38"></script>
-<script src="gorev.js?v=38"></script>
-<script src="mini.js?v=38"></script>
-<script src="unvan.js?v=38"></script>
-<script src="gunluk.js?v=38"></script>
-<script src="gezinme.js?v=38"></script>
-<script src="basla.js?v=38"></script>
-<script type="module" src="bulut.js?v=38"></script>
+<script src="kurallar.js?v=39"></script>
+<script src="dil.js?v=39"></script>
+<script src="cizim.js?v=39"></script>
+<script src="harita.js?v=39"></script>
+<script src="kayit.js?v=39"></script>
+<script src="oyun.js?v=39"></script>
+<script src="devlet.js?v=39"></script>
+<script src="profil.js?v=39"></script>
+<script src="sosyal.js?v=39"></script>
+<script src="klan.js?v=39"></script>
+<script src="gorev.js?v=39"></script>
+<script src="mini.js?v=39"></script>
+<script src="unvan.js?v=39"></script>
+<script src="gunluk.js?v=39"></script>
+<script src="sans.js?v=39"></script>
+<script src="gezinme.js?v=39"></script>
+<script src="basla.js?v=39"></script>
+<script type="module" src="bulut.js?v=39"></script>
 </body>
 </html>
