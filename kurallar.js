@@ -319,11 +319,8 @@ function elmasAl(o, alim) {
 
 // Ekranda paradan üç, güçten iki sıfır atılır. Yalnızca gösterimdir: kayıtlar,
 // fiyatlar ve kurallar eski sayılarla hesaplanır, bu yüzden hiçbir oran değişmez.
+// Herkese ve her Age'e aynı uygulanır ki iki oyuncu birbirini aynı sayıyla görsün.
 const PARA_BOLEN = 1000, GUC_BOLEN = 100;
-// Sonraki Age'lerde sayılar katrilyona çıkmasın diye ikisinden de sıfır atılmaya
-// devam eder: Age 2'de üç, Age 3'te dokuz, Age 4'te on bir sıfır daha. Diamond'dan atılmaz
-const CAG_BIRIM = [1, 1e3, 1e9, 1e11];
-const birim = d => d ? CAG_BIRIM[cagi(d) - 1] : 1;
 
 // Klanlar: kişi sınırı, katılma ve kurma için gereken Age (firestore.rules ile aynı)
 const KLAN_KISI = 15, KLAN_KATIL = 2, KLAN_KUR = 3;

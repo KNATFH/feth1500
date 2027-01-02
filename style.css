@@ -504,6 +504,7 @@ li:nth-child(3n+1) .parilti::after{animation-delay:-2.2s}li:nth-child(3n+2) .par
 #sikayet :is(select,textarea){width:100%;font:inherit;font-size:16px;color:var(--yazi);background:#0a100f;border:1px solid #c9a45c66;border-radius:6px;padding:10px 11px;resize:vertical}
 #sikayet .dugmeler{margin-top:14px}
 /* Klanlar */
+[data-klan] .kimAd :is(small,b){white-space:normal;overflow-wrap:anywhere}
 .arma{display:block;flex:none;width:42px;height:42px;filter:drop-shadow(0 2px 2px #0007)}
 .tablo .kucukResim .arma{width:34px;height:34px}.klanKac{color:var(--soluk);font-size:12px}
 .araBaslik{margin:18px 2px 4px;font-size:17px}.araBaslik small{font:13px system-ui,sans-serif;color:var(--soluk)}
@@ -566,7 +567,10 @@ li:nth-child(3n+1) .parilti::after{animation-delay:-2.2s}li:nth-child(3n+2) .par
 .sayilar div{display:flex;flex-direction:column-reverse;text-align:center;padding:10px 4px;min-width:0}
 .sayilar div+div{border-left:1px solid var(--cizgi)}
 .sayilar dt{font-size:12px;color:var(--soluk)}
-.sayilar dd{margin:0;font-size:19px;font-weight:bold;font-variant-numeric:tabular-nums}
+.sayilar dd{margin:0;font-size:19px;font-weight:bold;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* Dar profilde dört sayı ikişerli dizilir, "13,24 Sp" bölünmez */
+:is(#profil,#oyuncu){container-type:inline-size}
+@container (max-width:330px){.sayilar.elmasli{grid-template-columns:1fr 1fr}.sayilar.elmasli div:nth-child(3){border-left:0}.sayilar.elmasli div:nth-child(n+3){border-top:1px solid var(--cizgi)}}
 .dunyaPay p{margin:14px 2px 6px;font-size:14px}.dunyaPay b{color:#ff7d5c;font-size:17px}
 .dunyaPay .bar div{background:#e0402e}
 /* Profildeki envanter küçük başlar, isteyen açar */
@@ -635,15 +639,15 @@ dialog::backdrop{background:#000c}
 #sonuc h3{margin:0;color:var(--altin)}
 @keyframes pop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.08)}}
 
-#rapor{width:min(420px,92vw);text-align:center}
-#rapor h2{font-size:24px;margin:0}
+:is(#rapor,#sayilar){width:min(420px,92vw);text-align:center}
+:is(#rapor,#sayilar) h2{font-size:24px;margin:0}
 #raporListe{list-style:none;margin:14px 0;padding:0;display:grid;gap:8px}
 #raporListe li{display:flex;align-items:center;gap:10px;background:var(--yuzey2);border-radius:6px;padding:10px 14px}
 #raporListe span{width:32px;font-size:24px}
 #raporListe .cizim{width:32px;height:32px}
 #raporListe b{margin-left:auto;font-size:20px;color:var(--altin)}
 #rapor small{display:block;opacity:.7}
-#rapor button{width:100%;margin-top:14px}
+:is(#rapor,#sayilar) button{width:100%;margin-top:14px}
 
 #devir{width:min(420px,92vw);text-align:center}
 #devir .not{min-height:2.9em;margin:10px 4px}#devirDugme{width:100%}

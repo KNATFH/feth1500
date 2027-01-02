@@ -8,14 +8,13 @@ const yaz = n => n < 1e6 ? Math.floor(n).toLocaleString(m.yerel)
 // yuvarlanır ki "param yetiyor" görünüp de alınamayan bir şey olmasın.
 function kusurat(n, yukari) {
   if (n >= 1000) return yaz(yukari ? Math.ceil(n * (1 - 1e-12)) : n);
-  // Yeni Age'in ilk saniyelerinde sayılar çok küçüktür; sıfırlar kartı taşırmasın
+  // İlk saniyelerdeki kazanç çok küçük olabilir; sıfırlar kartı taşırmasın
   if (n > 0 && n < 1e-5) return "<" + (1e-5).toLocaleString(m.yerel, {maximumFractionDigits: 5});
   const h = n >= 100 ? 1 : n >= 0.1 || n <= 0 ? 2 : Math.min(7, 1 - Math.floor(Math.log10(n))), k = 10 ** h, pay = n * k;
   return ((yukari ? Math.ceil(pay - 1e-6) : Math.floor(pay + 1e-6)) / k).toLocaleString(m.yerel, {maximumFractionDigits: h});
 }
-// Her oyuncu herkesin sayısını kendi Age'inin birimiyle görür: tabloda sıra ve oranlar bozulmaz
-const paraYaz = (n, yukari) => kusurat(n / PARA_BOLEN / birim(o), yukari);
-const gucYaz = n => kusurat(n / GUC_BOLEN / birim(o));
+const paraYaz = (n, yukari) => kusurat(n / PARA_BOLEN, yukari);
+const gucYaz = n => kusurat(n / GUC_BOLEN);
 // Diamond'dan sıfır atılmaz. kazancYaz: altın ve varsa Diamond; kazancSn: sn saniyelik kazanç
 const elmasYaz = (n, yukari) => kusurat(n, yukari);
 const kazancYaz = k => [k.altin >= 1 && m.ekAltin(paraYaz(k.altin)), k.elmas > 0 && m.ekElmas(elmasYaz(k.elmas))].filter(Boolean).join(" · ");
@@ -640,6 +639,7 @@ function oyunAcildi() {
   profilDegisti();
   raporla(once, o);
   eskiMisafirUyar();
+  sayiNotu();
   Cizim.onYukle();
 }
 // Eski sürümde yalnız bu cihazda tutulan misafir kaydı doğrulanamaz
@@ -650,6 +650,15 @@ function eskiMisafirUyar() {
     localStorage.setItem("fetih5-uyari", "1");
     if (Bulut.misafirMi()) bildir(m.eskiMisafir);
   } catch (e) {}
+}
+
+// Age 2 ve sonrasında sayılar eskiden küçültülerek yazılırdı; değişikliği bir kez anlatır
+function sayiNotu() {
+  try {
+    if (localStorage.getItem("fetihSayilar")) return;
+    localStorage.setItem("fetihSayilar", "1");
+  } catch (e) { return; }
+  if (cagi(o) > 1 && Date.now() < Date.UTC(2027, 1, 1)) pencereAc(al("sayilar"), true);
 }
 
 // ---------- Tek oturum ----------
@@ -953,6 +962,7 @@ al("yakin").onclick = () => tamHarita.yakinlas(1.5);
 al("uzak").onclick = () => tamHarita.yakinlas(1 / 1.5);
 al("tumHarita").onclick = () => tamHarita.tumu();
 al("raporKapat").onclick = () => al("rapor").close();
+al("sayilarKapat").onclick = () => al("sayilar").close();
 al("baskent").style.left = Harita.baskent[0] + "%";
 al("baskent").style.top = Harita.baskent[1] + "%";
 
